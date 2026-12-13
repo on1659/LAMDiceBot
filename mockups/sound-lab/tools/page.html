@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 실험실 1차</title>
+<style>
+:root {
+  --paper: #FBF8F1; --white: #FFFFFF; --sunk: #F3EEE2; --ground: #ECE6D8;
+  --ink: #14110F; --ink2: #6B6455; --ink3: #9A9283; --line: #D9D2C2;
+  --stamp: #C8281A; --stamp-bg: #F8DDD8; --pen: #1F5FE0; --pen-bg: #DCE6FB;
+  --deguri: #3FA65B; --deguri-bg: #E1F5E6; --balloon: #1F5FE0; --balloon-bg: #DCE6FB; --both: #D9890A; --both-bg: #FBEFD6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #1E1B18; --white: #26221E; --sunk: #2E2924; --ground: #141210;
+    --ink: #F1ECE2; --ink2: #B9B0A0; --ink3: #8A8274; --line: #3D3730;
+    --stamp: #FF6B5C; --stamp-bg: #3A1F1B; --pen: #7FA6FF; --pen-bg: #1E2840;
+    --deguri: #6FD08A; --deguri-bg: #1C3324; --balloon: #7FA6FF; --balloon-bg: #1E2840; --both: #F0B34A; --both-bg: #3A2E18;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #1E1B18; --white: #26221E; --sunk: #2E2924; --ground: #141210;
+  --ink: #F1ECE2; --ink2: #B9B0A0; --ink3: #8A8274; --line: #3D3730;
+  --stamp: #FF6B5C; --stamp-bg: #3A1F1B; --pen: #7FA6FF; --pen-bg: #1E2840;
+  --deguri: #6FD08A; --deguri-bg: #1C3324; --balloon: #7FA6FF; --balloon-bg: #1E2840; --both: #F0B34A; --both-bg: #3A2E18;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; padding-bottom: 72px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lead { color: var(--ink2); margin: 0 0 18px; font-size: 14px; }
+h2 { font-size: 17px; margin: 28px 0 10px; }
+h2 small { color: var(--ink3); font-weight: 500; font-size: 13px; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.card { background: var(--paper); border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); border-radius: 10px; padding: 14px; min-width: 0; }
+.card.fill { background: var(--sunk); }
+.t { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.t b { font-size: 16px; }
+.chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+.chip.D { color: var(--deguri); background: var(--deguri-bg); }
+.chip.B { color: var(--balloon); background: var(--balloon-bg); }
+.chip.C { color: var(--both); background: var(--both-bg); }
+.chip.m { color: var(--ink2); background: var(--sunk); font-weight: 500; }
+.card.fill .chip.m { background: var(--paper); }
+.row { font-size: 13px; color: var(--ink2); margin: 2px 0; }
+.row em { font-style: normal; color: var(--ink); }
+.cands { display: grid; gap: 6px; margin: 10px 0 6px; }
+.cand { display: flex; align-items: stretch; gap: 6px; }
+.play { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; text-align: left; font: inherit; color: var(--ink); background: var(--white); border: 2px solid var(--ink); border-radius: 8px; padding: 8px 10px; cursor: pointer; transition: transform .12s ease-out, box-shadow .12s ease-out; box-shadow: 2px 2px 0 var(--ink); }
+.play:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+.play.sel { outline: 3px solid var(--pen); outline-offset: 1px; }
+.play.on { background: var(--pen-bg); }
+.play .ic { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 10px; }
+.play .lb { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.play .side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.play .mt { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+.mt.syn { color: var(--deguri); background: var(--deguri-bg); }
+.mt.el { color: var(--stamp); background: var(--stamp-bg); }
+.mt.now { color: var(--ink2); background: var(--sunk); }
+.play .du { font-size: 12px; color: var(--ink3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.star { flex: none; width: 44px; font-size: 20px; background: var(--white); color: var(--ink3); border: 2px solid var(--line); border-radius: 8px; cursor: pointer; }
+.star.on { color: var(--stamp); border-color: var(--stamp); background: var(--stamp-bg); }
+.vars { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.var { font: inherit; font-size: 13px; color: var(--pen); background: transparent; border: 1.5px dashed var(--pen); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.tip { font-size: 13px; color: var(--ink2); margin: 6px 0; }
+details { margin-top: 8px; font-size: 13px; color: var(--ink2); }
+summary { cursor: pointer; }
+.mem { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mem span { font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; background: var(--white); }
+.mem span.first { border-color: var(--ink); }
+.pr { margin: 6px 0 0; font-size: 12px; color: var(--ink3); overflow-wrap: anywhere; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--paper); border-top: 2px solid var(--ink); padding: 10px 16px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.bar button { font: inherit; font-weight: 700; color: var(--paper); background: var(--ink); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.bar .stop { background: var(--stamp); }
+#picked { color: var(--ink2); font-size: 14px; }
+@media (max-width: 400px) { .grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .play { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>소리 실험실 · 1차</h1>
+  <p class="lead">누르면 바로 나옵니다. 마음에 드는 후보에 ☆를 누르고, 아래 '고른 것 복사'로 알려 주세요. <span id="mode"></span></p>
+  <h2>새로 만든 소리 <small id="n1"></small></h2>
+  <div class="grid" id="new"></div>
+  <h2>있는 소리로 채움 <small>— 새로 안 만들고 지금 게임 소리를 그대로 씁니다</small></h2>
+  <div class="grid" id="fill"></div>
+</div>
+<div class="bar">
+  <span id="picked">고른 것 0개</span>
+  <button id="copy">고른 것 복사</button>
+  <button class="stop" id="stopall">■ 멈춤</button>
+</div>
+<script>
+const DATA = /*DATA*/;
+const G = { D: '데구리', B: '둥둥라이더', C: '두 게임' };
+const KIND = { O: '한 번', L: '반복', B: '음악' };
+const ORD = { 1: '1차', 2: '2차', 3: '3차', 4: '4차' };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ── 소리 ──
+let ctx = null, webaudio = location.protocol !== 'file:';
+const cache = {}, live = new Set();
+function ac() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+function buf(file) {
+  if (!cache[file]) cache[file] = fetch('snd/' + file).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(a => new Promise((res, rej) => ac().decodeAudioData(a, res, rej)));
+  return cache[file];
+}
+function reversed(b) {
+  const c = ac(), o = c.createBuffer(b.numberOfChannels, b.length, b.sampleRate);
+  for (let ch = 0; ch < b.numberOfChannels; ch++) o.getChannelData(ch).set(Float32Array.from(b.getChannelData(ch)).reverse());
+  return o;
+}
+function stopAll() {
+  live.forEach(s => { try { s.stop ? s.stop() : (s.pause(), s.currentTime = 0); } catch (e) {} });
+  live.clear();
+  document.querySelectorAll('.play.on').forEach(b => b.classList.remove('on'));
+}
+async function play(file, o = {}) {
+  const { rate = 1, gain = 1, at = 0, loop = false, rev = false } = o;
+  if (webaudio) {
+    try {
+      const c = ac(), b = await buf(file);
+      const s = c.createBufferSource(), g = c.createGain();
+      s.buffer = rev ? reversed(b) : b; s.playbackRate.value = rate; s.loop = loop; g.gain.value = gain;
+      s.connect(g).connect(c.destination); s.start(c.currentTime + at);
+      live.add(s); s.onended = () => live.delete(s);
+      return s;
+    } catch (e) { webaudio = false; showMode(); }
+  }
+  const a = new Audio('snd/' + file.replace(/\.wav$/, '.mp3'));  // 파일로 직접 열었을 때 대신 쓰는 길
+  a.preservesPitch = false; a.playbackRate = rate; a.volume = Math.min(1, gain); a.loop = loop;
+  setTimeout(() => a.play(), at * 1000);
+  live.add(a); a.onended = () => live.delete(a);
+  return a;
+}
+function showMode() {
+  document.getElementById('mode').textContent = webaudio ? '' : '(파일로 열려 있어 반복 이음매·거꾸로 듣기가 정확하지 않습니다. 주소로 열어 주세요.)';
+}
+
+// ── 고르기 ──
+const picks = {};
+try { Object.assign(picks, JSON.parse(localStorage.getItem('soundLab1') || '{}')); } catch (e) {}
+function savePicks() {
+  try { localStorage.setItem('soundLab1', JSON.stringify(picks)); } catch (e) {}
+  const n = Object.values(picks).reduce((a, v) => a + v.length, 0);
+  document.getElementById('picked').textContent = '고른 것 ' + n + '개';
+}
+
+// ── 그리기 ──
+function headHtml(heads) {
+  return heads.map(h => `<div class="row">${heads.length > 1 ? `<em>${esc(h.name)}</em> — ` : ''}${esc(h.when)} · ${esc(h.feel)}</div>`).join('');
+}
+function memHtml(s) {
+  const first = new Set(s.head.map(h => h.name));
+  const others = s.rows.filter(r => !first.has(r.name));
+  if (!others.length) return '';
+  return `<details><summary>같은 소리로 같이 채워지는 줄 ${others.length}개${s.group ? ' — 묶음 "' + esc(s.group) + '"' : ''}</summary>
+    ${s.how ? `<div class="tip">${esc(s.how)}</div>` : ''}
+    <div class="mem">${others.map(r => `<span>${G[r.g]} · ${esc(r.name)} <b>${r.st === 'ok' ? '있음' : ORD[r.ord] || ''}</b></span>`).join('')}</div></details>`;
+}
+function card(s, i) {
+  const h0 = s.head[0];
+  const games = [...new Set(s.rows.map(r => r.g))];
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `
+    <div class="t"><b>${s.head.map(h => esc(h.name)).join(' · ')}</b>${games.map(g => `<span class="chip ${g}">${G[g]}</span>`).join('')}
+      <span class="chip m">${KIND[h0.kind]}</span><span class="chip m">크기 ${h0.vol}/4</span></div>
+    ${headHtml(s.head)}
+    <div class="cands">${s.cands.map((c, j) => `
+      <div class="cand"><button class="play${j === 0 ? ' sel' : ''}" data-j="${j}"><span class="ic">▶</span><span class="lb">${esc(c.label.replace(/\s*\(ElevenLabs( [A-Z])?\)/, ''))}</span>
+        <span class="side"><span class="mt ${c.m}">${c.m === 'el' ? 'ElevenLabs' : '합성'}</span><span class="du">${c.dur ? c.dur.toFixed(1) + '초' : ''}</span></span></button>
+        <button class="star" data-j="${j}" aria-label="이 후보 고르기">☆</button></div>`).join('')}</div>
+    ${s.vars.length ? `<div class="vars">${s.vars.map((v, k) => `<button class="var" data-k="${k}">파란 테 후보로 · ${esc(v.label)}</button>`).join('')}</div>` : ''}
+    ${s.tip ? `<div class="tip">${esc(s.tip)}</div>` : ''}
+    ${memHtml(s)}
+    ${s.cands.some(c => c.prompt) ? `<details><summary>ElevenLabs 에 넣은 문구</summary>${s.cands.filter(c => c.prompt).map(c => `<p class="pr"><b>${esc(c.label)}</b>: ${esc(c.prompt)}</p>`).join('')}</details>` : ''}`;
+  let sel = 0;
+  el.querySelectorAll('.play').forEach(b => b.onclick = async () => {
+    const j = +b.dataset.j, wasOn = b.classList.contains('on');
+    el.querySelectorAll('.play').forEach(x => x.classList.toggle('sel', x === b));
+    sel = j;
+    stopAll();
+    if (s.loop) {
+      if (wasOn) return;
+      b.classList.add('on');
+      play(s.cands[j].file, { loop: true });
+    } else {
+      b.classList.add('on');
+      const src = await play(s.cands[j].file);
+      const off = () => b.classList.remove('on');
+      if (src) src.addEventListener ? src.addEventListener('ended', off) : (src.onended = off);
+    }
+  });
+  el.querySelectorAll('.star').forEach(b => {
+    const j = +b.dataset.j, sync = () => { const on = (picks[s.id] || []).includes(j); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; };
+    sync();
+    b.onclick = () => { const a = picks[s.id] || []; picks[s.id] = a.includes(j) ? a.filter(x => x !== j) : [...a, j]; if (!picks[s.id].length) delete picks[s.id]; sync(); savePicks(); };
+  });
+  el.querySelectorAll('.var').forEach(b => b.onclick = () => {
+    const v = s.vars[+b.dataset.k];
+    stopAll();
+    v.seq.forEach(([at, rate, gain]) => play(s.cands[sel].file, { at, rate, gain, rev: v.rev, loop: s.loop }));
+    if (s.loop) el.querySelectorAll('.play')[sel].classList.add('on');
+  });
+  return el;
+}
+function fillCard(f) {
+  const el = document.createElement('div');
+  el.className = 'card fill';
+  const games = [...new Set(f.rows.map(r => r.g))];
+  el.innerHTML = `
+    <div class="t"><b>${f.head.map(h => esc(h.name)).join(' · ')}</b>${games.map(g => `<span class="chip ${g}">${G[g]}</span>`).join('')}</div>
+    ${headHtml(f.head)}
+    <div class="cands"><div class="cand"><button class="play"><span class="ic">▶</span><span class="lb">지금 쓰는 소리</span><span class="mt now">${esc(f.key)}</span></button></div></div>
+    ${f.vars.length ? `<div class="vars">${f.vars.map((v, k) => `<button class="var" data-k="${k}">${esc(v.label)}</button>`).join('')}</div>` : ''}
+    ${memHtml(f)}`;
+  el.querySelector('.play').onclick = () => { stopAll(); play(f.file); };
+  el.querySelectorAll('.var').forEach(b => b.onclick = () => { stopAll(); f.vars[+b.dataset.k].seq.forEach(([at, rate, gain]) => play(f.file, { at, rate, gain })); });
+  return el;
+}
+const nw = document.getElementById('new');
+DATA.sounds.forEach((s, i) => nw.appendChild(card(s, i)));
+document.getElementById('n1').textContent = '— ' + DATA.sounds.length + '개, 후보 ' + DATA.sounds.reduce((a, s) => a + s.cands.length, 0) + '개';
+const fl = document.getElementById('fill');
+DATA.fills.forEach(f => fl.appendChild(fillCard(f)));
+document.getElementById('stopall').onclick = stopAll;
+document.getElementById('copy').onclick = async () => {
+  const lines = DATA.sounds.filter(s => picks[s.id]).map(s => s.head.map(h => h.name).join('·') + ': ' + picks[s.id].map(j => s.cands[j].label).join(', '));
+  const text = lines.length ? '소리 실험실 1차 고른 것\n' + lines.join('\n') : '아직 고른 것이 없습니다';
+  try { await navigator.clipboard.writeText(text); document.getElementById('copy').textContent = '복사됨'; }
+  catch (e) { prompt('아래 글을 복사해 주세요', text); }
+  setTimeout(() => document.getElementById('copy').textContent = '고른 것 복사', 1500);
+};
+savePicks(); showMode();
+</script>
+</body>
+</html>
