@@ -165,6 +165,7 @@
         .room-item.game-pirate { --accent: var(--game-type-pirate); --accent-rgb: var(--pirate-500-rgb); }
         .room-item.game-deguri { --accent: var(--game-type-deguri); --accent-rgb: var(--deguri-500-rgb); }
         .room-item.game-balloon { --accent: var(--game-type-balloon); --accent-rgb: var(--balloon-500-rgb); }
+        .room-item.game-derby { --accent: var(--game-type-derby); --accent-rgb: var(--derby-500-rgb); }
 
         .room-item:hover {
             border-color: var(--accent);
@@ -2157,6 +2158,12 @@
                         <span class="gt-name">둥둥라이더</span>
                         <span style="position: absolute; top: -8px; right: -8px; background: var(--btn-warning); color: var(--dice-ink-on-yellow); font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(var(--dice-badge-dev-glow-rgb), 0.4);">베타</span>
                     </label>
+                    <!-- 데리스(derby): 미출시 — 기본 숨김, 서버가 devFlags.derbyEnabled 로 알려줄 때만 보인다 -->
+                    <label id="derbyLabel" class="game-type-option" style="display: none; --gt-color: var(--game-type-derby); --gt-rgb: var(--derby-500-rgb);">
+                        <input type="radio" name="gameType" value="derby" id="derbyRadio" />
+                        <span class="gt-emoji"><i class="ui ui-horse"></i></span>
+                        <span class="gt-name">데리스</span>
+                    </label>
                 </div>
                 <div id="gameTypeInfo">
                     룰렛/경마를 선택하면 전용 페이지로 이동합니다.
@@ -3375,6 +3382,9 @@
                 } else if (room.gameType === 'balloon') {
                     gameTypeIcon = UIIcons.tag('balloon');
                     gameTypeLabel = '둥둥라이더';
+                } else if (room.gameType === 'derby') {
+                    gameTypeIcon = UIIcons.tag('horse');
+                    gameTypeLabel = '데리스';
                 }
                 
                 // 남은 시간 표시
@@ -3557,6 +3567,20 @@
                 return;
             }
 
+            // 데리스 방이면 데리스 페이지로 이동
+            if (room && room.gameType === 'derby') {
+                localStorage.setItem('derbyUserName', userName);
+                localStorage.setItem('pendingDerbyJoin', JSON.stringify({
+                    roomId: roomId,
+                    userName: userName,
+                    isPrivate: room.isPrivate,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/race?joinRoom=true';
+                return;
+            }
+
             // 풍선 타기 방이면 풍선 타기 페이지로 이동
             if (room && room.gameType === 'balloon') {
                 localStorage.setItem('balloonUserName', userName);
@@ -3656,6 +3680,11 @@
             if (flags.deguriEnabled) {
                 const deguriLabel = document.getElementById('deguriLabel');
                 if (deguriLabel) deguriLabel.style.display = '';
+            }
+            // 데리스: 미출시(라벨 hidden). 로컬 개발 서버·테스트 서버에서만 방 만들기 라벨을 보여준다.
+            if (flags.derbyEnabled) {
+                const derbyLabel = document.getElementById('derbyLabel');
+                if (derbyLabel) derbyLabel.style.display = '';
             }
             if (!flags.ladderEnabled) return;
 
@@ -4574,6 +4603,23 @@
                 return;
             }
 
+            // 데리스 게임이면 데리스 페이지로 이동
+            if (gameType === 'derby') {
+                localStorage.setItem('derbyUserName', hostName);
+                localStorage.setItem('pendingDerbyRoom', JSON.stringify({
+                    userName: hostName,
+                    roomName: roomName,
+                    isPrivate: isPrivate,
+                    password: isPrivate ? password : '',
+                    expiryHours: expiryHours,
+                    blockIPPerUser: blockIPPerUser,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/race?createRoom=true';
+                return;
+            }
+
             // 풍선 타기 게임이면 풍선 타기 페이지로 이동
             if (gameType === 'balloon') {
                 localStorage.setItem('balloonUserName', hostName);
@@ -4724,6 +4770,20 @@
                     serverName: currentServerName
                 }));
                 window.location.href = '/pirate?joinRoom=true';
+                return;
+            }
+
+            // 데리스 방이면 데리스 페이지로 이동
+            if (room && room.gameType === 'derby') {
+                localStorage.setItem('derbyUserName', userName);
+                localStorage.setItem('pendingDerbyJoin', JSON.stringify({
+                    roomId: selectedRoomId,
+                    userName: userName,
+                    isPrivate: room.isPrivate,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/race?joinRoom=true';
                 return;
             }
 

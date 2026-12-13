@@ -1,0 +1,200 @@
+/* 데리스(derby) — deguri.css 위에 다른 점만. 페이지 DOM id 는 데구리 것 그대로(derby-multiplayer.html 맨 위 주석).
+   색은 css/theme.css 토큰(--derby-*, 캔버스 위 HUD 는 스킨과 무관한 --deguri-hud-*). 번호판 색은 게임 그림이라 js/derby-3d.js PLATE_COLORS 에서 인라인 */
+
+/* 3D 화면 틀 — 데구리 나무 테두리 상자 안에 비율 고정 칸. 캔버스는 칸을 꽉 채운다(렌더러가 칸 크기로 맞춘다) */
+#deguriCanvasBox {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: var(--deguri-sky);
+}
+.derby-view {
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    overflow: hidden;
+}
+.derby-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: pan-y;
+}
+#deguriCanvasBox:fullscreen { aspect-ratio: auto; }
+#deguriCanvasBox:-webkit-full-screen { aspect-ratio: auto; }
+#deguriCanvasBox.is-pseudo-fs { aspect-ratio: auto; }
+#deguriCanvasBox:fullscreen .derby-view,
+#deguriCanvasBox.is-pseudo-fs .derby-view { border-radius: 0; }
+#deguriCanvasBox:-webkit-full-screen .derby-view { border-radius: 0; }
+
+/* ─── HUD: 진행 막대·순위 칩·3·2·1 (글자 설명 없음) ─── */
+.derby-hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+.derby-hud.is-on { opacity: 1; }
+.derby-progress {
+    position: absolute;
+    top: 12px;
+    left: 96px;
+    right: 18px;
+    height: 18px;
+}
+.derby-progress__track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(var(--deguri-hud-rgb), 0.55);
+}
+.derby-progress__goal {   /* 결승 깃발 자리 — 체크무늬 막대 */
+    position: absolute;
+    right: -4px;
+    top: 0;
+    width: 8px;
+    height: 18px;
+    border-radius: 2px;
+    background: repeating-conic-gradient(var(--deguri-hud-cream) 0 25%, rgba(var(--deguri-hud-rgb), 0.9) 0 50%) 0 0 / 8px 8px;
+}
+.derby-dot {
+    position: absolute;
+    top: 9px;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 50%;
+    border: 2px solid var(--deguri-hud-cream);
+    box-sizing: border-box;
+    transition: left 0.12s linear;
+}
+.derby-dot.is-me {
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    border: 3px solid var(--yellow-400);
+    z-index: 2;
+}
+.derby-ranks {
+    position: absolute;
+    top: 10px;
+    left: 8px;
+    width: 82px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.derby-chip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 24px;
+    box-sizing: border-box;
+    transition: transform 0.32s ease;
+}
+.derby-chip__num {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--deguri-hud-cream);
+    box-sizing: border-box;
+    color: var(--text-on-accent);
+    font: 800 12px/16px 'Pretendard', sans-serif;
+    text-align: center;
+}
+.derby-chip__name {
+    min-width: 0;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(var(--deguri-hud-rgb), 0.62);
+    color: var(--deguri-hud-cream);
+    font: 700 12px/18px 'Pretendard', sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.derby-chip.is-me .derby-chip__name { background: var(--yellow-400); color: var(--text-on-light); }
+.derby-count {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0;
+    color: var(--deguri-hud-cream);
+    font: 400 112px/1 'Jua', sans-serif;
+    -webkit-text-stroke: 4px rgba(var(--deguri-hud-rgb), 0.85);
+    paint-order: stroke fill;
+    transition: opacity 0.15s, transform 0.25s;
+}
+.derby-count.is-on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#deguriReplayBadge { z-index: 3; }
+
+/* ─── 결과 카드 번호판 ─── */
+.derby-plate {
+    flex: 0 0 auto;
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-white);
+    box-sizing: border-box;
+    background: var(--derby-500);
+    color: var(--text-on-accent);
+    font: 800 12px/18px 'Pretendard', sans-serif;
+    text-align: center;
+}
+
+/* ─── 기록·방장 대화상자(balloon 인라인 스타일을 클래스로) ─── */
+.derby-history-empty { color: var(--text-muted); text-align: center; padding: 10px; }
+.derby-history-row { padding: 8px 12px; border-bottom: 1px solid var(--gray-200); display: flex; justify-content: space-between; }
+.derby-history-row span { color: var(--text-secondary); }
+.derby-history-row b { color: var(--red-500); }
+.derby-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 10002;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(var(--shadow-rgb), 0.4);
+}
+.derby-dialog__box {
+    width: 90vw;
+    max-width: 500px;
+    padding: 24px 28px;
+    border: 2px solid var(--derby-500);
+    border-radius: 16px;
+    background: var(--bg-white);
+    box-sizing: border-box;
+}
+.derby-dialog__msg { margin-bottom: 24px; color: var(--text-primary); font-size: 17px; font-weight: 600; line-height: 1.6; text-align: center; }
+.derby-dialog__actions { display: flex; flex-direction: column; gap: 12px; }
+.derby-dialog__btn { min-height: 44px; padding: 12px 24px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; color: var(--text-on-accent); }
+.derby-dialog__btn.is-host { background: var(--brand-gradient); }
+.derby-dialog__btn.is-kick { background: var(--btn-danger); }
+.derby-dialog__btn.is-cancel { background: var(--gray-100); color: var(--text-secondary); border: 1px solid var(--gray-300); }
+
+/* 폰 — 세로로 긴 칸, 칩·막대 작게 */
+@media (max-width: 760px) {
+    #deguriCanvasBox { aspect-ratio: 4 / 5; }
+    .derby-progress { left: 84px; right: 12px; top: 10px; }
+    .derby-ranks { width: 72px; left: 6px; }
+    .derby-chip { height: 22px; }
+    .derby-count { font-size: 88px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+    #deguriCanvasBox { aspect-ratio: 16 / 9; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .derby-chip, .derby-dot, .derby-count { transition: none; }
+}

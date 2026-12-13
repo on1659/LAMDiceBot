@@ -303,3 +303,34 @@ export function makeBoosts(scene){
    }
  };
 }
+
+// Timed trigger for multiplayer replays. Each actor carries its own boosts
+// [{t,dur}] in seconds and an optional heading `yaw`; effects are cached per
+// runner index so two of the same species can boost at once.
+export function makeBoostsAt(scene){
+ const cache=new Map();
+ return (actors,now,reduced)=>{
+   for(const entry of cache.values())entry.group.visible=false;
+   for(const runner of actors){
+     const id=runner.spec.id;
+     let entry=cache.get(runner.i);
+     if(!entry||entry.id!==id){
+       if(entry)scene.remove(entry.group);
+       const group=new T.Group();
+       group.name='Boost-'+runner.i;
+       group.visible=false; scene.add(group);
+       entry={id,group,update:id==='hamster'?hamster(group):species(group,id)};
+       cache.set(runner.i,entry);
+     }
+     if(reduced)continue;
+     const boost=(runner.boosts||[]).find(b=>now>=b.t&&now<b.t+b.dur);
+     if(!boost)continue;
+     const elapsed=now-boost.t,u=elapsed/boost.dur;
+     const power=smooth(0,.085,u)*(1-smooth(.62,1,u));
+     entry.group.visible=true;
+     entry.group.position.set(runner.x,0,runner.z);
+     entry.group.rotation.y=runner.yaw||0;
+     entry.update(runner,elapsed,power);
+   }
+ };
+}

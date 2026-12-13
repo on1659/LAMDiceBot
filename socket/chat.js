@@ -671,6 +671,11 @@ module.exports = (socket, io, ctx) => {
                             if (bl.phase !== 'playing') io.to(roomId).emit('balloon:rankVotesUpdated', { votes: { ...bl.rankVotes } });
                         }
                     }
+                    // 데리스: 끊긴 사용자의 동물 선택 정리 — leaveRoom(socket/rooms.js)과 짝(C-19)
+                    if (gameState.derby && gameState.derby.picks && gameState.derby.picks[userName] !== undefined) {
+                        delete gameState.derby.picks[userName];
+                        if (gameState.derby.phase === 'idle') io.to(roomId).emit('derby:stateUpdated', { picks: { ...gameState.derby.picks } });
+                    }
 
                     // 광고 코스메틱(transient): 진짜 disconnect로 떠난 socket의 ad-장착 정리.
                     // leaveRoom(rooms.js)에만 있던 정리를 실제 이탈 대다수 경로(탭 닫기/네트워크 끊김)에도 추가.

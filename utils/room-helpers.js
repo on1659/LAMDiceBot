@@ -161,6 +161,19 @@ function createRoomGameState() {
             revealTimeout: null,
             endTimeout: null
         },
+        derby: {                    // 데리스(socket/derby.js, docs/goal/deguri-race-3d.md)
+            phase: 'idle',          // idle | playing | finished
+            picks: {},              // { userName: creatureId } — 동물은 데구리와 같은 목록
+            participants: [],
+            timeline: null,         // server-only: reveal 페이로드(재진입 마스킹 대상)
+            result: null,           // server-only
+            seed: 0,                // server-only
+            startedAt: 0,           // reveal 보낸 시각(늦게 온 사람에게 경과 시간만 알린다)
+            round: 0,
+            history: [],
+            isActive: false,
+            endTimeout: null
+        },
     };
 }
 
