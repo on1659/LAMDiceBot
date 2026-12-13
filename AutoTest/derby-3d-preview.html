@@ -1,7 +1,6 @@
 <!DOCTYPE html>
-<!-- 데리스 3D 화면 미리보기(개발용) — 서버 없이 가짜 타임라인으로 js/derby-3d.js 를 돌린다.
-     정적 서버로 저장소 루트를 띄우고 /AutoTest/derby-3d-preview.html?n=12 로 연다.
-     window.__derbyPreview.run(n, atMs) — atMs 초 지점부터(음수면 카운트다운부터). 가짜 타임라인은 고정 시드(그림 확인용, 실제 경주 결과와 무관) -->
+<!-- 데리스 3D 화면 미리보기(개발용) — 방 없이 js/derby-3d.js 를 돌린다. 타임라인은 바깥에서 넣는다(실제 서버 계산 socket/derby-sim.js 결과).
+     AutoTest/derby-3d-shots.js 가 playwright 로 이 파일을 서버 주소 아래에 띄우고 window.__derbyPreview.play(payload, 초) 로 재생한다. -->
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
@@ -9,13 +8,11 @@
     <title>데리스 3D 미리보기</title>
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/css/derby.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic:wght@800&display=swap">
     <style>
-        html, body { margin: 0; height: 100%; background: var(--bg-primary); font-family: sans-serif; }
-        #stage { position: relative; width: 100vw; height: calc(100vh - 44px); }
-        .bar { display: flex; gap: 6px; padding: 6px; height: 32px; }
-        .bar button { padding: 4px 10px; }
-        #info { font: 12px monospace; align-self: center; }
-        @media (max-width: 600px) { .bar button { padding: 4px 6px; } }
+        html, body { margin: 0; height: 100%; background: var(--bg-primary); }
+        #box { position: relative; width: 100vw; aspect-ratio: 16 / 10; max-height: 100vh; overflow: hidden; }
+        @media (max-width: 760px) { #box { aspect-ratio: 4 / 5; } }
     </style>
     <script type="importmap">
     { "imports": {
@@ -24,82 +21,23 @@
     } }
     </script>
     <script src="/js/derby-course.js"></script>
+    <script src="/js/derby-timing.js"></script>
 </head>
 <body>
-    <div class="bar">
-        <button data-n="6">6마리</button><button data-n="12">12마리</button><button id="lineup">대기 화면</button>
-        <span id="info"></span>
-    </div>
-    <div id="stage" class="derby-view"></div>
+    <div id="box"><div id="stage" class="derby-view"></div></div>
     <script>
-    // 가짜 타임라인 — 서버 계약 모양(frames[k][i]=[d,lane,y], events) 그대로. 고정 시드
-    var CREATURES = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon', 'rabbit', 'ribbonpig', 'cat', 'penguin'];
-    function fakeRace(n, seed) {
-        var s = seed >>> 0;
-        var rnd = function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
-        var C = window.DerbyCourse, DT = 0.1, R = [];
-        for (var i = 0; i < n; i++) R.push({ d: 0, v: 0, lane: i * C.LANE_W, tl: i * C.LANE_W, base: 4.2 + rnd() * 0.6, ph: rnd() * 6, slow: 0, hop: -1, boost: 0, fin: null, cd: 2 + rnd() * 3, boosts: [0.2 + rnd() * 0.5, 0.55 + rnd() * 0.35] });
-        var frames = [], events = [], order = [], t = 0, lastFin = null;
-        while (true) {
-            frames.push(R.map(function (r) { var hy = r.hop >= 0 && t - r.hop < 0.42 ? 0.5 * 4 * ((t - r.hop) / 0.42) * (1 - (t - r.hop) / 0.42) : 0; return [+r.d.toFixed(3), +r.lane.toFixed(3), +hy.toFixed(3)]; }));
-            if (lastFin != null && t - lastFin >= 2.5) break;
-            R.forEach(function (r, i) {
-                var p = r.d / C.LENGTH;
-                if (r.boosts.length && p >= r.boosts[0] && r.fin == null) { r.boosts.shift(); r.boost = t + 1.7; events.push({ k: 'boost', t: Math.round(t * 1000), i: i, dur: 1700 }); }
-                var target = r.fin != null ? 1.2 : r.base * (1 + 0.05 * Math.sin(t * 0.7 + r.ph)) * (t < r.boost ? 1.3 : 1) * (t < r.slow ? 0.55 : 1);
-                r.v += (target - r.v) * Math.min(1, 1.6 * DT);
-                r.d += r.v * DT;
-                r.lane += Math.max(-0.1, Math.min(0.1, r.tl - r.lane));
-                if (rnd() < 0.02) r.tl = Math.max(0, Math.min(13.75, r.tl + (rnd() < 0.5 ? -1.25 : 1.25)));
-                if (r.fin == null && r.d >= C.LENGTH) { r.fin = t; order.push(i); events.push({ k: 'finish', t: Math.round(t * 1000), i: i, place: order.length }); if (order.length === n) lastFin = t; }
-                // 물풍선 — 1.5~8m 앞, 레인 2.5m 안
-                r.cd -= DT;
-                if (r.fin == null && r.cd <= 0 && p > 0.12 && p < 0.95) {
-                    for (var j = 0; j < n; j++) {
-                        var o = R[j], dd = o.d - r.d;
-                        if (j === i || o.fin != null || dd < 1.5 || dd > 8 || Math.abs(o.lane - r.lane) > 2.5) continue;
-                        var tt = Math.round(t * 1000);
-                        events.push({ k: 'throw', t: tt, i: i, j: j, fly: 450 });
-                        if (rnd() < 0.75) { events.push({ k: 'splash', t: tt + 450, j: j, i: i, dur: 1200 }); o.slow = t + 0.45 + 1.2; }
-                        else { events.push({ k: 'dodge', t: tt + 450, j: j, i: i }); o.hop = t + 0.45; }
-                        r.cd = 3 + rnd() * 3; break;
-                    }
-                }
-            });
-            t += DT;
-            if (t > 80) break;
-        }
-        events.sort(function (a, b) { return a.t - b.t; });
-        var players = R.map(function (r, i) { return { idx: i, id: '선수' + (i + 1), owner: '선수' + (i + 1), creature: CREATURES[i % 10], colorIdx: i }; });
-        return { countdownMs: 4000, durationMs: (frames.length - 1) * 100, sampleMs: 100, frames: frames, events: events, finishOrder: order, laneCount: n, players: players,
-            result: { selected: players[order[order.length - 1]].owner, rankings: order.map(function (idx, k) { return { name: players[idx].owner, rank: k + 1 }; }) } };
-    }
-    window.__derbyPreview = {
-        payload: null,
-        make: function (n) { this.payload = fakeRace(n, 1234 + n); return this.payload; },
-        // atMs: 경주 시각(ms). 음수면 카운트다운 중. 화면 시각은 slow-mo 때문에 실제 경과와 다를 수 있다
-        run: function (n, atMs, payload) {
-            var p = payload || this.make(n);
-            this.payload = p;
-            window.Derby3D.setMe(p.players[Math.min(2, p.players.length - 1)].owner);
-            return window.Derby3D.playReveal(p, performance.now() - (atMs || 0));
-        },
-        lineup: function (n) {
-            var p = this.make(n || 6);
-            window.Derby3D.setMe(p.players[0].owner);
-            return window.Derby3D.showLineup(p.players);
-        },
-        events: function (k) { return (this.payload ? this.payload.events : []).filter(function (e) { return !k || e.k === k; }); }
-    };
-    function boot() {
-        window.Derby3D.init(document.getElementById('stage'));
-        var q = new URLSearchParams(location.search), n = +(q.get('n') || 6);
-        if (q.get('mode') === 'lineup') window.__derbyPreview.lineup(n); else window.__derbyPreview.run(n, -4000);
-        document.querySelectorAll('[data-n]').forEach(function (b) { b.onclick = function () { window.__derbyPreview.run(+b.dataset.n, -4000); }; });
-        document.getElementById('lineup').onclick = function () { window.__derbyPreview.lineup(6); };
-        setInterval(function () { var d = window.Derby3D.debug(); document.getElementById('info').textContent = d.mode + ' fps ' + d.fps.toFixed(0) + ' calls ' + d.calls + ' t ' + (d.raceT == null ? '-' : d.raceT.toFixed(1)); }, 500);
-    }
-    if (window.Derby3D) boot(); else window.addEventListener('derby3d-ready', boot, { once: true });
+    window.addEventListener('derby3d-ready', function () {
+        var D = window.Derby3D;
+        D.init(document.getElementById('stage'));
+        window.__derbyPreview = {
+            lineup: function (players, me) { D.setMe(me || ''); return D.showLineup(players); },
+            // atS = 인트로 시작부터 몇 초 지점에서 시작할지
+            play: function (payload, atS, me) { D.setMe(me || ''); return D.playReveal(payload, performance.now() - (atS || 0) * 1000); },
+            seek: function (s) { D.seek(s); },
+            debug: function () { return D.debug(); }
+        };
+        window.dispatchEvent(new Event('derby-preview-ready'));
+    });
     </script>
     <script type="module" src="/js/derby-3d.js"></script>
 </body>

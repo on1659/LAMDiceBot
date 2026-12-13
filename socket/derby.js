@@ -1,15 +1,17 @@
 // 데리스(derby) 게임 소켓 핸들러 — docs/goal/deguri-race-3d.md
 // 둥둥라이더(socket/balloon.js) 방 흐름 복제: 결과는 서버에서만 결정(시드 결정론 시뮬 socket/derby-sim.js), 클라는 타임라인 재생만.
 // 1차 범위: 꼴등 = 당첨 고정, 투표·사유 카드·하이라이트·예약 시작 없음. 코인은 데구리 지갑(socket/deguri.js WALLET_GAMES)을 같이 쓴다.
+// 경주는 산삼 경주 대회 이식(socket/derby-sim.js). 재생 길이(인트로·멈춤·느린 화면·단상)는 js/derby-timing.js 가 타임라인만 보고 정한다 — 화면과 같은 계산.
 const { IS_LOCAL_DEV } = require('../config');
 const { recordGamePlay } = require('../db/stats');
 const { recordServerGame, recordGameSession, generateSessionId } = require('../db/servers');
 const sim = require('./derby-sim');
+const timing = require('../js/derby-timing');
 const deguri = require('./deguri');
 const { PICKABLE_CREATURES: CREATURES } = deguri;   // 고를 수 있는 동물 = 데구리와 한 벌(3D 모델 id 와 같다)
 
 // ─── 공유 상수 (js/derby.js 상단과 반드시 동일 값) ───
-const COUNTDOWN_MS = 4000;        // 클라 3-2-1 카운트다운 — 클라가 이만큼 늦게 재생을 시작하므로 종료 타이머에 가산
+const COUNTDOWN_MS = 1000;        // reveal 뒤 재생 시작까지 여유(전송 지연 흡수) — 클라가 이만큼 늦게 재생을 시작하므로 종료 타이머에 가산. 3·2·1 은 인트로 안에 있다
 const RESULT_HOLD_MS = 500;       // 재생 끝 뒤 결과 카드 전 여유
 const DERBY_MIN_PLAYERS = IS_LOCAL_DEV ? 1 : 2;   // 로컬 개발 서버에선 혼자서도 출발
 const HISTORY_MAX = 100;
@@ -66,6 +68,7 @@ function startDerby(room, gameState, io, ctx) {
         return;
     }
     const rank = sim.rankPlayers(players, result.finishOrder);
+    const pl = timing.plan(result);   // 인트로 + 경주(멈춤·느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이
 
     mb.phase = 'playing';
     mb.isActive = true;
@@ -73,8 +76,9 @@ function startDerby(room, gameState, io, ctx) {
     mb.seed = seed;
     const payload = {
         countdownMs: COUNTDOWN_MS,
-        durationMs: result.durationMs, sampleMs: result.sampleMs,
-        frames: result.frames, events: result.events, finishOrder: result.finishOrder, laneCount: result.laneCount,
+        durationMs: pl.totalMs,                       // 재생 시작부터 단상·전광판까지
+        introMs: Math.round(pl.introS * 1000), raceMs: Math.round(pl.raceS * 1000), podiumMs: Math.round((pl.dipS + pl.podiumS) * 1000),
+        ...result,                                    // 타임라인: course·L·laneCount·simMs·sampleMs·frames·states·hp·events·finishOrder·finT…
         players,
         result: { selected: rank.selected, rankings: rank.rankings }
     };

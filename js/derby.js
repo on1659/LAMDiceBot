@@ -5,7 +5,7 @@
 
 // ─── 공유 상수 (socket/derby.js 와 같은 값) ───
 var DERBY_MIN_PLAYERS = 2;            // 서버가 stateUpdated.minPlayers 로 덮는다(로컬 개발 서버는 1)
-var DERBY_COUNTDOWN_MS = 4000;        // reveal.countdownMs 가 없을 때
+var DERBY_COUNTDOWN_MS = 1000;        // reveal.countdownMs 가 없을 때(socket/derby.js COUNTDOWN_MS 와 같은 값 — 3·2·1 은 3D 인트로 안에 있다)
 var DERBY_CREATURES = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon', 'rabbit', 'ribbonpig', 'cat', 'penguin'];
 var ACTIVE_ROOM_KEY = 'derbyActiveRoom';
 var RESULT_NAME_MAX = 6;
@@ -447,7 +447,7 @@ function replayRace() {
     setReplayUi(true);
     withDerby3D(function (D) { D.playReveal(derbyState.reveal, performance.now()); });
     clearTimeout(replayEndTimer);
-    replayEndTimer = setTimeout(stopReplay, derbyState.reveal.durationMs + 6000 + REPLAY_END_GRACE_MS);   // 시상대까지 보고 끝
+    replayEndTimer = setTimeout(stopReplay, derbyState.reveal.durationMs + REPLAY_END_GRACE_MS);   // durationMs = 인트로·경주·단상·전광판까지
     revealStage();
 }
 function stopReplay() {

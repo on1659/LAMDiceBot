@@ -42,7 +42,9 @@
     <link rel="stylesheet" href="/css/horse-race.css">
     <!-- 데구리 페이지 DOM id 를 그대로 써서 deguri.css 를 같이 쓰고, 다른 점만 derby.css 에 -->
     <link rel="stylesheet" href="/css/deguri.css?v=48">
-    <link rel="stylesheet" href="/css/derby.css?v=1">
+    <link rel="stylesheet" href="/css/derby.css?v=2">
+    <!-- 경주 화면 글자(산삼 경주 대회와 같은 도장 글꼴·본문 글꼴) -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic:wght@800&display=swap">
     <style>
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
@@ -244,7 +246,7 @@
                     <div id="notPickedList" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
                 </div>
             </section>
-            <!-- 경주 3D 화면 — 대기 중엔 출발 게이트에 선 동물, 경주 중엔 중계 카메라(js/derby-3d.js). 화면에 글자 없음: 번호판·진행 막대·순위 칩·3·2·1 만 -->
+            <!-- 경주 3D 화면 — 대기 중엔 출발문 앞에 선 동물, 경주는 산삼 경주 대회 연출 그대로(js/derby-3d.js). 데리스는 화면 자막 금지의 예외: 실황 자막·도장·컷인 이름이 있다 -->
             <section id="deguriStage">
                 <div class="deguri-stage-tools">
                     <button type="button" class="deguri-stage-btn" id="deguriFullscreenOpenBtn" onclick="toggleDerbyFullscreen()"><i class="mi mi-expand"></i> 전체화면</button>
@@ -329,9 +331,10 @@
     <script src="/assets/sounds/sound-manager.js"></script>
     <script src="/js/shared/tutorial-shared.js?v=5"></script>
     <script src="/js/shared/auth-token-shared.js"></script>
-    <script src="/js/derby-course.js?v=1"></script>
-    <script src="/js/derby.js?v=1"></script>
-    <script type="module" src="/js/derby-3d.js?v=1"></script>
+    <script src="/js/derby-course.js?v=2"></script>
+    <script src="/js/derby-timing.js?v=1"></script>
+    <script src="/js/derby.js?v=2"></script>
+    <script type="module" src="/js/derby-3d.js?v=2"></script>
 
     <script>
         // ============================================

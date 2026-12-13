@@ -1,78 +1,72 @@
 # goal: deguri-race-3d
 
 ## One-line Goal
-Add a new multiplayer game "데리스" (public path `/race`, internal gameType `derby`) where each room member's 3D deguri animal runs an oval dirt track; the server decides the whole race, clients replay it in Three.js using the committed `tools/deguri3d` models, skins, run/win motions and species boosts. Playable on the test server (lamtest), hidden on production.
+Multiplayer game "데리스" (public path `/race`, internal gameType `derby`): the SAME race as the reference artifact "산삼 경주 대회" (race length, pacing, tension, camera work, intro, 실황 captions, cut-ins, stamps, item focus-stops, slow-mo, photo finish, podium + LED board), with only the character models swapped to the committed `tools/deguri3d` animals. The server decides the whole race; clients replay it. Playable on the test server (lamtest), hidden on production.
 
-## Background / Motivation
-- User wants the "산삼 경주 대회" artifact feel (oval track, broadcast camera, item fights, podium) but with deguri 3D characters, character design untouched.
-- Deguri 3D rigs have no reaction clips (kick, stumble, dizzy, taunt...). User decision (2026-12-14): **drop every motion the deguri rig lacks.** The only interference is a thrown object like 둥둥라이더's poke — a **water balloon (물풍선)**. If it cannot look right, no interference at all is acceptable.
-- Usage guide: `tools/deguri3d/README.md` (Three.js 0.187.0, `createCharacter`, `makeMotion`, `makeBoosts`).
+## History
+- v1 (commit e42bcf80) copied the presentation of `tools/deguri3d/race` (model test race): 130 m, 25–35 s, water balloon only, no captions.
+- v2 (2026-12-14, this document): user said v1 "feels like the test app race — run time and 쫄깃한 맛 are wrong. It should be the 산삼 game with only the models replaced. Betting differs by rule, but running direction, start camera work and captions must all be the same." → full port of 산삼's simulation and broadcast presentation.
 
 ## Decided facts
-- Name 데리스 (user decision 2026-12-14, short for 데구리 레이스), path `/race`, gameType `derby`, files `derby-multiplayer.html`, `js/derby*.js`, `css/derby.css`, `socket/derby.js`, `socket/derby-sim.js`.
-- Result rule: **last place is 당첨** (fixed, like balloon `target:'last'`). No vote UI in v1.
-- Runners: ready users, min 2 (1 when IS_LOCAL_DEV), **max 12**; extras excluded (same as balloon slice).
-- Animal: each player picks one of the 10 `PICKABLE_CREATURES` (ids equal the 3D model ids); unpicked → `CREATURES[i % 10]` by join order. Duplicates allowed.
-- Skin: v1 renders every runner with 3D skin `base`. (2D skin catalog does not map to 3D skins; mapping is out of scope.)
-- Coins: add `derby` to `WALLET_GAMES` and call `deguri.awardRaceCoins` at game end like balloon (shared deguri wallet).
-- Gate: `DEV_GATED_GAMES.derby`; lobby entries only appear when a dev flag says so.
-- Screen text: **no captions / commentary / stamp words** on the game canvas (project rule 2026-11-24). Allowed: name tags/number plates, progress bar, rank chips, 3·2·1 digits, result list after the race.
+- Name 데리스, path `/race`, gameType `derby`, files `derby-multiplayer.html`, `js/derby.js`, `js/derby-3d.js`, `js/derby-3d-world.js`, `js/derby-course.js`, `js/derby-timing.js`, `css/derby.css`, `socket/derby.js`, `socket/derby-sim.js`.
+- Result rule: **last place is 당첨** (fixed). Board and podium mark the last place (red row "꼴찌 · 당첨", red ring on the podium area, "당첨 {name}" plate).
+- Runners: ready users, min 2 (1 when IS_LOCAL_DEV), **max 12**. Lane count = `max(6, runners)`; track width = `1.15 × lanes + 2.4` m (산삼 TW).
+- Animal: each player picks one of the 10 `PICKABLE_CREATURES`; skin `base` in 3D.
+- Coins: shared deguri wallet (`WALLET_GAMES`), `deguri.awardRaceCoins` at game end.
+- Gate: `DEV_GATED_GAMES.derby`.
+- **Caption exception (user 2026-12-14):** the project normally forbids caption text on game screens (2026-11-24 rule). 데리스 is an explicit exception: 산삼's 실황 captions (with player names), stamp words, skill cut-in names, intro card and LED board are kept.
 
-## In-scope
-1. **Server sim `socket/derby-sim.js`** (pure, deterministic from a server seed): port the 산삼 race model (speed/stamina/phases/spurt/lane-change/blocking, per-race random stats per runner — no visible stats) to N≤12 runners on an oval (`path(u,lane)` two straights + two semicircles). Course length so a race lasts ~25–35 s. Events:
-   - `boost` {t,i,dur}: species boost; speed multiplier for `dur` (≈1.5–2 s); 1–3 per runner per race at sim-chosen moments (trailing runners slightly more likely).
-   - `throw` {t,i,j,fly} / `splash` {t,j,dur} / `dodge` {t,j}: water balloon from a runner to someone 1.5–8 m ahead in a nearby lane; on hit the target slows (≈0.55× for ≈1.2 s), no fall; dodge = small hop (whole-body, uses jump height in frames).
-   - `finish` {t,i,place}.
-   Output: `{durationMs, sampleMs (100), frames:[[d,lane,y]...per runner] per sample, events, finishOrder, laneCount}`. Finish detection and late-runner fill like 산삼 `endWait`.
-2. **Server socket `socket/derby.js`** copying balloon's lifecycle and contract with prefix `derby:` — `derby:pick`, `derby:start` (host), `derby:reset` (host), `derby:requestState`; emits `derby:stateUpdated`, `derby:error`, `derby:gameAborted`, `derby:reveal`, `derby:gameEnd`, `derby:roundReset`. Every `socket.on` calls `ctx.checkRateLimit()` first. Seed/timeline/result server-only until reveal; reveal payload = sim output + `players[{id,owner,creature,colorIdx}]` + `result:{selected,rankings}`. End timer = COUNTDOWN_MS + durationMs + hold. DB record like balloon (`recordGamePlay`, `recordServerGame`, `recordGameSession` gameRules `'last-derby'`).
-3. **Registration** (follow balloon one by one): socket/index.js, rooms.js allowlist + getCurrentRoom masking + leaveRoom cleanup, chat.js disconnect cleanup, shared.js leaver cleanup, utils/room-helpers.js `gameState.derby`, config DEV_GATED_GAMES, routes/api.js (`/race` route, SERVER_ROOM_DIRECT_PATHS, FREE_GAME_SLUGS `race`, active-room check, default stats), db/stats.js DEFAULT_GAME_STATS, og-meta label, free.js maps, free-invite maps, ranking-shared label, tutorial FLAG_BITS next free bit (2048), server-select-shared name key, mobile-games.js entry + mobile-game.js ROOM_KEYS, dice lobby radio/icon/redirect keys, theme.css tokens (light+dark), devFlags `derbyEnabled` so lobby entries appear only on test server/local. Icon: reuse an existing ui icon (no new sprite).
-4. **Client page `derby-multiplayer.html` + `js/derby.js` + `css/derby.css`**: copy balloon page shell (chat, ready, users list, host start/reset, animal pick row, result panel, mobile layout) and replace the stage with a Three.js canvas.
-5. **3D renderer `js/derby-3d.js` (ES module)**: importmap to three@0.187.0 (jsdelivr) + `three/addons/`; imports `/tools/deguri3d/crew/viewer/character.js`, `/tools/deguri3d/race/motion.js`, `/tools/deguri3d/race/boosts.js`. Loads only species present. Oval dirt track, rails, start gate, finish line, simple stands, ranch tone (Race.html look). Broadcast camera (start sweep → side follow of pack → final straight → finish slow cut) and podium: top 3 on podium with `pose('win')`, everyone else `pose('rest')`. Runners: `pose('ready')` before start, `pose('run', t, d*STRIDE, intensity, load)` while racing, idle after. Number plate sprite above each, my runner marked. Water balloon: a small blue translucent sphere mesh arcing from thrower's hand height to target; splash = droplet particles + brief body squash/tilt on the parent group (no bone clip). Boost: species effect from boosts.js triggered at event times (see 6).
-6. **`tools/deguri3d/race/boosts.js` change (minimal)**: add an exported trigger API so effects play at given times: e.g. `makeBoostsAt(scene)` returning `(actors, now, reduced)` where each actor carries `boosts:[{t,dur}]`, cache keyed per runner (not per species). Existing `makeBoosts` behaviour and the per-species effect drawing stay unchanged.
-7. **Tests**: `AutoTest/derby-determinism-test.js` (same seed ⇒ identical output for N=1,2,6,12), `AutoTest/qa-derby-flow-test.js` (Playwright + bot: create room, start, both tabs get same reveal, masking check, finish → gameEnd, next round), gate test variant (prod mode rejects `derby`).
+## Simulation (`socket/derby-sim.js`, server only)
+Port of 산삼 `makeRace`/`stepRace` with the same TUNE numbers: pace 2, base speed `v0 + speed×vk`, accel/decel, HP = `hp0 + stamina×hpk`, drain `∝ (v/base)³`, tired multiplier with guts, 4 styles (도주/선행/선입/추입) × 3 phases, spurt (last 22%), duel bonus, wobble, condition, late start, lane change with blocking, skills (`lead/late/mid/duel/whim/root`, wit-based activation), items per runner (솔방울 throw → tumble or dodge/miss, 밤송이 trap → limp or hop, 고추 boost, 훌쩍 leap when blocked), cocky taunt, chaos events (trip/stumble/dizzy/boulder with jump-over or knock), `endWait` 5 s fill-in for late runners.
+- Track: 산삼 shape `S = 48·pace`, `RA = 11·pace`, finish at `S × .72` (`js/derby-course.js`, shared UMD).
+- Course: one of 산삼's 3 courses per race from the seed (솔바람 240 m / 푸른 능선 340 m / 노을 숲 290 m with mud).
+- Per-runner hidden profile per race from the seed: one of 산삼's six RIVALS/ME stat+style+skill sets, stats jittered ±5. No learned skills. Species/owner name never read.
+- Changes from 산삼: flying kick removed from chaos kinds (no rig motion); finished runners don't block racers; the post-finish runout (산삼 did it client-side) is simulated so all viewers see the same stops; end = `min(all stopped + 2.2 s, all finished + 16 s)`.
+- Fixed step 1/60 s, sample every 100 ms.
 
-## Out-of-scope
-- Betting, odds, tactics, training, tournaments, commentary text, skill cut-ins (산삼 single-player systems).
-- Kicks, trips, stumbles, dizzy, taunts, rocks — any reaction needing a missing rig clip.
-- 2D skin → 3D skin mapping, shop changes, Jev highlight/GIF, sounds beyond none/basic, production release.
-- Editing existing deguri/balloon/horse game behaviour.
+## Timeline contract (`derby:reveal`)
+Server sends the precomputed timeline, never the seed:
+`{countdownMs, durationMs, introMs, raceMs, podiumMs, v:2, course, L, laneCount, simMs, sampleMs:100, hpMs:500, frames, states, hp, events, finishOrder, finT, firstT, allFinT, endT, photo, players, result}`
+- `frames[k]` = flat int array, per runner `[d×100, lane×100, jumpY×100]`.
+- `states[i]` = `[[ms, code], …]` state changes; codes = `js/derby-timing.js ST` (`gate run trip stumble dizzy taunt knock tumble limp jump leap out stop`).
+- `hp[i]` = HP % every 500 ms (chip bars).
+- `events` = `{t(ms), k, i, j?, …}`: `lead late tired skill{id,name,big,dur} item{kind,j} throw{j} hitItem{j} dodge{j} miss{j} trapSet{id,d,lane} hop{id} trapHit{id,j} boost leap trip stumble dizzy taunt boulder{d,y,vy} jump knock finish{place,photo?,late?}`.
+- Size: ~16 KB (2 runners) … ~100 KB (12 runners).
 
-## Acceptance Criteria
-- [ ] `node -c` passes for all new/changed server files; server boots locally.
-- [ ] Determinism test passes; race duration 25–35 s across 30 seeds for N=2..12; last place always unique.
-- [ ] On local/lamtest: create 데구리 레이스 room from the lobby, second player joins, both pick animals, host starts, both clients show the same race and the same 당첨 (last place).
-- [ ] Characters keep original proportions, outlines and base skin; run uses species run motion; top 3 do species win pose on podium.
-- [ ] At least one water balloon throw with visible splash and slowdown appears in a typical 6-runner race; species boost effects show at boost events.
-- [ ] No caption/commentary words on the canvas.
-- [ ] Phone 375×812 and PC layouts usable; 12 runners keep ≥ 30 fps on a desktop browser.
-- [ ] With `DEV_GAMES` unset (prod mode) creating a `derby` room is rejected and lobby shows no entry.
-- [ ] Existing games unaffected (balloon/deguri/horse flow tests still pass or fail only as before).
+## Timing contract (`js/derby-timing.js`, shared UMD)
+`plan(timeline)` walks the timeline with a fixed 1/60 s display step and reproduces 산삼's client time control: item focus-stops (queued, per kind .25–.75 s), skill cut-in slow (.12× for 1.45 s), item reach slow (.35×), hit-stop on 솔방울 hit (.12 s) and first finish (.45 s), final-zone slow (.65×, last 24 m) and photo slow (.28×). Only `+ − × ÷` and comparisons → identical in Node and browsers.
+- Output: display→race time table, per-event display time, focus intervals, cut-in intervals, `introS` (10.65 s: card 2.6 + sweep 3.6 + rise 1.6 + hold .3 + 3·2·1), `raceS`, dip .6 s, `podiumS` (board at 6.4 s + rows + 확정 + 당첨 plate + hold), `totalMs`.
+- Server: `durationMs = plan.totalMs`; end timer = `countdownMs (1000) + durationMs + 500`.
+- Client: plays by wall clock from `reveal receipt + countdownMs`; a late tab or slow device jumps to the current display time (events older than 1.5 s apply state only — no stamps/flash).
+- Measured (30 seeds): first finish 34–57 s race time; whole playback 70–96 s (2 runners), 79–106 s (6), 93–119 s (12).
 
-## Related Files / Modules
-| File | Role |
-|------|------|
-| socket/balloon.js, socket/balloon-sim.js | lifecycle/contract template |
-| balloon-multiplayer.html, js/balloon.js, css/balloon.css | page shell template |
-| socket/deguri.js | PICKABLE_CREATURES, WALLET_GAMES, awardRaceCoins |
-| tools/deguri3d/** | 3D models, skins, motion, boosts (README) |
-| docs/GameGuide/NEW-GAME.md, lessons/_common.md (C-19,C-20,C-24,C-25,C-38,C-44) | registration & pitfalls |
-| AutoTest/qa-balloon-flow-test.js, balloon-determinism-test.js, qa-balloon-gate-test.js | test templates |
+## Presentation (`js/derby-3d.js`, `js/derby-3d-world.js`, `css/derby.css`)
+Ported from 산삼 to three 0.187 (importmap, `three/addons/…`, `colorSpace`, EffectComposer + AfterimagePass + OutputPass for the side-shot blur):
+- Stadium: dirt ribbon, rails, distance poles, finish gate, two roofed stands with 오방색 banners, crowd billboards baked from the race's deguri species in `win` pose (two frames, hop with excitement), inner flags, bushes, flower bed + "데리스" board, pond, pavilion, curve forests, tents, far trees/mountains, start gate sized to lane count, podium.
+- Lineup before the gate (idle room): names + number plates above heads, my animal has a gold ring/arrow (no betting UI).
+- Intro: card → gate sweep with name plates → rise to top view → 3·2·1 → doors open, confetti, "출발!".
+- Race: camera director (side/front/side/high/side/back cycle, reach/attack/follow cuts on events, front for the last stretch, finish-line shot, follow winner, stop-wide), 실황 captions, stamps, rank chips with face/HP/plate, progress bar with phase marks, skill band / big-skill cut-in (deguri face portrait + skill name), item focus (dark + rainbow aura + push-in, boost = black with speed lines + in-place run), fire jets + flames + red ghosts on boost, wind lines in spurt/skill, dust, hit/dust fx, pinecone arc / dodge side-step, chestnut traps, rolling boulder, letterbox + rush lines + slow-mo near the finish, photo-finish stamp.
+- Podium: top 3 `win` on steps, others behind, last place `rest` with a red ring; confetti; LED board rows (time, last row "꼴찌 · 당첨"), 확정 stamp, "당첨 {name}".
+- Motion mapping (deguri rig has no clips): run/out → `run`; trip/knock/tumble → procedural pivot fall/roll + `rest`; stumble → procedural stagger on `run`; dizzy → `rest` + stars; taunt → turn back + `win`; gate → `ready`; lineup → `idle`/`ready`.
+- fx.gltf meshes replaced by simple three geometry (star shape, ring, polyhedra).
+
+## Dropped from 산삼 (and why)
+- Betting/odds/coins on 출주표, 작전 selection, training, 3-race cup: the room picks one person; no per-player economy in the race.
+- Rhythm mini-game and ×2 speed button: player input during the race and speed changes would break the shared playback clock.
+- Flying kicks (드롭킥/날아 무릎/돌려차기): no matching rig motion.
+- Item bag reach/throw arm clips: the held item floats in front of the head instead.
+
+## Tests
+- `AutoTest/derby-determinism-test.js`: same seed ⇒ identical timeline and plan (N=1,2,6,12), species doesn't change results; 30 seeds × N=2/6/12: all finish, unique places, last place = 당첨, lanes in range, first finish 30–65 s, items used, no kick events; prints durations.
+- `AutoTest/qa-derby-flow-test.js`: room/pick/start/reveal identical for bots and a browser tab, no seed, `plan(reveal).totalMs === durationMs`, masking, gameEnd after the full playback, reset/next round.
+- `AutoTest/qa-derby-gate-test.js`: production mode rejects `derby`.
+- `AutoTest/derby-3d-shots.js` + `AutoTest/derby-3d-preview.html`: scene captures (PC 1280×720, phone 390×844) and fps with 12 runners.
 
 ## Must-Preserve
-- Existing socket contracts of all games; shared modules behave the same for other games.
-- `tools/deguri3d` character design: proportions, `_ink` outline meshes, bone names, skins; motion.js untouched.
-- FLAG_BITS values already assigned never change.
+- Socket event names and room integration of `socket/derby.js`; other games untouched.
+- `tools/deguri3d` character design and files (no edits).
+- Fairness: seed and results server-only until reveal; client visuals use seeded hashes, no `Math.random`.
 
-## Execution Notes
-- Recommended model: Claude Opus 5.5 for sim + socket + 3D renderer (determinism, server contract, visual judgment). Sonnet acceptable for mechanical registration edits.
-- This document cannot enforce the model — the executing session's `/model` setting decides. If the session model is below the recommendation, surface it to the user and confirm before proceeding.
-
-## Fairness Constraints
-- Seed from server RNG only; result decided before reveal; seed never sent to clients.
-- Client uses no Math.random for anything result-related (visual-only particles may use it).
-- Skins/animal choice never influence the sim result (species has no stat effect).
-
-## Existing Integration Contract
-- ReadyModule auto-ready, host-only start/reset, scheduled-start not supported in v1 (do not add to SUPPORTED_GAME_TYPES).
-- getCurrentRoom must mask `timeline`, `seed`, `result` of `gameState.derby` (C-20/C-25).
-- leaveRoom and disconnect cleanup paired (C-19).
+## Open / not verified
+- fps measured only on this Mac with GPU (Metal ANGLE): ~60 fps, ~1000 draw calls, ~2 M triangles with 12 runners. No real phone measured.
+- Playback is 1.5–2 minutes with 12 runners because item stops scale with runner count (same per-runner density as 산삼).

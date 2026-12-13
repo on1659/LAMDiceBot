@@ -1,15 +1,28 @@
-// 데구리 레이스 주로 모양 — 서버 계산(socket/derby-sim.js)과 3D 화면(js/derby-3d.js)이 같이 쓴다.
-// 직선 S 두 개와 반지름 RA 반원 두 개. u: 한 바퀴 안 거리(m), lane: 안쪽 난간에서 바깥으로 m.
+// 데리스 주로 모양 — 서버 계산(socket/derby-sim.js)·재생 시계(js/derby-timing.js)·3D 화면(js/derby-3d.js)이 같이 쓴다.
+// 산삼 경주 대회(아티팩트)의 주로를 그대로: 세상 빠르기 pace 2, 직선 S 두 개와 반지름 RA 반원 두 개, 결승선은 앞 직선 72% 지점.
+// u: 한 바퀴 안 거리(m), lane: 안쪽 난간에서 바깥으로 m. 경주 거리 d(0=출발, L=결승)는 u = startOf(course) + d.
 (function (root) {
-    const S = 44;              // 직선 길이 m
-    const RA = 16;             // 굽이 반지름 m (안쪽 난간 기준)
-    const LANE_W = 1.25;       // 레인 간격 m
-    const MAX_LANES = 12;
-    const TRACK_W = LANE_W * MAX_LANES + 1.5;   // 흙 주로 폭
-    const P = 2 * S + 2 * Math.PI * RA;          // 한 바퀴 m
-    const FIN = S * 0.72;                        // 결승선: 앞 직선 72% 지점
-    const LENGTH = 130;                          // 경주 거리 m (결승선에서 거꾸로 잰 출발점)
-    const START = FIN - LENGTH;
+    const PACE = 2;                    // 산삼 TUNE.pace — 속도·주로 크기·주로 위 거리를 함께 곱한다
+    const S = 48 * PACE;               // 직선 길이 m
+    const RA = 11 * PACE;              // 굽이 반지름 m (안쪽 난간 기준)
+    const P = 2 * S + 2 * Math.PI * RA;   // 한 바퀴 m
+    const FIN = S * 0.72;              // 결승선: 앞 직선(관중석 쪽) 72% 지점
+    const LANE_W = 1.15;               // 산삼 TUNE.laneW
+    const MIN_LANES = 6;               // 산삼은 여섯 줄 — 사람이 더 많으면 줄을 늘린다
+    const MAX_PLAYERS = 12;
+
+    // 산삼 COURSES 그대로(이름·길이·하늘·진흙·체력 소모 배율·속도 배율·하늘색 두 칸)
+    const COURSES = [
+        { name: '솔바람 주로', len: 120, sky: '맑음', mud: 0, drain: 1, v: 1, tint: [0x9fd0f0, 0xfff0d0] },
+        { name: '푸른 능선 주로', len: 170, sky: '흐림', mud: 0, drain: 1.08, v: 1, tint: [0xb8c6cc, 0xe6e2d6] },
+        { name: '노을 숲 주로', len: 145, sky: '노을 · 진흙', mud: 1, drain: 1.12, v: 0.955, tint: [0xf0a070, 0x5a4a7a] }
+    ];
+
+    // 레인 수 = max(6, 인원). 흙 주로 폭 = 레인 × 폭 + 2.4 (산삼 TW)
+    function laneCount(n) { return Math.max(MIN_LANES, Math.min(MAX_PLAYERS, n | 0)); }
+    function trackW(nl) { return LANE_W * nl + 2.4; }
+    function raceLen(course) { return course.len * PACE; }
+    function startOf(course) { return FIN - raceLen(course); }
 
     function path(u, lane, out) {
         u = ((u % P) + P) % P;
@@ -23,11 +36,13 @@
         out.x = x; out.z = z; out.tx = tx; out.tz = tz; out.curve = c;
         return out;
     }
+    // 굽이인지만(계산 쪽 '모퉁이 달인'·마지막 직선 판단) — 삼각함수를 안 쓴다
+    function isCurve(u) {
+        u = ((u % P) + P) % P;
+        return (u >= S && u < S + Math.PI * RA) || u >= 2 * S + Math.PI * RA;
+    }
 
-    // 경주 거리 d(0=출발, LENGTH=결승) → 주로 위 자리
-    function at(d, lane, out) { return path(START + d, lane, out); }
-
-    const api = { S, RA, LANE_W, MAX_LANES, TRACK_W, P, FIN, LENGTH, START, path, at };
+    const api = { PACE, S, RA, P, FIN, LANE_W, MIN_LANES, MAX_PLAYERS, COURSES, laneCount, trackW, raceLen, startOf, path, isCurve };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DerbyCourse = api;
 })(typeof window !== 'undefined' ? window : globalThis);
