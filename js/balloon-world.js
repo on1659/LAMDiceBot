@@ -23,7 +23,7 @@
         // 처음 닿는 발판·땅에 착지 → 그 자리에 비석(graveDrop 동안 떨어져 박힘) → graveHold 뒤 결과
         finaleShock: 0.5, finaleSlow: 0.55, finaleVMax: 700, finaleFallMax: 8, graveDrop: 0.45, graveHold: 1.6,
         // 2차(docs/goal/balloon-climb.md §11, 사용자 2026-10-18)
-        bridgeLead: 40, bridgeBuild: 1.6, bridgePoof: 0.35,                 // 세이브 다리 — 꼴등 발이 경계 + bridgeLead 를 넘으면 비버가 망치질하며 bridgeBuild 초 동안 놓고(그 뒤부터 착지 가능), bridgePoof 초에 펑 사라진다
+        bridgeLead: 40, bridgeBuild: 1.6, bridgePoof: 0.35,                 // 세이브 다리 — 떨어지는 동물까지 모두의 발이 경계 + bridgeLead 를 넘으면 놓인다. 놓인 순간부터 바닥이고 누구도 그 아래로 못 간다(사용자 2026-10-21) — 비버 망치질(bridgeBuild)·펑(bridgePoof)은 그림만
         itemR: 16, itemRespawn: 6, superDur: 2.5, superMul: 1.9, superPMin: 0.3, superPSpan: 0.5, shieldDur: 12, shieldSafe: 0.6,   // 아이템 상자
         itemClear: 70, itemHzClear: 120,                                    // 상자 자리 — 가시·발판(itemClear)·움직이는 장치 축(itemHzClear)에서 이만큼 떨어진 곳
         warpH: 56, warpMouthW: 48, warpBodyW: 40, warpSuck: 36, warpGapMin: 800, warpGapMax: 1600, warpHide: 0.5, warpCool: 3, warpPop: 200, warpPlatMin: 80,   // 하수구 — 발판 위 파이프 높이·입 폭, 숨는 시간, 다시 들어가기까지, 나올 때 위로 튀는 속도
@@ -36,7 +36,10 @@
         // pokeWind 0.3→0.5·pokeReach 50→60(2026-10-20 사용자 "공격이 순식간") — 준비하는 동안 둘이 bumpKick 에 밀려 떨어져 0.8 은 명중이 절반(헛 43%), 0.5+60 은 명중 그대로(8인 판당 펑 3.3)·헛 15%
         pokeStuck: 1, pokeBlock: 0.6, pokeLow: 0.7, pokePassP: 0.1, pokePassDv: 20, pokeWind: 0.5, pokeReach: 60, pokeCool: 6, pokePairCool: 10, pokeBodyP: 0.25, pokeBodyPassP: 0.04, pokeVictimCool: 8,   // 몸 맞닿음(위 동물만 찌름) 막힘·지나가며 확률 · 찔린 동물은 이만큼 다시 안 찔린다(뒤처진 동물 연달아 찔림 방지)
        
-        fenceHold: 0.25, gateKnock: 320, gateHoldMax: 3,   // gateKnock = 내려오는 눈 문짝에 맞은 풍선을 아래로 쳐내는 속도                                                    // 울타리에 닿은 뒤 제자리 찾기를 끄는 시간(§12-11) · gateHoldMax = 눈 꼭대기 문이 지나가는 동물을 기다리는 최대 초
+        fenceHold: 0.25, gateKnock: 320, gateShutKnock: 600,   // 울타리에 닿은 뒤 제자리 찾기를 끄는 시간(§12-11) · gateKnock = 내려오는 눈 문짝에 맞은 풍선을 아래로 쳐내는 속도 · gateShutKnock = 닫히는 문(gateShut 초) 사이에 걸친 동물을 아래로 쳐내는 속도(사용자 2026-10-21 — 기다려 주던 문은 눈 밑에 뭉쳤다)
+        // 다가가 찌르기(사용자 2026-10-21 "서로 공격을 너무 안 해") — 둘 다 오르는 중이고 찌르는 거리(pokeDist) pokeSeekR 안·높이 차 pokeSeekDy 안이면 초당 pokeSeekRate 확률로
+        // 둘 중 하나(반반)가 대상 쪽으로 다가가며 준비(pokeWind) → 그 순간 pokeReach 안이면 펑. 쿨다운은 위 찌르기와 같다
+        pokeSeekR: 110, pokeSeekDy: 70, pokeSeekRate: 0.25, pokeSeekAfter: 5,   // 출발 pokeSeekAfter 초 뒤부터 · 찌르기 판당 8인 3.7 → 8.6(맞힘 4.9) · 4인 0.8 → 1.9(시드 40판)
         // 풍선만 터지는 원인 — 낙하산 없이 잠깐 떨어지다 공중에서 다시 불고 오른다(§13-12). 나머지(번개·풍차·통나무)는 몸까지 맞아 낙하산 → 착지
         airCauses: ['eagle', 'bee', 'spike', 'thorn', 'bomb', 'meteor', 'poke'], airDropDur: 0.45, airInflMin: 0.5, airInflMax: 0.8, airInflFallV: 70, airInflEase: 5,
         riseAccel: 3, sideAccel: 4, blockSlow: 70,                          // 관성(사용자 2026-10-18) — 상승·옆 속도가 목표를 따라가는 빠르기(/초), 막힘 감속을 시작하는 거리
@@ -49,7 +52,7 @@
     const Z = {
         bladeLen: 60, bladeHub: 10, bladePeriod: 6, pendLen: 150, pendAmp: 0.8, pendPeriod: 2.8, pendR: 19,
         boltPeriod: 3.6, boltWarn: 0.7, boltDur: 0.25, boltW: 70, boltLen: 280, fanPeriod: 3, fanOn: 1.4, fanPush: 150, fanBand: 120,
-        beePeriod: 3.4, beeOut: 110, beeSway: 24, beeDrop: 240, beeR: 24, gatePeriod: 4, gateOpen: 1.5, gateSlide: 0.35, gateSwing: Math.PI - Math.atan2(75, 36),   // 문짝이 경첩 쪽 비탈(가로 36·세로 75)에 딱 붙을 때까지 접힌다 — 덜 접히면 문짝·비탈 사이 구석에 풍선이 갇힌다
+        beePeriod: 3.4, beeOut: 110, beeSway: 24, beeDrop: 240, beeR: 24, gatePeriod: 2.5, gateOpen: 1.6, gateSlide: 0.35, gateShut: 0.15, gateSwing: Math.PI - Math.atan2(75, 36),   // 문짝이 경첩 쪽 비탈(가로 36·세로 75)에 딱 붙을 때까지 접힌다 — 덜 접히면 문짝·비탈 사이 구석에 풍선이 갇힌다
         meteorPeriod: 2.2, meteorWarn: 0.7, meteorFall: 0.55, meteorFade: 0.35, meteorR: 12, meteorLanes: 3, meteorDrop: 120, finishGateGap: 70, shutPeriod: 3, shutSlide: 0.4, shutSteer: 2.2, shutReach: 260, upBoost: 1.9
     };
 
@@ -76,10 +79,17 @@
         zigzag: () => ({ h: 900, label: '지그재그 굴', corr: { pts: ZIG_PTS, half: 85 },
             spikes: [[zx(220) + 55, 220], [zx(470) - 55, 470], [zx(720) + 55, 720]],
             plats: [[zx(130) - 45, 130, 70], [zx(340) + 45, 340, 70], [zx(590) - 45, 590, 70], [zx(810) + 45, 810, 70]] }),
-        windmill: rng => ({ h: 720, label: '풍차', spikes: [], plats: [[50, 140, 90], [310, 140, 90], [35, 380, 70], [325, 380, 70], [180, 620, 90]],
-            hz: [{ type: 'blade', x: 180, y: 370, s: 1, phase: 6.28 * rng() }] }),
-        pendulum: () => ({ h: 760, label: '흔들 통나무', spikes: [], plats: [[55, 110, 90], [305, 250, 90], [55, 480, 90], [305, 620, 90]],
-            hz: [{ type: 'pend', x: 180, y: 360, s: 1, phase: 0 }, { type: 'pend', x: 180, y: 720, s: 1, phase: Math.PI }] }),
+        // 풍차·흔들 통나무는 판마다 가운데 또는 한쪽으로 치우친다(사용자 2026-10-21 "장애물이 너무 가운데로만") — 치우치면 발판을 반대편으로 옮겨 길이 한쪽으로 휜다. 왼쪽 치우침은 구간 좌우 반전이 만든다
+        windmill: rng => {
+            const side = rng() < 0.5, bx = side ? 250 : 180;   // 날개 끝(bx ± 75)이 발판에 안 닿게 — 치우치면 날개 높이 발판은 반대편 하나
+            return { h: 720, label: '풍차', spikes: [], plats: [[50, 140, 90], [310, 140, 90]].concat(side ? [[55, 380, 90], [bx, 620, 90]] : [[35, 380, 70], [325, 380, 70], [180, 620, 90]]),
+                hz: [{ type: 'blade', x: bx, y: 370, s: 1, phase: 6.28 * rng() }] };
+        },
+        pendulum: rng => {
+            const d = rng() < 0.5 ? 50 : 0;   // 치우치면 아래 통나무는 오른쪽 · 위 통나무는 왼쪽 — 길이 왼쪽 → 오른쪽으로 휜다
+            return { h: 760, label: '흔들 통나무', spikes: [], plats: d ? [[55, 110, 90], [55, 250, 90], [305, 480, 90], [305, 620, 90]] : [[55, 110, 90], [305, 250, 90], [55, 480, 90], [305, 620, 90]],
+                hz: [{ type: 'pend', x: 180 + d, y: 360, s: 1, phase: 0 }, { type: 'pend', x: 180 - d, y: 720, s: 1, phase: Math.PI }] };
+        },
         storm: () => ({ h: 760, label: '먹구름', spikes: [], plats: [[300, 130, 90], [60, 300, 90], [300, 470, 90], [180, 640, 80]],
             hz: [{ type: 'bolt', x: 95, y: 330, s: 1, phase: 0 }, { type: 'bolt', x: 265, y: 540, s: 1, phase: 1.2 }, { type: 'bolt', x: 150, y: 740, s: 1, phase: 2.4 }] }),
         fans: () => ({ h: 720, label: '바람 골목', thorn: true, corr: { lo: 62, hi: 298 }, spikes: [],
@@ -263,11 +273,12 @@
     }
     const gateOpen = (f, t) => cyc({ phase: f.gate }, t, Z.gatePeriod) < Z.gateOpen;   // 웃는 얼굴 눈 꼭대기 문 — 열려 있는 동안
     // 울타리 선분의 지금 자리 — 눈 꼭대기 문은 첫 점(경첩)을 축으로 아래로 젖혀지며(gateSwing rad) 밑에 모인 풍선을 아래로 밀어낸다(사용자 2026-10-18 "아래로 열리면 밀려야").
-    // 다 열리면 아래로 늘어진 문짝 옆으로 빠져나간다. 열림 정도는 gateSlide 초에 걸쳐 0 → 1, 닫히는 시각에 맞춰 1 → 0
+    // 다 열리면 아래로 늘어진 문짝 옆으로 빠져나간다. 열림 정도는 gateSlide 초에 걸쳐 0 → 1, 닫힐 땐 gateShut 초에 1 → 0(빨리 탁 닫힌다 — 그동안 문 사이에 걸친 동물은 아래로 쳐낸다, 사용자 2026-10-21)
     const gateSwinging = (f, t) => cyc({ phase: f.gate }, t, Z.gatePeriod) < Z.gateSlide;   // 문짝이 아래로 내려오는 중(열리는 0.35초)
+    const gateClosing = (f, t) => { const c = cyc({ phase: f.gate }, t, Z.gatePeriod); return c >= Z.gateOpen - Z.gateShut && c < Z.gateOpen; };   // 문짝이 올라와 닫히는 중
     function fenceSeg(f, t) {
         if (f.gate == null) return f;
-        const c = cyc({ phase: f.gate }, t, Z.gatePeriod), e = c < Z.gateOpen ? Math.min(1, c / Z.gateSlide, (Z.gateOpen - c) / Z.gateSlide) : 0;
+        const c = cyc({ phase: f.gate }, t, Z.gatePeriod), e = c < Z.gateOpen ? Math.min(1, c / Z.gateSlide, (Z.gateOpen - c) / Z.gateShut) : 0;
         if (e <= 0) return f;
         const dx = f.x2 - f.x1, dy = f.y2 - f.y1, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + (dx >= 0 ? -1 : 1) * e * Z.gateSwing;
         return { x1: f.x1, y1: f.y1, x2: f.x1 + Math.cos(a) * L, y2: f.y1 + Math.sin(a) * L, gate: f.gate };
@@ -308,6 +319,6 @@
     return {
         WORLD_W, BODY, BAL_OFF, R, Z, SECTIONS, SECTION_NAMES, SECTION_H, GIMMICK_NAMES, GIMMICK_MIN, FINALE_SECTION,
         clamp, segClosest, segDist, drawOrder, buildMap, sectionAt, sectionBounds, boundsAt,
-        bladeAng, pendBall, boltState, fanOn, swarmAt, shutOpen, shutEdges, seatPos, gateOpen, gateSwinging, fenceSeg, meteorAt, meteorFadeAt, cyc, simTimeAt, realDuration
+        bladeAng, pendBall, boltState, fanOn, swarmAt, shutOpen, shutEdges, seatPos, gateOpen, gateSwinging, gateClosing, fenceSeg, meteorAt, meteorFadeAt, cyc, simTimeAt, realDuration
     };
 });

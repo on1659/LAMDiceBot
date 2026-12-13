@@ -51,8 +51,8 @@ const segDist = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, 
  *              2차(§11): bridge{idx}(세이브 다리 놓임 — land.plat = -2 - idx) · item{ball,kind:'super'|'shield',box} · superEnd{ball} · shieldPop{ball} · shieldEnd{ball} ·
  *              warp{ball,from,to}(하수구에 쏙) · warpOut{ball,x,y} · bump{a,b}
  *              bonk{ball,kind:wall|fence|shutter,x,y,nx,ny} — 풍선이 지형에 새로 닿음(그림 전용) · beamHit{plat,ball,hp} — 들보에 부딪혀 아래로 튕김(hp 남은 HP, -1 = 안 부서짐, 0 = 부서짐)
- *              gateHold{fence} · gateHoldEnd{fence} — 눈 꼭대기 문이 지나가는 동물을 기다린 구간(그동안 문 시각이 멈춘다, 렌더러도 같은 식)
- *              콕 찌르기(docs/goal/balloon-poke.md): poke{ball,target,kind:stuck|pass}(준비 시작) → R.pokeWind 뒤 pop{cause:'poke',by} 또는 pokeMiss{ball,target}
+ *              gateShut{ball,fence} — 닫히는 눈 꼭대기 문 사이에 걸려 아래로 쳐내짐
+ *              콕 찌르기(docs/goal/balloon-poke.md): poke{ball,target,kind:stuck|pass|seek}(준비 시작 — seek = 다가가 찌르기) → R.pokeWind 뒤 pop{cause:'poke',by} 또는 pokeMiss{ball,target}
  *              꼴등 룰 피날레: decided 직후 shock(놀람) → pop(cause finale) → 낙하(fdrop, 낙하산 없음) → grave(착지 = 비석 자리) → graveHold 뒤 끝
  *  finishOrder = 순위 순 id 전부(도착 순 → 판정 순간 미도착은 높이 순)
  *  slow      = [{ startMs, endMs, rate, holdMs? }] 시뮬 시각 — 결승 슬로모(0.5) + 판정 순간 정지(holdMs)·0.35배속. durationMs 에 반영(BalloonWorld.realDuration)
@@ -68,8 +68,6 @@ async function simulate(players, seed, map, opts) {
     const bridges = map.bridges || [], items = map.items || [], warps = map.warps || [], fences = map.fences || [];
     const bridgeOn = bridges.map(() => -1), itemBack = items.map(() => 0);   // itemBack = 상자가 다시 생기는 시뮬 초
     const bumpAt = {};   // 'a,b' → 마지막 튕김 시뮬 초
-    // 눈 꼭대기 문 기다림(사용자 2026-10-19 "스마일 구간에서 뚫고 올라간다") — 문마다 기다린 누적 초(acc)·기다리기 시작한 시뮬 초(t0, -1 = 아님)·마지막으로 기다린 문 주기(cyc). 문 시각 = t - 기다린 시간
-    const gateHold = fences.map(() => ({ acc: 0, t0: -1, cyc: -1 }));
     // 안 열리는 들보 HP(사용자 2026-10-19 "풍선으로 칠 때마다 밑으로 내려보내고 hp 깎기") — 남은 HP · -1 = 안 부서짐(하수구 파이프 발판·통나무 받침). 0 = 부서져 사라짐
     const beamHP = plats.map(q => q.solid && !q.kind && !warps.some(w => w.x === q.x && w.y === q.y) ? R.beamHP : -1), beamHitAt = {};   // 'plat,id' → 다시 칠 수 있는 시뮬 초
     const beamUp = i => plats[i].solid && beamHP[i] !== 0;
@@ -78,17 +76,16 @@ async function simulate(players, seed, map, opts) {
         const L = q.x - q.w / 2 - 24, Rt = q.x + q.w / 2 + 24, okL = L > b0 + R.wallPad, okR = Rt < b1 - R.wallPad;
         return okL && (!okR || x - L < Rt - x) ? L : Rt;
     };
-    const ft = i => t - gateHold[i].acc - (gateHold[i].t0 >= 0 ? t - gateHold[i].t0 : 0);
     const touch = {}, pairPoke = {}, pokes = [];   // 맞닿음 'a,b'(풍선끼리)·'ba,b'(a 풍선 ↔ b 몸) → { t0, y0: {id: 발 높이} } · 같은 두 마리('작은id,큰id') 다시 찌를 수 있는 시뮬 초 · 준비 중인 찌르기 [{ by[], to[], at, kind }]
     const flapOpenUntil = plats.map(() => -1);   // 여닫이 판이 열려 있는 시뮬 초(그때까지)
-    // bridgeOn[i] = 다리가 놓이기 시작한 시뮬 초(-1 = 아직) — 비버가 다 놓은 뒤(bridgeBuild)부터 선다
+    // bridgeOn[i] = 다리가 놓인 시뮬 초(-1 = 아직) — 놓인 순간부터 바닥(비버 망치질은 그림만)
     const dt = SIM_DT_MS / 1000;
     const sampleEvery = SAMPLE_MS / SIM_DT_MS;
 
     const P = players.map((pl, i) => ({
         id: pl.id, x: (i + 0.5) / n * WORLD_W, frac: (i + 0.5) / n, y: 0, vy: 0, vx: 0, kick: 0,
         st: 'rise', stT: 0, inflDur: 0, base: range(R.riseMin, R.riseMax), ph: rng() * 6.283, ww: range(R.wanderWMin, R.wanderWMax),
-        wind: 0, chuteT: 0, safeT: 0, pops: 0, superT: 0, shieldT: 0, shieldN: 0, landCloud: false, warpT: 0, warpOut: null, warpCool: 0, fenceT: 0, slowT: 0, airRefill: false, immune: null, popX: null, pokeUntil: 0, poking: false, pokedUntil: 0, bonkUntil: 0, atWall: false, atFence: false, dodge: null
+        wind: 0, chuteT: 0, safeT: 0, pops: 0, superT: 0, shieldT: 0, shieldN: 0, landCloud: false, warpT: 0, warpOut: null, warpCool: 0, fenceT: 0, slowT: 0, airRefill: false, immune: null, popX: null, pokeUntil: 0, poking: false, pokeTo: null, pokedUntil: 0, bonkUntil: 0, atWall: false, atFence: false, dodge: null, gateOut: null
     }));
     // 출발 좌석(서버가 이름마다 정한 players[i].seat, 없으면 입장 순) — 계산은 층과 무관하게 모두 맨 위 층 높이에서 바로 출발한다(사용자 2026-10-18 "계산은 층 전혀 상관없게").
     // 아래층이 처져 보이다가 부스터로 따라붙는 건 그림(js/balloon-render.js boostOffset)에서만. 가로 자리만 좌석대로
@@ -178,10 +175,10 @@ async function simulate(players, seed, map, opts) {
             if (prevY >= q.y && p.y <= q.y && Math.abs(p.x - q.x) <= q.w / 2 && (!best || q.y > best.y)) best = { y: q.y, plat: i, cloud: q.kind === 'cloud', ref: flap ? { plat: i } : beamHP[i] > 0 ? { beam: i } : null };
         }
         for (const f of startFloors) if (prevY >= f.y && p.y <= f.y && p.x >= f.x0 && p.x <= f.x1 && (!best || f.y > best.y)) best = { y: f.y, plat: -100 - f.row, cloud: false };   // 출발 계단(plat = -100 - 층)
-        for (let i = 0; i < bridges.length; i++) { const b = bridges[i]; if (bridgeOn[i] >= 0 && t >= bridgeOn[i] + R.bridgeBuild && prevY >= b.y && p.y <= b.y && (!best || b.y > best.y)) best = { y: b.y, plat: -2 - i, cloud: false }; }
+        for (let i = 0; i < bridges.length; i++) { const b = bridges[i]; if (bridgeOn[i] >= 0 && prevY >= b.y && p.y <= b.y && (!best || b.y > best.y)) best = { y: b.y, plat: -2 - i, cloud: false }; }
         // 모든 구조물은 위에서 앉을 수 있다(사용자 2026-10-18) — 울타리(웃는 얼굴 눈·입·눈 꼭대기 문, plat = -200 - 번호) · 셔터 닫힌 쪽(plat = -300 - 장치 번호)
         for (let i = 0; i < fences.length; i++) {
-            const f = W.fenceSeg(fences[i], ft(i)), lo = Math.min(f.x1, f.x2), hi = Math.max(f.x1, f.x2);
+            const f = W.fenceSeg(fences[i], t), lo = Math.min(f.x1, f.x2), hi = Math.max(f.x1, f.x2);
             if (p.x < lo || p.x > hi || hi - lo < 1) continue;
             const yS = f.y1 + (f.y2 - f.y1) * (p.x - f.x1) / (f.x2 - f.x1);
             if (prevY >= yS && p.y <= yS && (!best || yS > best.y)) best = { y: yS, plat: -200 - i, cloud: false, ref: fences[i].gate != null ? { gate: i } : null };
@@ -196,16 +193,17 @@ async function simulate(players, seed, map, opts) {
     // 서 있던 구조물이 사라졌나(눈 꼭대기 문이 열림 · 셔터 그쪽이 열림) → 다시 떨어진다(풍선 없이 — 공중에서 다시 분다)
     function floorGone(p) {
         const r = p.floorRef; if (!r) return false;
-        return r.beam != null ? beamHP[r.beam] === 0 : r.plat != null ? t < flapOpenUntil[r.plat] : r.gate != null ? W.gateOpen(fences[r.gate], ft(r.gate)) : !shutClosedAt(hazards[r.shutter], p.x);
+        return r.beam != null ? beamHP[r.beam] === 0 : r.plat != null ? t < flapOpenUntil[r.plat] : r.gate != null ? W.gateOpen(fences[r.gate], t) : !shutClosedAt(hazards[r.shutter], p.x);
     }
     function refall(p) {
         p.st = 'drop'; p.stT = R.airDropDur; p.airRefill = true; p.vy = 0; p.floorRef = null;
         ev('drop', { ball: p.id });
     }
+    const underBridge = y => bridges.some((b, i) => bridgeOn[i] >= 0 && y < b.y);   // 높이 y 가 놓인 세이브 다리 아래인가
     // 떨어지는 동물이 하수구 입에 들어갔나 → 들어간 파이프 | null
     function warpHit(p, prevY) {
         if (p.warpCool > 0) return null;
-        for (const w of warps) if (prevY >= w.top && p.y <= w.top && Math.abs(p.x - w.x) < R.warpSuck) return w;   // 입 가장자리 근처도 빨려 든다(warpSuck)
+        for (const w of warps) if (prevY >= w.top && p.y <= w.top && Math.abs(p.x - w.x) < R.warpSuck && !underBridge(warps[w.pair].y)) return w;   // 입 가장자리 근처도 빨려 든다(warpSuck) · 놓인 세이브 다리 아래로 가는 파이프는 막혔다(그냥 지나쳐 떨어진다)
         return null;
     }
     function enterWarp(p, w) {
@@ -301,6 +299,7 @@ async function simulate(players, seed, map, opts) {
                     if (p.y + BAL_OFF - R.balloonR > q.y || beamBot(q) - prevTop > R.solidReach) p.dodge = null;   // 다 지났다 · 멀리 떨어졌다
                     else { tx = p.dodge.tx; k = Z.shutSteer; }
                 }
+                if (p.pokeTo && p.poking) { tx = balloonX(p.pokeTo); k = Z.shutSteer; }   // 다가가 찌르기 — 준비하는 동안 대상 풍선 쪽으로 붙는다
                 p.kick *= Math.exp(-dt * R.kickDecay);
                 if (p.fenceT > 0) { p.fenceT -= dt; k = 0; }   // 울타리에 닿아 있으면 제자리 찾기를 끈다 — 비탈을 따라 미끄러지게
                 // 옆 이동도 관성 — 바라는 가로 속도로 서서히(레일 위를 미끄러지듯 바로 움직이지 않게)
@@ -313,7 +312,8 @@ async function simulate(players, seed, map, opts) {
                 // 울타리(웃는 얼굴 구간) — 풍선 원이 선분에 겹치면 법선으로 밀어낸다. 오르는 힘이 비탈을 따라 높은 쪽 끝으로 미끄러지는 움직임이 된다
                 let fenceHit = null;
                 for (let fi = 0; fi < fences.length; fi++) {
-                    const f0 = fences[fi], f = W.fenceSeg(f0, ft(fi));   // 눈 꼭대기 문은 아래로 젖혀지며 움직인다 — 밑에 있던 풍선을 아래로 밀어낸다
+                    if (p.gateOut === fi) continue;   // 닫히는 문에 쳐내지는 중 — 문짝과 다투지 않는다
+                    const f0 = fences[fi], f = W.fenceSeg(f0, t);   // 눈 꼭대기 문은 아래로 젖혀지며 움직인다 — 밑에 있던 풍선을 아래로 밀어낸다
                     const fbx = balloonX(p), fby = p.y + BAL_OFF;
                     if (fby < Math.min(f.y1, f.y2) - R.balloonR || fby > Math.max(f.y1, f.y2) + R.balloonR) continue;
                     const c = W.segClosest(fbx, fby, f.x1, f.y1, f.x2, f.y2), d = Math.hypot(fbx - c[0], fby - c[1]);
@@ -321,14 +321,15 @@ async function simulate(players, seed, map, opts) {
                     const push = R.balloonR - d;
                     if (!fenceHit) fenceHit = [c[0], c[1], (fbx - c[0]) / d, (fby - c[1]) / d];
                     p.x += (fbx - c[0]) / d * push; p.y += (fby - c[1]) / d * push; p.fenceT = R.fenceHold; p.vx *= 0.85;
-                    if (f0.gate != null && W.gateSwinging(f0, ft(fi)) && fby < f0.y1) { p.vy = Math.min(p.vy, -R.gateKnock); p.vx += (fbx >= c[0] ? 1 : -1) * R.gateKnock * 0.3; }   // 내려오는 문짝에 맞으면 아래로 툭 쳐진다(사용자 2026-10-18)
+                    if (f0.gate != null && W.gateSwinging(f0, t) && fby < f0.y1) { p.vy = Math.min(p.vy, -R.gateKnock); p.vx += (fbx >= c[0] ? 1 : -1) * R.gateKnock * 0.3; }   // 내려오는 문짝에 맞으면 아래로 툭 쳐진다(사용자 2026-10-18)
                 }
                 if (fenceHit && !p.atFence) bonk(p, 'fence', fenceHit[0], fenceHit[1], fenceHit[2], fenceHit[3]);
                 p.atFence = !!fenceHit;
                 // 몸도 울타리를 못 뚫는다 — 풍선처럼 지금 있는 쪽으로 밀어낸다(원-선분). 풍선이 끝을 돌아 나가도 몸은 울타리 밑에 걸린 채 비탈을 따라 미끄러져 끝으로 빠져나온다.
-                // 움직이는 눈 꼭대기 문짝도 몸을 밀어낸다(닫히는 문은 위 gateHold 가 기다린다)
+                // 움직이는 눈 꼭대기 문짝도 몸을 밀어낸다(닫히는 문 사이에 걸린 동물은 아래 주 루프가 쳐낸다)
                 for (let fi = 0; fi < fences.length; fi++) {
-                    const f = W.fenceSeg(fences[fi], ft(fi)), cx = p.x, cy = p.y + R.bodyCY;
+                    if (p.gateOut === fi) continue;
+                    const f = W.fenceSeg(fences[fi], t), cx = p.x, cy = p.y + R.bodyCY;
                     if (cy < Math.min(f.y1, f.y2) - R.fenceBodyR || cy > Math.max(f.y1, f.y2) + R.fenceBodyR) continue;
                     const c = W.segClosest(cx, cy, f.x1, f.y1, f.x2, f.y2), d = Math.hypot(cx - c[0], cy - c[1]);
                     if (d >= R.fenceBodyR || d < 1e-6) continue;
@@ -471,7 +472,7 @@ async function simulate(players, seed, map, opts) {
     const pairOf = (a, b) => Math.min(a.id, b.id) + ',' + Math.max(a.id, b.id);   // 같은 두 마리 대기 — 풍선끼리든 풍선↔몸이든 하나로
     function startPoke(by, to, kind) {
         pairPoke[pairOf(by[0], to[0])] = t + R.pokePairCool;
-        by.forEach((a, k) => { a.poking = true; a.pokeUntil = t + R.pokeWind + R.pokeCool; ev('poke', { ball: a.id, target: to[k].id, kind }); });
+        by.forEach((a, k) => { a.poking = true; a.pokeTo = to[k]; a.pokeUntil = t + R.pokeWind + R.pokeCool; ev('poke', { ball: a.id, target: to[k].id, kind }); });
         pokes.push({ by, to, at: t + R.pokeWind, kind });
     }
     function pokeCheck(a, b, key, onlyBy) {   // onlyBy = 찌를 수 있는 쪽이 정해진 맞닿음(풍선 ↔ 몸)
@@ -521,17 +522,18 @@ async function simulate(players, seed, map, opts) {
             const q = plats[i]; if (q.solid || q.kind) continue;
             for (const p of P) if (p.st === 'rise' && p.y < q.y - FLAP_BELOW && p.y + BAL_OFF + R.balloonR > q.y - 6 && Math.abs(p.x - q.x) < q.w / 2 + 14) { flapOpenUntil[i] = t + R.flapHold; break; }
         }
-        for (let i = 0; i < fences.length; i++) {   // 눈 꼭대기 문 — 닫히기 직전(아직 다 열린 자세)에 문 높이에 몸~풍선이 걸친 동물이 있으면 비킬 때까지(최대 gateHoldMax) 열린 채 기다린다
-            // 다 열린 자세에서만 멈춘다 — 닫히는 중에 멈추면 반쯤 올라온 문짝과 비탈이 V 자로 몸을 가둔다(2026-10-20 끼임 제보). 한 주기에 한 번만 — 끝나자마자 다시 기다리면 gateHoldMax 가 무한이 된다
+        // 눈 꼭대기 문 — 자주 열리고 빨리(gateShut 초) 닫힌다. 닫히는 동안 문 높이에 몸~풍선이 걸친 동물은 아래로 쳐낸다(사용자 2026-10-21 — 기다려 주던 문은 눈 밑에 동물이 뭉쳤다).
+        // 쳐내지는 동안은 그 문짝과 부딪히지 않는다 — 반쯤 닫힌 문짝과 비탈 사이 V 자에 몸이 갇히지 않게(2026-10-20 끼임)
+        for (let i = 0; i < fences.length; i++) {
             const f0 = fences[i]; if (f0.gate == null) continue;
-            const g = gateHold[i], lo = Math.min(f0.x1, f0.x2) - R.bodyR, hi = Math.max(f0.x1, f0.x2) + R.bodyR;
-            const busy = P.some(p => (p.st === 'rise' || p.st === 'ainflate') && p.x > lo && p.x < hi && p.y + R.bodyCY - R.bodyR < f0.y1 && p.y + BAL_OFF + R.balloonR > f0.y1);
-            if (g.t0 < 0) {
-                const fti = ft(i), c = W.cyc({ phase: f0.gate }, fti, Z.gatePeriod), k = Math.floor((fti + f0.gate) / Z.gatePeriod), shut = Z.gateOpen - Z.gateSlide;
-                if (busy && k !== g.cyc && c >= shut - 2 * dt && c < shut) { g.t0 = t; g.cyc = k; ev('gateHold', { fence: i }); }
+            if (!W.gateClosing(f0, t)) { for (const p of P) if (p.gateOut === i) p.gateOut = null; continue; }
+            const lo = Math.min(f0.x1, f0.x2) - R.bodyR, hi = Math.max(f0.x1, f0.x2) + R.bodyR;
+            for (const p of P) if (p.st === 'rise' && p.gateOut !== i && p.x > lo && p.x < hi && p.y + R.bodyCY - R.bodyR < f0.y1 && p.y + BAL_OFF + R.balloonR > f0.y1) {
+                p.gateOut = i;
+                if (p.y + BAL_OFF < f0.y1) { p.vy = -R.gateShutKnock; ev('gateShut', { ball: p.id, fence: i }); }   // 풍선이 아직 문 밑 — 쳐낸다. 풍선이 이미 문 위면 그대로 빠져나간다
             }
-            else if (!busy || t - g.t0 >= R.gateHoldMax) { g.acc += t - g.t0; g.t0 = -1; ev('gateHoldEnd', { fence: i }); }
         }
+        const y0 = P.map(p => p.y);   // 스텝 시작 높이 — 놓인 세이브 다리를 아래로 뚫었는지(아래)
         for (const p of P) updatePlayer(p, lead);
         // 준비가 끝난 찌르기 — 그 순간 풍선이 닿는 거리(pokeReach)면 펑, 아니면 헛찌르기
         for (const q of pokes.filter(q => t >= q.at)) {
@@ -539,7 +541,7 @@ async function simulate(players, seed, map, opts) {
             const hits = q.by.map((a, k) => { a.poking = false; const b = q.to[k]; return phase === 'run' && a.st === 'rise' && b.st === 'rise' && b.superT <= 0 && b.safeT <= 0 && pokeDist(a, b) <= R.pokeReach; });
             q.by.forEach((a, k) => { const b = q.to[k]; if (hits[k]) { b.pokedUntil = t + R.pokeVictimCool; popBalloon(b, 'poke', balloonX(b) >= balloonX(a) ? 1 : -1, { by: a.id }); } else ev('pokeMiss', { ball: a.id, target: b.id }); });
         }
-        // 세이브 다리 — 아직 안 도착한 동물 중 가장 낮은 동물(꼴등)의 발이 경계 + bridgeLead 를 넘으면 비버가 다리를 놓는다
+        // 세이브 다리 — 아직 안 도착한 동물(떨어지는 동물 포함) 중 가장 낮은 동물의 발이 경계 + bridgeLead 를 넘으면 놓인다
         let low = Infinity;
         for (const p of P) if (p.st !== 'done' && p.y < low) low = p.y;
         for (let i = 0; i < bridges.length; i++) if (bridgeOn[i] < 0 && low > bridges[i].y + R.bridgeLead) { bridgeOn[i] = t; ev('bridge', { idx: i }); }
@@ -558,6 +560,11 @@ async function simulate(players, seed, map, opts) {
         for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
             const a = P[i], b = P[j], key = i + ',' + j;
             if (a.st !== 'rise' || b.st !== 'rise') { delete touch[key]; continue; }
+            // 다가가 찌르기 — 가까이(맞닿지 않아도) 비슷한 높이면 초당 pokeSeekRate 확률로 둘 중 하나가 다가가 찌른다(누가 찌를지는 반반). 출발 pokeSeekAfter 초 동안은 안 한다 — 좌석이 붙어 있어 출발하자마자 몰려 찔렀다
+            if (phase === 'run' && t >= R.pokeSeekAfter && Math.abs(a.y - b.y) < R.pokeSeekDy && !(t < pairPoke[pairOf(a, b)]) && Math.min(pokeDist(a, b), pokeDist(b, a)) < R.pokeSeekR && rng() < R.pokeSeekRate * dt) {
+                const [x, y] = rng() < 0.5 ? [a, b] : [b, a];
+                if (canPoke(x, y)) startPoke([x], [y], 'seek'); else if (canPoke(y, x)) startPoke([y], [x], 'seek');
+            }
             const dx = balloonX(b) - balloonX(a), dy = b.y - a.y, d = Math.hypot(dx, dy), over = R.balloonR * 2 - d;
             if (over <= -3) { delete touch[key]; continue; }   // 떨어졌다(3px 여유 — 맞닿아 비비는 동안은 이어진 것으로 본다)
             pokeCheck(a, b, key);
@@ -585,6 +592,11 @@ async function simulate(players, seed, map, opts) {
             lo.y -= Math.abs(ny) * over;
             if (lo.vy > hi.vy) lo.vy += (hi.vy - lo.vy) * Math.abs(ny);
             for (const p of [a, b]) { const [b0, b1] = boundsAt(p.y + BAL_OFF); p.x = clamp(p.x, b0 + R.wallPad, b1 - R.wallPad); }
+        }
+        // 놓인 세이브 다리는 누구도 아래로 못 뚫는다(사용자 2026-10-21) — 들보·문짝에 튕기거나 남에게 밀려 내려가도 다리 위에서 멈춘다. 떨어지던 동물은 다음 스텝에 다리에 착지
+        for (let i = 0; i < n; i++) {
+            const p = P[i]; if (p.st === 'done' || p.st === 'warp') continue;
+            for (let k = 0; k < bridges.length; k++) if (bridgeOn[k] >= 0 && y0[i] >= bridges[k].y && p.y < bridges[k].y) { p.y = bridges[k].y; if (p.st === 'rise') p.vy = Math.max(0, p.vy); }
         }
         if (phase === 'run' && tMs >= SIM_CAP_MS) {
             const ls = live().sort((a, b) => b.y - a.y || a.id - b.id);

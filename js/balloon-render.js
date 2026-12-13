@@ -268,7 +268,7 @@
             var n = data.players.length;
             people = data.players.map(function (p, i) {
                 return { id: p.id, name: p.owner, creature: p.creature, skin: p.skin || null, balloon: p.balloon || null, color: BALLOON[(p.colorIdx != null ? p.colorIdx : i) % BALLOON.length], colorIdx: p.colorIdx != null ? p.colorIdx : i,
-                    ph: i * 1.7 + 0.3, trans: [{ t: 0, st: 'rise', safe: false }], pops: [], pokesBy: [], finishT: -1, superIv: [], shieldIv: [], slowIv: [], shieldNs: [], warps: [] };
+                    ph: i * 1.7 + 0.3, trans: [{ t: 0, st: 'rise', safe: false }], pops: [], pokesBy: [], pokedT: [], finishT: -1, superIv: [], shieldIv: [], slowIv: [], shieldNs: [], warps: [] };
             });
             var byId = {}; people.forEach(function (p) { byId[p.id] = p; });
             var nameOf = function (id) { return byId[id] ? byId[id].name : ''; };
@@ -285,7 +285,7 @@
             });
             for (var rr2 = 1; rr2 < tl.rowSpans.length; rr2++) tl.rowPrebuilt[rr2] = rowBuildAt[rr2] != null;
             tl.spikeFall = {}; tl.popFx = []; tl.dust = []; tl.eagles = []; tl.gusts = []; tl.decided = null; tl.grave = null;
-            tl.bridgeT = {}; tl.boxTaken = {}; tl.fx = []; tl.cloudHit = {}; tl.gateHolds = {}; tl.beamHits = {};   // 2차: 다리 놓인 시각 · 상자 먹힌 시각들 · 짧은 연출(퉁·쏙·뿅·방패 깨짐·아이템) · 구름 착지
+            tl.bridgeT = {}; tl.boxTaken = {}; tl.fx = []; tl.cloudHit = {}; tl.beamHits = {};   // 2차: 다리 놓인 시각 · 상자 먹힌 시각들 · 짧은 연출(퉁·쏙·뿅·방패 깨짐·아이템) · 구름 착지
             var openIv = function (list, t) { var last = list[list.length - 1]; if (!(last && last.b === Infinity)) list.push({ a: t, b: Infinity }); };   // 이미 열려 있으면(겹쳐 먹기) 그대로
             var closeIv = function (list, t) { var last = list[list.length - 1]; if (last && last.b === Infinity) last.b = t; };
             var warpsOf = map.warps || [];
@@ -301,6 +301,7 @@
                         if (e.spike != null) tl.spikeFall[e.spike] = e.t;
                         if (e.cause === 'poke' && byId[e.by]) {   // 찌른 쪽의 찌르기에 '맞혔다' 표시 — 맞힌 순간 효과는 대상 풍선에서
                             var pk = byId[e.by].pokesBy.filter(function (q) { return q.target === e.ball; }).pop(); if (pk) pk.hit = true;
+                            p.pokedT.push(e.t);   // 찔려 터짐 — '으악!' 외침(drawShouts)
                             tl.toasts.push({ t: e.t, text: shortName(nameOf(e.by)) + ' → ' + shortName(p.name) + ' 콕!' });
                         } else tl.toasts.push({ t: e.t, text: shortName(p.name) + ' ' + (e.cause === 'spike' ? '펑! ' : '') + (CAUSE_TEXT[e.cause] || '펑!') });
                         break;
@@ -311,8 +312,6 @@
                         if (e.hp === 0) tl.toasts.push({ t: e.t, text: '쾅! 들보가 부서졌다' });
                         break;
                     case 'bonk': tl.fx.push({ t: e.t, type: 'bonk', kind: e.kind, x: e.x, y: e.y, nx: e.nx, ny: e.ny, seed: e.ball * 131 + e.x }); break;
-                    case 'gateHold': (tl.gateHolds[e.fence] = tl.gateHolds[e.fence] || []).push({ a: e.t, b: Infinity }); break;
-                    case 'gateHoldEnd': { var gh = tl.gateHolds[e.fence]; if (gh && gh.length) gh[gh.length - 1].b = e.t; break; }
                     case 'poke': p.pokesBy.push({ t: e.t, target: e.target, kind: e.kind, hit: false }); break;
                     case 'pokeMiss': tl.toasts.push({ t: e.t, text: shortName(p.name) + ' 헛찔렀다!' }); break;
                     case 'drop': p.trans.push({ t: e.t, st: 'drop' }); break;
@@ -321,7 +320,7 @@
                         p.trans.push({ t: e.t, st: 'land' }); tl.dust.push({ t: e.t, ball: e.ball });
                         if (e.plat >= 0 && map.plats[e.plat].kind === 'cloud') (tl.cloudHit[e.plat] = tl.cloudHit[e.plat] || []).push(e.t);
                         break;
-                    case 'bridge': tl.bridgeT[e.idx] = e.t; tl.toasts.push({ t: e.t, text: '세이브! 비버들이 다리를 놓았다' }); break;
+                    case 'bridge': tl.bridgeT[e.idx] = e.t; tl.toasts.push({ t: e.t, text: Math.round(map.bridges[e.idx].y / 10) + 'm 안전 바닥! 이제 이 아래로는 안 떨어져요' }); break;
                     case 'item':
                         (tl.boxTaken[e.box] = tl.boxTaken[e.box] || []).push(e.t);
                         if (e.kind !== 'bomb') openIv(e.kind === 'super' ? p.superIv : e.kind === 'shield' ? p.shieldIv : p.slowIv, e.t);
@@ -529,6 +528,7 @@
             drawWorld(sim, t, clockS, view);
             drawBleachers(tl.rowSpans, function (r) { return tl.rowPrebuilt[r] || !counting ? 1 : csMs / START_BUILD_MS; }, clockS);
             view.slice().sort(function (a, b) { return ((!!a.poke) - (!!b.poke)) || ((a.p.name === me) - (b.p.name === me)) || ((a.p === camFocus) - (b.p === camFocus)) || ((!!a.poked) - (!!b.poked)) || a.y - b.y; }).forEach(function (v) { drawPlayer(v, clockS, picked); });   // 찌르는 동물이 맨 앞(y 순이면 아래에서 찌르는 70% 가 대상 뒤에 깔렸다, 사용자 2026-10-20) → 내 동물 → 카메라가 보는 동물 → 찔리는 동물
+            if (!counting) drawShouts(view, sim);
             if (!counting && sim < (R.boostJitter + R.boostDur) * 1000) view.forEach(function (v) { drawBoost(v, sim, clockS); });   // 출발 부스터 불꽃 — 동물마다 제각각 터진다(솟는 속도만큼) · 동물·이름표 앞에
             if (picked && rule !== 'first') drawSpotlight(picked, sim);
             drawFx(sim, view);
@@ -793,20 +793,25 @@
             ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - wd, y); ctx.quadraticCurveTo(x, y + L * 1.15, x + wd, y); ctx.closePath(); ctx.fill();
             ctx.fillStyle = 'rgba(255,240,180,0.9)'; for (var q = 0; q < 3; q++) { var ph = (clockS * 5 + q / 3 + p.ph) % 1; dot(x + Math.sin(q * 2.3 + clockS * 9) * wd, y + L * ph, (1 - ph) * 2.4 * s); }   // 불티
         }
-        function drawBridges(sim, clockS, view) {   // 세이브 다리(§12-1) — 양 벽에서 비버가 망치질하며 앞으로 나오고(망치질한 데까지 통나무), 다 놓으면(bridgeBuild) 펑 사라진다. 다리는 남는다
+        function drawBridges(sim, clockS, view) {   // 세이브 다리(§12-1) — 놓인 순간 통나무가 다 깔린다(시뮬도 그 순간부터 바닥, 사용자 2026-10-21). 양 벽에서 비버가 망치질하며 가운데로 나오다가(bridgeBuild) 펑 사라진다. 다리는 남는다
             (map.bridges || []).forEach(function (b) {
                 var bt = tl && tl.bridgeT[b.idx]; if (bt == null || sim < bt) return;
                 var y = sy(b.y); if (y < -40 || y > H + 40) return;
-                var el = (sim - bt) / 1000, k = clamp(el / R.bridgeBuild, 0, 1), reach = WORLD_W / 2 * s * k, L0 = sx(0), R0 = sx(WORLD_W);   // 세계 폭 기준(확대·축소)
+                var el = (sim - bt) / 1000, k = clamp(el / R.bridgeBuild, 0, 1), reach = WORLD_W / 2 * s * k, full = WORLD_W / 2 * s, L0 = sx(0), R0 = sx(WORLD_W);   // 세계 폭 기준(확대·축소)
                 var tw = 44 * s, th = tw * 44 / 128, gaps = [];
                 (view || []).forEach(function (v) { if (v.st === 'rise' && Math.abs(v.y + BAL_OFF - b.y) < 60) gaps.push(sx(v.x)); });   // 밑에서 오르는 동물 — 통나무가 비켜 준다
                 [1, -1].forEach(function (d) {
-                    for (var x = 0; x < reach; x += tw) {
-                        var cw = Math.min(tw, reach - x), x0 = d > 0 ? L0 + x : R0 - x - cw;
+                    for (var x = 0; x < full; x += tw) {
+                        var cw = Math.min(tw, full - x), x0 = d > 0 ? L0 + x : R0 - x - cw;
                         if (gaps.some(function (g) { return Math.abs(x0 + cw / 2 - g) < 26 * s; })) continue;
                         if (ok(P('beam'))) ctx.drawImage(P('beam'), 0, 3, 128 * cw / tw, 44, x0, y - 2, cw, th); else { ctx.fillStyle = C.platDark; ctx.fillRect(x0, y, cw, 10 * s); }
                     }
                 });
+                // 높이 표지(사용자 2026-10-21 "다람쥐가 바닥 까는데 뭔지 모르겠다") — 왼쪽 아래, 구간 이름표(오른쪽 위)와 안 겹치게
+                ctx.font = '800 11px Pretendard, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+                var lab = Math.round(b.y / 10) + 'm 안전 바닥', lw = ctx.measureText(lab).width + 14, ly = y + th + 12;
+                ctx.fillStyle = C.sign; ctx.strokeStyle = C.signInk; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(18, ly - 9, lw, 18, 4); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = C.signInk; ctx.fillText(lab, 25, ly);
                 if (el > R.bridgeBuild + R.bridgePoof) return;   // 비버는 다 놓고 사라졌다
                 var bh = BEAVER.worldH * s, hammer = BP('beaver-hammer');
                 [1, -1].forEach(function (d) {
@@ -835,15 +840,9 @@
                 else { ctx.fillStyle = C.tagMe; ctx.fillRect(sx(it.x) - sz / 3, y - sz / 3, sz / 1.5, sz / 1.5); }
             });
         }
-        // 문 시각 — 시뮬 gateHold/gateHoldEnd 구간 동안 멈춘다(socket/balloon-sim.js ft 와 같은 식). t 초
-        function gateTime(fi, t) {
-            var hs = tl && tl.gateHolds && tl.gateHolds[fi], ms = t * 1000, held = 0;
-            if (hs) for (var i = 0; i < hs.length && hs[i].a <= ms; i++) held += Math.min(ms, hs[i].b) - hs[i].a;
-            return t - held / 1000;
-        }
         function drawFences(t) {   // 웃는 얼굴 울타리(§12-11) — 데구리 drawWall 과 같은 그림(fence-mid 128×40 을 선분 따라 이어 깔고 양 끝에 fence-post 24×56)
-            (map.fences || []).forEach(function (f0, fi) {
-                var f = BW.fenceSeg(f0, f0.gate != null ? gateTime(fi, t) : t);   // 눈 꼭대기 문은 경첩을 축으로 아래로 젖혀진다(시뮬과 같은 식 — 지나가는 동물을 기다린 시간만큼 문 시각이 늦다)
+            (map.fences || []).forEach(function (f0) {
+                var f = BW.fenceSeg(f0, t);   // 눈 꼭대기 문은 경첩을 축으로 아래로 젖혀진다(시뮬과 같은 식)
                 var x1 = sx(f.x1), y1 = sy(f.y1), x2 = sx(f.x2), y2 = sy(f.y2);
                 if (Math.max(y1, y2) < -30 || Math.min(y1, y2) > H + 30) return;
                 var len = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1), fh = 15 * s, seg = fh * 128 / 40;
@@ -1236,6 +1235,27 @@
             ctx.fillStyle = mine ? C.tagMe : C.tag; ctx.strokeStyle = C.tagInk; ctx.lineWidth = mine ? 2 : 1.5;
             ctx.beginPath(); ctx.roundRect(x - tw / 2, ty - 8, tw, 16, 8); ctx.fill(); ctx.stroke();
             ctx.fillStyle = C.tagInk; ctx.fillText(label, x, ty + 0.5);
+        }
+        // 찌르기 외침(사용자 2026-10-21 "3명 이상 모여 있으면 잘 안 보인다") — 찌르는 동물은 예고부터 맞힐 때까지 빨간 '에잇!', 찔려 터진 동물은 흰 '으악!'. 이름표 바로 위, 모든 동물 위에 그린다
+        function drawShouts(view, sim) {
+            ctx.font = '900 12px Pretendard, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            view.forEach(function (v) {
+                if (v.st === 'warp') return;
+                var p = v.p, msg = null, u = 0, hot = false, i;
+                for (i = p.pokesBy.length - 1; i >= 0 && !msg; i--) { u = (sim - p.pokesBy[i].t) / 1000; if (u >= -POKE_PRE && u < R.pokeWind + 0.3) { msg = '에잇!'; hot = true; u += POKE_PRE; } }
+                for (i = p.pokedT.length - 1; i >= 0 && !msg; i--) { u = (sim - p.pokedT[i]) / 1000; if (u >= 0 && u < 0.9) msg = '으악!'; }
+                if (!msg) return;
+                var x = sx(v.x), tip = sy(v.y) - BODY * s * NAME_HEAD - 20, pop = Math.min(1, u / 0.12), by = tip - 13 * pop;
+                if (tip < -30 || tip > H + 30) return;
+                var mw = ctx.measureText(msg).width + 14;
+                ctx.save(); ctx.translate(x, tip); ctx.scale(pop, pop); ctx.translate(-x, -tip);
+                ctx.fillStyle = hot ? C.warn : C.tag; ctx.strokeStyle = C.tagInk; ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.roundRect(x - mw / 2, by - 10, mw, 20, 10); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(x - 4, by + 10); ctx.lineTo(x, by + 15); ctx.lineTo(x + 4, by + 10); ctx.fill(); ctx.stroke();
+                ctx.fillRect(x - 4, by + 8, 8, 3);
+                ctx.fillStyle = hot ? C.warnInk : C.tagInk; ctx.fillText(msg, x, by + 0.5);
+                ctx.restore();
+            });
         }
         function drawExclaim(x, y, clockS, fill, ink) {   // 놀람 "!" — 머리 위에서 톡 튄다. 색을 주면 그 색(찌르기 예고는 노란 '오! 기회다')
             var pop = 1 + 0.25 * Math.abs(Math.sin(clockS * 18));
