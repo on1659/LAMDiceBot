@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>데구리 · 3D 옷장</title>
+<style>
+:root {--bg:#faf9f6;--paper:#fff;--ink:#222520;--muted:#62685f;--forest:#193d35;--accent:#c8f767;--soft:#eef2e7;--line:#e6e7df;--focus:#7d54bb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.025em}
+main{max-width:1120px;margin:auto;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1fr clamp(312px,35vw,388px);grid-template-rows:auto 1fr auto;gap:20px 32px;padding:max(20px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+header,h1,button,nav,footer,label,p{display:flex;align-items:center;justify-content:center;gap:8px}
+header{grid-column:1/-1;justify-content:space-between}
+h1{margin:0;font-size:24px;letter-spacing:-.045em;gap:12px}
+h1 span{color:var(--accent);background:var(--forest);border-radius:999px;padding:5px 13px;font-size:16px;font-weight:800}
+h2{font-size:17px;margin:0 0 10px}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--paper);font:inherit;font-weight:700;border-radius:12px;color:inherit;letter-spacing:inherit;padding:0 14px;white-space:nowrap}
+@media(hover:hover){button:hover{background:var(--soft)}}
+button[aria-pressed=true]{color:var(--forest);background:var(--accent);border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#reset,footer nav,footer button,label,#play{border-radius:999px}
+#stage{position:relative;min-height:300px}
+#stage canvas{position:absolute;inset:0;cursor:grab;width:100%;height:100%;touch-action:none;outline-offset:-3px;border-radius:16px}
+#stage canvas:active{cursor:grabbing}
+#status{position:absolute;top:45%;width:100%;text-align:center}
+p{position:absolute;bottom:0;margin:0;width:100%;color:var(--muted);font-size:14px;pointer-events:none}
+aside{grid-column:2;grid-row:2/4;background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:22px;align-self:center}
+section+section{margin-top:16px}
+aside nav{gap:7px}
+aside button{flex:1;min-width:0;padding:0 4px}
+#animals,#styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#animals button,#styles button{flex-direction:column;padding:4px 0;gap:2px;font-size:14px;white-space:normal;line-height:1.3;word-break:keep-all}
+#animals button[aria-pressed=true],#styles button[aria-pressed=true]{border-color:var(--forest);box-shadow:inset 0 0 0 1px var(--forest);background:var(--soft)}
+aside canvas{width:94%;max-width:clamp(44px,25dvh - 126px,88px);height:auto}
+#items button[aria-pressed=true]{background:var(--forest);color:var(--paper);border-color:var(--forest)}
+footer{grid-column:1;flex-wrap:wrap}
+footer nav,label{padding:4px;gap:2px;background:var(--paper);border:1px solid var(--line)}
+footer button{border:0;padding:0 clamp(10px,1.2vw,16px)}
+#play{padding:0;width:44px;background:var(--forest);color:var(--paper)}
+#play svg{fill:currentColor;stroke:none}
+#play[data-running=true] .start,#play[data-running=false] .pause{display:none}
+label{margin-left:auto;margin-right:4px;gap:10px;background:transparent;border:0;color:var(--forest)}
+input{width:104px;accent-color:var(--forest);height:38px;cursor:pointer;margin:0}
+output{width:42px;text-align:right;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ main{gap:12px 16px;padding-inline:16px}aside{padding:14px}
+}
+@media(max-width:760px) and (min-height:521px), (max-width:529px) {
+ main{max-width:560px;grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto auto auto;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+ aside{display:contents}h1{font-size:20px;gap:8px}h1 span{font-size:14px;padding:4px 10px}
+ #stage{grid-row:3;min-height:190px}
+ footer{grid-row:4;gap:6px}footer button{padding-inline:8px;min-width:44px;font-size:14px}
+ p,h2,#reset span,label svg{display:none}
+ #reset{padding:0;width:44px}
+ input{width:clamp(54px,20vw,100px)}label{gap:4px;margin-right:0}
+ section+section{margin:0}
+ #animals button,#styles button{gap:2px;padding:4px 0;font-size:13px}
+ #animals,#styles{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ #animals canvas,#styles canvas{width:96%;max-width:72px}
+ #views button[data-angle="30"]{display:none}
+}
+@media(max-width:360px){main{padding-inline:8px}footer button{padding-inline:4px}output{display:none}}
+@media(max-height:710px) and (max-width:760px){
+ #animals canvas,#styles canvas{width:38px}main{gap:6px}
+}
+@media(min-width:761px) and (max-height:680px){
+ aside{padding:12px}section+section{margin-top:8px}h2{margin-bottom:4px;font-size:15px}
+ #animals button,#styles button{flex-direction:row;font-size:13px}
+ #animals canvas,#styles canvas{width:clamp(32px,25dvh - 111px,46px)}
+}
+@media(max-height:520px) and (min-width:530px){
+ main{grid-template-columns:1fr 265px;gap:6px;padding:8px 12px}#stage{min-height:136px}p,h2{display:none}
+ aside{padding:10px}aside nav{gap:4px}
+ #animals button,#styles button{flex-direction:row;font-size:12px;padding:0}
+ #animals canvas,#styles canvas{width:34px} section+section{margin-top:8px}
+ footer button{font-size:13px;min-width:44px;padding:0 4px}footer{gap:4px}
+ #views button[data-angle="30"]{display:none}
+}
+/* Keep all ten characters within reach beside the preview. */
+@media(min-width:761px){
+ #animals{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+ #animals button{font-size:13px;flex-direction:column;padding:3px 0}
+ #animals canvas{max-width:clamp(33px,18dvh - 89px,66px)}
+ aside{padding:14px}
+ #styles canvas{max-width:clamp(36px,20dvh - 94px,76px)}
+}
+@media(max-width:760px){
+ #animals button,#styles button{font-size:12px;word-break:normal;overflow-wrap:anywhere}
+ #animals{grid-template-columns:repeat(5,minmax(0,1fr))}
+ #animals canvas{max-width:52px}
+}
+@media(max-width:760px) and (max-height:710px){
+ #animals canvas,#styles canvas{width:32px}
+ #stage{min-height:130px}
+}
+@media(max-height:520px) and (min-width:530px){
+ #animals{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+ #animals button{flex-direction:column;font-size:12px;word-break:normal;overflow-wrap:anywhere;line-height:1.1;gap:0}
+ #animals canvas{width:29px}
+ main{grid-template-columns:1fr 322px}
+}
+@media(max-height:520px) and (min-width:530px){
+ aside{padding:6px}
+ #animals canvas{width:26px}
+ #animals button{justify-content:flex-start;min-height:54px}
+ #items button{min-height:44px}
+}
+@media(max-height:520px) and (min-width:530px) and (max-width:680px){
+ main{grid-template-columns:minmax(0,1fr) 304px;padding:4px;gap:4px}
+ #views,#motion{padding:1px}
+ footer{gap:2px}
+ footer button{min-width:40px}
+ #stage{min-height:95px}
+ #animals button{font-size:12px}
+}
+@media(max-height:345px) and (min-width:530px){
+ aside{padding-block:3px}
+ section+section{margin-top:3px}
+ header button#reset{min-height:38px;height:38px}
+ label{padding-block:0}
+}
+@media(max-width:970px){
+ footer button{min-width:40px;padding-inline:4px;font-size:13px}
+ footer nav{padding:2px}
+}
+@media(max-width:385px){
+ footer{gap:2px}footer button{min-width:36px;padding-inline:3px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span>데구리</span>3D 옷장</h1>
+<label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg>
+<input type="range" id="zoom" aria-label="확대 비율" min="60" max="210" value="100"><output for="zoom">100%</output></label>
+<button id="reset" aria-label="시점 초기화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 1.7 6"/></svg><span>시점 초기화</span></button>
+</header>
+<div id="stage"><canvas tabindex="0" aria-describedby="keys"></canvas><div id="status" role="status">옷장을 여는 중…</div>
+<p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7C4 7.6 2 9 2 11s4 4.5 10 4.5 10-2 10-4.5-2-3.4-6-4M9 12l3.5 3.5L9 19"/></svg>드래그해서 돌려보세요</p>
+</div>
+<span id="keys" hidden>방향키로 회전하고 더하기와 빼기 키로 확대하거나 축소하세요. 스페이스로 동작을 재생하거나 멈추세요. Home 키로 시점을 초기화하세요.</span>
+<aside aria-label="옷장">
+<section><h2>캐릭터</h2><nav id="animals" aria-label="캐릭터"></nav></section>
+<section><h2>스타일</h2><nav id="styles" aria-label="스타일"></nav></section>
+<section><h2>액세서리</h2><nav id="items" aria-label="액세서리">
+<button id="hat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16 5 4q7-2 14 0l-1 12M6 12h12M5 15Q1 16 2 18q10 5 20 0 1-2-3-3M6 16q6 2 12 0"/></svg>모자</button>
+<button id="bow"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="6" height="6" rx="2"/><path d="M9 10Q2 3 2 7v10q0 4 7-3M15 10q7-7 7-3v10q0 4-7-3"/></svg>나비넥타이</button></nav></section>
+</aside>
+<footer>
+<nav id="motion" aria-label="동작" hidden>
+  <button id="stand">서기</button><button id="walk">걷기</button><button id="run">달리기</button>
+  <button id="play" aria-label="동작 재생" aria-keyshortcuts="Space">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="start" d="M6 3 21 12 6 21Z"/><path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>
+  </button>
+</nav>
+<nav id="views" aria-label="시점">
+  <button data-angle="0">정면</button><button data-angle="30">사선</button><button data-angle="90">옆면</button><button data-angle="180">뒷면</button>
+</nav>
+</footer></main>
+<!-- PACK -->
+</body>
+</html>

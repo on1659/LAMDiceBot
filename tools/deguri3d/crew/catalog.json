@@ -1,0 +1,666 @@
+{
+  "animals": [
+    {
+      "id": "penguin",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#272933",
+              "#ed799b"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#272933",
+              "#68bf91"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#272933",
+              "#8262c6"
+            ]
+          ]
+        }
+      ],
+      "name": "펭귄",
+      "skin": "strawberry",
+      "skinName": "딸기",
+      "palette": [
+        [
+          "#272933",
+          "#de4056"
+        ]
+      ],
+      "hat": 1,
+      "bow": 0.88,
+      "bowPitch": 0
+    },
+    {
+      "id": "cat",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#fc9f4b",
+              "#ed799b"
+            ],
+            [
+              "#d2622c",
+              "#ac375c"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#fc9f4b",
+              "#68bf91"
+            ],
+            [
+              "#d2622c",
+              "#27816d"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#fc9f4b",
+              "#8262c6"
+            ],
+            [
+              "#d2622c",
+              "#493177"
+            ]
+          ]
+        }
+      ],
+      "name": "고양이",
+      "skin": "icicle",
+      "skinName": "고드름",
+      "palette": [
+        [
+          "#fc9f4b",
+          "#9fe5ff"
+        ],
+        [
+          "#d2622c",
+          "#408dcc"
+        ]
+      ],
+      "hat": 0.78,
+      "bow": 0.76,
+      "bowPitch": 0
+    },
+    {
+      "id": "panda",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#3f3635",
+              "#ac375c"
+            ],
+            [
+              "#fbede0",
+              "#fff1e5"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#3f3635",
+              "#27816d"
+            ],
+            [
+              "#fbede0",
+              "#f9ffd9"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#3f3635",
+              "#493177"
+            ],
+            [
+              "#fbede0",
+              "#fff0b3"
+            ]
+          ]
+        }
+      ],
+      "name": "판다",
+      "skin": "brown",
+      "skinName": "브라운",
+      "palette": [
+        [
+          "#3f3635",
+          "#995932"
+        ],
+        [
+          "#fbede0",
+          "#ffe2b9"
+        ]
+      ],
+      "hat": 1,
+      "bow": 0.88,
+      "bowPitch": 0
+    },
+    {
+      "id": "ribbonpig",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#fcc9c4",
+              "#ed799b"
+            ],
+            [
+              "#f79799",
+              "#fff1e5"
+            ],
+            [
+              "#d26165",
+              "#ac375c"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#fcc9c4",
+              "#68bf91"
+            ],
+            [
+              "#f79799",
+              "#f9ffd9"
+            ],
+            [
+              "#d26165",
+              "#27816d"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#fcc9c4",
+              "#8262c6"
+            ],
+            [
+              "#f79799",
+              "#fff0b3"
+            ],
+            [
+              "#d26165",
+              "#493177"
+            ]
+          ]
+        }
+      ],
+      "name": "돼지",
+      "skin": "gold",
+      "skinName": "골드",
+      "palette": [
+        [
+          "#fcc9c4",
+          "#ffe083"
+        ],
+        [
+          "#f79799",
+          "#ffae5e"
+        ],
+        [
+          "#d26165",
+          "#cd7434"
+        ]
+      ],
+      "hat": 0.85,
+      "bow": 0.74,
+      "bowPitch": 0.48
+    },
+    {
+      "id": "rabbit",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#f8ece2",
+              "#ed799b"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#f8ece2",
+              "#68bf91"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#f8ece2",
+              "#8262c6"
+            ]
+          ]
+        }
+      ],
+      "name": "토끼",
+      "skin": "sky",
+      "skinName": "하늘",
+      "palette": [
+        [
+          "#f8ece2",
+          "#aadaff"
+        ]
+      ],
+      "hat": 0.65,
+      "bow": 0.66,
+      "bowPitch": 0
+    },
+    {
+      "id": "hamster",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#fca744",
+              "#ed799b"
+            ],
+            [
+              "#db6830",
+              "#ac375c"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#fca744",
+              "#68bf91"
+            ],
+            [
+              "#db6830",
+              "#27816d"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#fca744",
+              "#8262c6"
+            ],
+            [
+              "#db6830",
+              "#493177"
+            ]
+          ]
+        }
+      ],
+      "name": "햄스터",
+      "skin": "choco",
+      "skinName": "초코",
+      "palette": [
+        [
+          "#fca744",
+          "#955631"
+        ],
+        [
+          "#db6830",
+          "#804019"
+        ]
+      ],
+      "hat": 0.76,
+      "bow": 0.65,
+      "bowPitch": 0
+    },
+    {
+      "id": "raccoon",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#877168",
+              "#ed799b"
+            ],
+            [
+              "#a7958c",
+              "#ac375c"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#877168",
+              "#68bf91"
+            ],
+            [
+              "#a7958c",
+              "#27816d"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#877168",
+              "#8262c6"
+            ],
+            [
+              "#a7958c",
+              "#493177"
+            ]
+          ]
+        }
+      ],
+      "name": "너구리",
+      "skin": "white",
+      "skinName": "눈꽃",
+      "palette": [
+        [
+          "#877168",
+          "#f3eae5"
+        ],
+        [
+          "#a7958c",
+          "#fff7f4"
+        ]
+      ],
+      "hat": 0.8,
+      "bow": 0.65,
+      "bowPitch": 0
+    },
+    {
+      "id": "hedgehog",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#a5522d",
+              "#ed799b"
+            ],
+            [
+              "#78351d",
+              "#ac375c"
+            ],
+            [
+              "#cd7342",
+              "#ffb2c6"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#a5522d",
+              "#68bf91"
+            ],
+            [
+              "#78351d",
+              "#27816d"
+            ],
+            [
+              "#cd7342",
+              "#b4e9a1"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#a5522d",
+              "#8262c6"
+            ],
+            [
+              "#78351d",
+              "#493177"
+            ],
+            [
+              "#cd7342",
+              "#b49bef"
+            ]
+          ]
+        }
+      ],
+      "name": "고슴도치",
+      "skin": "blueberry",
+      "skinName": "블루베리",
+      "palette": [
+        [
+          "#a5522d",
+          "#5657ae"
+        ],
+        [
+          "#78351d",
+          "#343469"
+        ],
+        [
+          "#cd7342",
+          "#807ede"
+        ]
+      ],
+      "hat": 0.84,
+      "bow": 0.74,
+      "bowPitch": 0
+    },
+    {
+      "id": "turtle",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#52ad50",
+              "#ed799b"
+            ],
+            [
+              "#317438",
+              "#ac375c"
+            ],
+            [
+              "#a5ce93",
+              "#fff1e5"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#52ad50",
+              "#68bf91"
+            ],
+            [
+              "#317438",
+              "#27816d"
+            ],
+            [
+              "#a5ce93",
+              "#f9ffd9"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#52ad50",
+              "#8262c6"
+            ],
+            [
+              "#317438",
+              "#493177"
+            ],
+            [
+              "#a5ce93",
+              "#fff0b3"
+            ]
+          ]
+        }
+      ],
+      "name": "거북이",
+      "skin": "mint",
+      "skinName": "민트",
+      "palette": [
+        [
+          "#52ad50",
+          "#46c3b3"
+        ],
+        [
+          "#317438",
+          "#217a79"
+        ],
+        [
+          "#a5ce93",
+          "#bdf1ce"
+        ]
+      ],
+      "hat": 0.8,
+      "bow": 0.73,
+      "bowPitch": 0
+    },
+    {
+      "id": "pufferfish",
+      "styles": [
+        {
+          "id": "bloom",
+          "name": "벚꽃",
+          "palette": [
+            [
+              "#ffd94e",
+              "#ed799b"
+            ],
+            [
+              "#ff9c28",
+              "#ac375c"
+            ],
+            [
+              "#be7121",
+              "#ac375c"
+            ]
+          ]
+        },
+        {
+          "id": "sprout",
+          "name": "새싹",
+          "palette": [
+            [
+              "#ffd94e",
+              "#68bf91"
+            ],
+            [
+              "#ff9c28",
+              "#27816d"
+            ],
+            [
+              "#be7121",
+              "#27816d"
+            ]
+          ]
+        },
+        {
+          "id": "royal",
+          "name": "왕관",
+          "palette": [
+            [
+              "#ffd94e",
+              "#8262c6"
+            ],
+            [
+              "#ff9c28",
+              "#493177"
+            ],
+            [
+              "#be7121",
+              "#493177"
+            ]
+          ]
+        }
+      ],
+      "name": "복어",
+      "skin": "blue",
+      "skinName": "바다",
+      "palette": [
+        [
+          "#ffd94e",
+          "#72c9ff"
+        ],
+        [
+          "#ff9c28",
+          "#3389e6"
+        ],
+        [
+          "#be7121",
+          "#4169ad"
+        ]
+      ],
+      "hat": 0.85,
+      "bow": 0.62,
+      "bowPitch": 0
+    }
+  ]
+}
