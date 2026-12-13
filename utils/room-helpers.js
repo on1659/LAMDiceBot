@@ -161,6 +161,18 @@ function createRoomGameState() {
             revealTimeout: null,
             endTimeout: null
         },
+        artAuction: {               // 그림 경매(socket/art-auction.js, docs/goal/art-auction.md)
+            phase: 'idle',          // idle(굴리기 열림) | revealing(숫자 잠김·공개 연출)
+            picks: {},              // { userName: creatureId } — 동물은 데구리와 같은 목록
+            rolls: {},              // server-only: { userName: 1~100 } 다음 판 숫자 — 굴린 사람 소켓에만 보낸다(재입장 마스킹 대상). 나가도 유지, 시작 때 비움
+            counts: {},             // { userName: 굴린 횟수 0~2 } — 공개(표지판 ?·다시 굴림 표시)
+            participants: [],       // 이번 판 참가자(시작 시점 준비한 사람)
+            reveal: null,           // 공개 연출 데이터(시작 때 방 전체에 보낸 것) — 끝나면 null
+            revealAt: 0,
+            round: 0,
+            history: [],
+            endTimeout: null
+        },
     };
 }
 

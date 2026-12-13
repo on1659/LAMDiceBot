@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>그림 경매 시연</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 떠들썩한 동네 경매장 — 짧은 말, 큰 숫자, 망치 소리
+   IDEA: 경매장 무대 — 금박 액자 속 그림이 막 뒤에 숨어 있고, 객석의 동물들이 번호 팻말을 든다
+   PICTURE: 캔버스 무대(와인색 벽·스포트라이트·액자·망치·동물 팻말)가 화면 위 절반을 채운다
+   COLOUR and TYPE: 와인 #8a2338 바탕, 금박 #d9a441, 도장 빨강 #c8281a / 숫자·제목 Jua, 본문 Noto Sans KR
+   LAYOUT: 제목 한 줄 → 무대 → 내 숫자 칸 + 굴리기 → 방장 조작 줄. 600px 아래는 그대로 세로로 */
+:root{color-scheme:light dark;--bg:light-dark(#f4ece0,#170c10);--paper:light-dark(#fffaf2,#24151a);--ink:light-dark(#1d1214,#f3e7e0);--sub:light-dark(#6b5a55,#b9a59f);--line:light-dark(#1d1214,#5a3b44);--wine:#8a2338;--wine2:#6b1729;--gold:#d9a441;--stamp:#c8281a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(14px,3vw,28px) max(3vw,12px) 40px}
+h1{font:400 clamp(28px,5vw,40px)/1.05 'Jua',sans-serif;margin:0 0 4px;color:var(--ink)}
+.lead{margin:0 0 14px;color:var(--sub);font-size:15px}
+.stage{position:relative;border:2px solid var(--line);border-radius:10px;box-shadow:4px 4px 0 var(--line);overflow:hidden;background:var(--wine2)}
+.stage canvas{display:block;width:100%}
+.mine{display:flex;gap:12px;margin-top:14px;align-items:stretch}
+.card{flex:0 0 auto;min-width:132px;padding:6px 14px;border:2px solid var(--line);border-radius:10px;box-shadow:3px 3px 0 var(--line);background:var(--paper);text-align:center}
+.card small{display:block;font-size:13px;font-weight:700;color:var(--sub)}
+.num{font:400 44px/1.05 'Jua',sans-serif;color:var(--wine);font-variant-numeric:tabular-nums}
+:root[data-theme=dark] .num{color:#f0a3b4}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .num{color:#f0a3b4}}
+.num.pop{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.55)}to{transform:scale(1)}}
+.card .s{font-size:13px;color:var(--sub)}
+button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px}
+.roll{flex:1;font:400 22px 'Jua',sans-serif;color:#fff;background:var(--wine);border:2px solid var(--line);box-shadow:3px 3px 0 var(--line);transition:transform .12s ease-out}
+.roll:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.roll:disabled{opacity:.5;cursor:not-allowed}
+.rolls{flex:1;display:flex;gap:8px}
+.roll.lo{background:#2f5d8a}.roll.hi{background:var(--wine)}
+.roll span{display:block;font:700 13px 'Noto Sans KR',sans-serif;opacity:.85}
+.roll.chosen:disabled{opacity:1;outline:3px solid var(--gold);outline-offset:2px}
+.row small{font-weight:400;color:var(--sub);font-size:12px}
+.rule{margin:10px 0 0;text-align:center;font-size:14px;color:var(--sub)}.rule b{color:var(--stamp)}
+.host{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px;padding:12px;border:2px dashed var(--line);border-radius:10px}
+.host .tag{font-size:13px;font-weight:900;color:var(--sub)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;background:var(--paper);color:var(--ink);border:2px solid var(--line);font-weight:900}
+.step span{min-width:56px;text-align:center;font-weight:700}
+label.tie{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;min-height:44px}
+label.tie input{width:20px;height:20px;accent-color:var(--stamp)}
+.go{margin-left:auto;padding:0 22px;font:400 20px 'Jua',sans-serif;color:#1d1214;background:var(--gold);border:2px solid var(--line);box-shadow:3px 3px 0 var(--line)}
+.go:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.note{margin-top:10px;font-size:13px;color:var(--sub)}
+.ov{position:fixed;inset:0;background:rgba(10,4,6,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.ov.on{display:flex}
+.res{width:min(420px,100%);max-height:90vh;overflow:auto;background:var(--paper);border:2px solid var(--line);border-radius:12px;box-shadow:5px 5px 0 var(--line);padding:16px}
+.rh{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.rh img{width:76px;height:76px;object-fit:cover;border:4px solid var(--gold);border-radius:3px}
+.rh b{display:block;font-size:15px}.rh .v{font:400 30px/1 'Jua',sans-serif;color:var(--wine)}
+.row{display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:8px;font-variant-numeric:tabular-nums}
+.row .n{flex:1;font-weight:700}.row .r{font:400 19px 'Jua',sans-serif;width:40px;text-align:right}.row .d{width:48px;text-align:right;color:var(--sub);font-size:13px;white-space:nowrap}
+.row.lose{outline:2px solid var(--stamp);background:rgba(200,40,26,.1)}.row.lose .n::after{content:' 꼴등';color:var(--stamp);font-size:13px}
+.res .tiec{font-size:13px;color:var(--sub);margin:6px 0 0}
+.res .again{width:100%;margin-top:12px;font:400 20px 'Jua',sans-serif;color:#fff;background:var(--wine);border:2px solid var(--line)}
+@media(max-width:600px){.mine{gap:8px}.card{min-width:108px;padding:4px 8px}.num{font-size:36px}.roll{font-size:19px}.go{margin-left:0;flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){.num.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>그림 경매</h1>
+  <p class="lead">경매사 말 듣고 싼 쪽·비싼 쪽 골라 굴리기. 낙찰가에서 가장 먼 사람이 그림을 떠안아요.</p>
+
+  <div class="stage" id="stage"><canvas id="cv" aria-label="경매장 무대"></canvas></div>
+
+  <div class="mine">
+    <div class="card"><small>내 숫자</small><div class="num" id="myNum">?</div><div class="s" id="mySub">안 굴렸어요</div></div>
+    <div class="rolls">
+      <button class="roll lo" id="rollLo">싸게 <span>1~50</span></button>
+      <button class="roll hi" id="rollHi">비싸게 <span>51~100</span></button>
+    </div>
+  </div>
+  <p class="rule">한 번만 굴려요 · 내 숫자는 나만 봐요 · 안 굴리면 시작할 때 1~100 자동</p>
+
+  <div class="host">
+    <span class="tag">방장</span>
+    <div class="step"><button id="botMinus" aria-label="봇 줄이기">−</button><span id="botN">봇 5</span><button id="botPlus" aria-label="봇 늘리기">+</button></div>
+    <label class="tie"><input type="checkbox" id="forceTie"> 동점 만들기</label>
+    <button class="go" id="goBtn">경매 시작</button>
+  </div>
+  <p class="note">시연판 — 다른 참가자는 봇이에요. 그림은 30종, 경매사 멘트는 네 번에 세 번 맞아요. 실제 게임에선 그림·멘트·가격·공개 순서·룰렛을 서버가 정하고, 시작 순간 공개 대본을 한 번에 보내요.</p>
+</div>
+
+<div class="ov" id="ov"><div class="res" id="res"></div></div>
+
+<script src="paintings.js"></script>
+<script>
+{
+const PAINTINGS=window.AA_PAINTINGS;
+const CREATURES=['hamster','cat','pufferfish','rabbit','turtle','hedgehog','panda','ribbonpig','raccoon'];
+const BOT_NAMES=['민지','도윤','서연','하준','지우','예린','태오','수아','건우','하린','시우'];
+const HINT_TRUE=0.75,WALK=900,ROULETTE=4200;
+const img={};
+const load=(k,src)=>{const i=new Image();i.src=src;img[k]=i;};
+CREATURES.concat(['penguin']).forEach(c=>load(c,'img/c-'+c+'.webp'));
+PAINTINGS.forEach(p=>load(p.id,'img/'+p.id+'.webp'));
+['bg-hall','frame-landscape','frame-portrait','auctioneer-idle','auctioneer-talk','auctioneer-gavel','podium','sign'].forEach(k=>load(k,'img/stage/'+k+'.webp'));
+const FRAME_IN={'frame-landscape':[0.1359,0.1924,0.7297,0.6176],'frame-portrait':[0.1733,0.1156,0.6534,0.7719]},SIGN_BOARD=0.5453;   // assets/art-auction/stage/frames.json 실측값
+const ok=k=>img[k]&&img[k].naturalWidth>0;
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1,botCount=5;
+let players=[],phase='idle',sc=null,rvStart=0,round=0,lot=null,lotSeen=new Set();
+const rnd=n=>Math.floor(Math.random()*n);
+const ease=t=>1-Math.pow(1-Math.min(1,Math.max(0,t)),3);
+const io=t=>{t=Math.min(1,Math.max(0,t));return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;};
+const rollIn=side=>side==='lo'?1+rnd(50):side==='hi'?51+rnd(50):1+rnd(100);
+
+// 판 열기 — 서버가 그림(최근에 안 나온 것)과 멘트 쪽을 정한다. 가격은 아직 없다
+function openLot(){
+  if(lotSeen.size>=PAINTINGS.length-3)lotSeen.clear();
+  let k;do k=rnd(PAINTINGS.length);while(lotSeen.has(k));lotSeen.add(k);
+  const side=rnd(2)?'hi':'lo';lot={painting:k,side,openAt:performance.now()};
+}
+function hintLines(){const P=PAINTINGS[lot.painting];return [`이번 작품은 「${P.title}」!`,P[lot.side]];}
+function setupPlayers(){
+  const used=new Set(),pick=()=>{let c;do c=CREATURES[rnd(CREATURES.length)];while(used.has(c)&&used.size<CREATURES.length);used.add(c);return c;};
+  players=[{name:'나',me:true,creature:pick(),roll:null,side:null,popAt:0}];
+  for(let i=0;i<botCount;i++)players.push({name:BOT_NAMES[i],creature:pick(),roll:null,side:null,popAt:0,bot:true});
+  scheduleBots();
+}
+let botTimers=[];
+function scheduleBots(){
+  botTimers.forEach(clearTimeout);botTimers=[];
+  players.filter(p=>p.bot).forEach(p=>{
+    if(Math.random()<0.2)return;
+    const side=Math.random()<0.7?lot.side:(lot.side==='hi'?'lo':'hi');
+    botTimers.push(setTimeout(()=>doRoll(p,side),1500+rnd(6000)));
+  });
+}
+function doRoll(p,side){if(p.roll!=null||phase!=='idle')return;p.side=side;p.roll=rollIn(side);p.popAt=performance.now();if(p.me)showMine(true);}
+function showMine(fresh){
+  const me=players[0],n=$('myNum');
+  n.textContent=me.roll==null?'?':me.roll;
+  if(fresh){n.classList.remove('pop');void n.offsetWidth;n.classList.add('pop');}
+  $('mySub').textContent=me.roll==null?'안 굴렸어요':me.side==='lo'?'싼 쪽 · 확정':'비싼 쪽 · 확정';
+  const off=phase!=='idle'||me.roll!=null;$('rollLo').disabled=off;$('rollHi').disabled=off;
+  $('rollLo').classList.toggle('chosen',me.side==='lo');$('rollHi').classList.toggle('chosen',me.side==='hi');
+  $('goBtn').disabled=phase!=='idle';
+}
+$('rollLo').onclick=()=>doRoll(players[0],'lo');
+$('rollHi').onclick=()=>doRoll(players[0],'hi');
+$('botMinus').onclick=()=>{if(phase!=='idle'||botCount<=1)return;botCount--;$('botN').textContent='봇 '+botCount;setupPlayers();showMine();};
+$('botPlus').onclick=()=>{if(phase!=='idle'||botCount>=11)return;botCount++;$('botN').textContent='봇 '+botCount;setupPlayers();showMine();};
+
+// 팻말 숫자 — LAMDice 주사위와 같은 두 가지(쭉 올라가기 / 100까지 갔다가 천천히 내려오기)
+function countValue(kind,target,p){
+  p=Math.min(1,Math.max(0,p));
+  if(kind==='updown'){if(p<0.3)return Math.max(1,Math.round(100*p/0.3));const q=1-Math.pow(1-(p-0.3)/0.7,2.2);return Math.round(100-(100-target)*q);}
+  return Math.max(1,Math.round(1+(target-1)*(1-Math.pow(1-p,2.4))));
+}
+
+// ── 공개 대본 — 실제 게임에선 서버가 시작 순간 만들어 한 번에 보낸다 ──
+// 낙찰가 먼저(주사위 숫자 효과로 공개 → 사연) → 무작위 순서로 한 명씩 팻말 뒤집기, 가장 먼 사람이 빨간 조명. 꼴등은 마지막 두 장 안에
+function buildScript(value){
+  const P=PAINTINGS[lot.painting],bracket=value<=33?0:value<=66?1:2;
+  const d=p=>Math.abs(p.roll-value),far=Math.max(...players.map(d));
+  const tied=players.filter(p=>d(p)===far),loser=tied[rnd(tied.length)];
+  const order=players.slice().sort(()=>Math.random()-.5);
+  const n=order.length;
+  if(n>=3&&!order.slice(-2).some(p=>tied.includes(p))){const i=order.indexOf(tied[rnd(tied.length)]),j=n-1-rnd(2);[order[i],order[j]]=[order[j],order[i]];}
+  const lines=[{at:0,text:'자, 이번 작품의 낙찰가를 공개합니다!'}];
+  const countKind=value<80&&rnd(2)?'updown':'up',countAt=1600,countDur=5200,slamAt=countAt+countDur+500;   // 100까지 갔다가 내려오기도 한다
+  lines.push({at:countAt+600,text:'두구두구두구…'});
+  lines.push({at:slamAt+150,text:`낙찰가 ${value}! 땅땅땅!`});
+  lines.push({at:slamAt+2000,text:P.why[bracket]});
+  const lineAt=slamAt+6200;
+  lines.push({at:lineAt,text:'자, 가장 못 맞힌 분을 찾아보겠습니다!'});
+  let t=lineAt+2000;const ev={};
+  order.forEach((p,i)=>{const left=n-i;
+    if(left===2&&n>=3){lines.push({at:t,text:'두 분 남았습니다…'});t+=1700;}
+    if(left===1){lines.push({at:t,text:'마지막 한 분!'});t+=1900;}
+    const kind=p.roll<80&&rnd(2)?'updown':'up',dur=left<=2?4200:kind==='updown'?3400:2800;
+    ev[p.name]={flipAt:t,kind,dur,walkAt:t+dur+350,arriveAt:t+dur+350+WALK};
+    t+=dur+350+WALK+(left<=2?700:300);});
+  let rouletteAt=null;
+  if(tied.length>1){lines.push({at:t,text:`${tied.length}분이 똑같이 멀어요. 룰렛 갑니다!`});rouletteAt=t+1000;t=rouletteAt+ROULETTE;}
+  const stampAt=t;lines.push({at:t+200,text:`가장 못 맞힌 ${loser.name} 님, 「${P.title}」 낙찰 축하드립니다~`});t+=3600;
+  return {value,order,ev,lines,countKind,countAt,countDur,slamAt,lineAt,tied,loser,rouletteAt,stampAt,end:t};
+}
+$('goBtn').onclick=()=>{
+  if(phase!=='idle')return;
+  botTimers.forEach(clearTimeout);
+  const now=performance.now();
+  players.forEach(p=>{p.auto=p.roll==null;if(p.auto){p.side=null;p.roll=rollIn(null);p.popAt=now+300;}});
+  const side=Math.random()<HINT_TRUE?lot.side:(lot.side==='hi'?'lo':'hi');let value=rollIn(side);
+  if($('forceTie').checked&&players.length>=2){
+    value=30+rnd(41);const D=8+rnd(Math.min(value-1,100-value)-7),a=rnd(players.length);let b=rnd(players.length-1);if(b>=a)b++;
+    players[a].roll=value-D;players[b].roll=value+D;
+    players.forEach((p,i)=>{if(i!==a&&i!==b)p.roll=value-(D-1)+rnd(2*D-1);});
+  }
+  sc=buildScript(value);phase='revealing';rvStart=now;round++;showMine();
+  setTimeout(showResult,sc.end);
+};
+function showResult(){
+  const P=PAINTINGS[lot.painting],ord=players.slice().sort((a,b)=>Math.abs(a.roll-sc.value)-Math.abs(b.roll-sc.value));
+  const tag=x=>x.auto?' (자동)':x.side==='lo'?' · 싼 쪽':' · 비싼 쪽';
+  const rows=ord.map(x=>`<div class="row${x===sc.loser?' lose':''}"><span class="n">${x.name}<small>${tag(x)}</small></span><span class="r">${x.roll}</span><span class="d">${Math.abs(x.roll-sc.value)}칸</span></div>`).join('');
+  $('res').innerHTML=`<div class="rh"><img src="img/${P.id}.webp" alt=""><div><b>${round}판 · ${P.title}</b><div class="v">낙찰가 ${sc.value}</div></div></div>${rows}${sc.tied.length>1?`<p class="tiec">${sc.tied.length}명 동점 → 룰렛</p>`:''}<button class="again" id="again">다음 판</button>`;
+  $('ov').classList.add('on');$('again').onclick=nextRound;
+}
+function nextRound(){$('ov').classList.remove('on');phase='idle';sc=null;openLot();players.forEach(p=>{p.roll=null;p.side=null;p.auto=false;});scheduleBots();showMine();}
+
+// ── 캔버스 ──
+function resize(){
+  const w=$('stage').clientWidth;DPR=Math.min(2,window.devicePixelRatio||1);
+  W=w;H=Math.round(w<600?w*1.55:w*0.8);
+  cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);cv.style.height=H+'px';
+}
+new ResizeObserver(resize).observe($('stage'));
+function rr(x,y,w,h,r){cx.beginPath();cx.roundRect(x,y,w,h,r);}
+
+function layout(){
+  const mob=W<600,fh=H*(mob?0.23:0.31),im=img[PAINTINGS[lot.painting].id],asp=im.naturalWidth?im.naturalWidth/im.naturalHeight:1.4;
+  const fw=Math.min(W*(mob?0.6:0.5),fh*asp),fx=(W-fw)/2-(mob?W*0.08:W*0.06),fy=H*0.045;
+  const py=fy+fh+(mob?12:16),ph=mob?26:30,floorTop=py+ph+10;
+  const bubFs=mob?14:17,bubH=bubFs*2.9+10;
+  const n=players.length,s=Math.min(mob?44:62,(W-24)/Math.max(4,n)*0.85),stripH=s*1.75+16;
+  const m=Math.max(22,W*0.05),lineY=H-stripH-24,areaTop=floorTop+bubH+12;
+  const lineX=v=>m+(v-1)/99*(W-2*m),sa=Math.min(mob?78:118,H*0.2);
+  return {mob,fx,fy,fw,fh,py,ph,floorTop,bubFs,bubH,s,stripH,m,lineY,lineX,areaTop,sa,ax:W-sa*0.55,abase:floorTop-4};
+}
+function waitPos(L,i){const n=players.length,cw=Math.min((W-20)/n,L.s*1.5),x0=(W-cw*n)/2;return {x:x0+cw*(i+0.5),base:H-16};}
+// 숫자줄에 서는 자리 — 한 줄로 서고, 겹치면 서로 밀어 옆으로 비킨다(빨간 조명이 다른 동물 뒤에 숨지 않게)
+function spread(L,t){
+  const out={};if(!sc)return out;
+  const on=sc.order.filter(p=>t>=sc.ev[p.name].walkAt).sort((a,b)=>a.roll-b.roll);if(!on.length)return out;
+  const gap=L.s*0.8,xs=on.map(p=>L.lineX(p.roll));
+  for(let it=0;it<40;it++){for(let i=1;i<xs.length;i++){const o=gap-(xs[i]-xs[i-1]);if(o>0){xs[i-1]-=o/2;xs[i]+=o/2;}}
+    for(let i=0;i<xs.length;i++)xs[i]=Math.min(W-L.m*0.6,Math.max(L.m*0.6,xs[i]));}
+  on.forEach((p,i)=>out[p.name]=xs[i]);return out;
+}
+function posOf(p,i,L,t){
+  const home=waitPos(L,i);if(!sc)return home;
+  const e=sc.ev[p.name];if(t<e.walkAt)return home;
+  const to={x:p.sx==null?L.lineX(p.roll):p.sx,base:L.lineY-6},k=io((t-e.walkAt)/WALK);
+  return {x:home.x+(to.x-home.x)*k,base:home.base+(to.base-home.base)*k-Math.sin(Math.PI*k)*16,walking:k<1};
+}
+// 빨간 조명 = 지금까지 줄에 선 사람 중 낙찰가에서 가장 먼 사람(현재 유력)
+function leaders(t){
+  if(!sc)return [];if(t>=sc.stampAt)return [sc.loser];
+  const arr=sc.order.filter(p=>t>=sc.ev[p.name].arriveAt);if(!arr.length)return [];
+  const d=arr.map(p=>Math.abs(p.roll-sc.value)),mx=Math.max(...d);return arr.filter((p,i)=>d[i]===mx);
+}
+function drawCover(im,x,y,w,h){const s=Math.max(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*s,ih=im.naturalHeight*s;cx.drawImage(im,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
+function drawBg(L){
+  if(ok('bg-hall')){cx.imageSmoothingEnabled=false;drawCover(img['bg-hall'],0,0,W,L.floorTop+L.ph);}
+  else{const g=cx.createLinearGradient(0,0,0,L.floorTop);g.addColorStop(0,'#6b1729');g.addColorStop(1,'#8a2338');cx.fillStyle=g;cx.fillRect(0,0,W,L.floorTop);cx.fillStyle='rgba(0,0,0,.18)';for(let x=0;x<W;x+=26)cx.fillRect(x,0,2,L.floorTop-6);}
+  const g2=cx.createLinearGradient(0,L.floorTop,0,H);g2.addColorStop(0,'#4a2a1c');g2.addColorStop(1,'#1f110b');cx.fillStyle=g2;cx.fillRect(0,L.floorTop,W,H-L.floorTop);
+  const sp=cx.createRadialGradient(L.fx+L.fw/2,L.fy+L.fh*.45,10,L.fx+L.fw/2,L.fy+L.fh*.5,L.fw*.95);sp.addColorStop(0,'rgba(255,236,190,.28)');sp.addColorStop(1,'rgba(255,236,190,0)');
+  cx.fillStyle=sp;cx.fillRect(0,0,W,L.floorTop);
+  cx.fillStyle='#d9a441';cx.fillRect(0,L.floorTop-3,W,4);
+  cx.fillStyle='rgba(0,0,0,.28)';cx.fillRect(0,H-L.stripH,W,L.stripH);cx.fillStyle='#6b4423';cx.fillRect(0,H-L.stripH,W,3);
+}
+function drawFrame(L){
+  const {fx,fy,fw,fh}=L,im=img[PAINTINGS[lot.painting].id],land=fw>=fh,fk=land?'frame-landscape':'frame-portrait';
+  if(ok(fk)){const r=FRAME_IN[fk],ow=fw/r[2],oh=fh/r[3],ox=fx-ow*r[0],oy=fy-oh*r[1];
+    cx.fillStyle='rgba(0,0,0,.35)';cx.fillRect(ox+6,oy+8,ow,oh);
+    cx.fillStyle='#1a1012';cx.fillRect(fx,fy,fw,fh);
+    if(im.naturalWidth){cx.imageSmoothingEnabled=false;drawCover(im,fx,fy,fw,fh);}
+    cx.drawImage(img[fk],ox,oy,ow,oh);return;}
+  const b=Math.max(7,fw*0.05);
+  cx.fillStyle='#b8862c';rr(fx-b,fy-b,fw+2*b,fh+2*b,4);cx.fill();cx.fillStyle='#f2cc6b';rr(fx-b+3,fy-b+3,fw+2*b-6,fh+2*b-6,3);cx.fill();
+  cx.fillStyle='#8a6420';cx.fillRect(fx-3,fy-3,fw+6,fh+6);cx.fillStyle='#1a1012';cx.fillRect(fx,fy,fw,fh);
+  if(im.naturalWidth){cx.imageSmoothingEnabled=false;drawCover(im,fx,fy,fw,fh);}
+  else{cx.fillStyle='#f3e6cc';cx.font=`${Math.round(fh*0.18)}px Jua`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('그림 준비 중',fx+fw/2,fy+fh/2);}
+}
+function priceShown(t){if(!sc||t<sc.countAt)return null;return countValue(sc.countKind,sc.value,(t-sc.countAt)/sc.countDur);}
+function drawPlaque(L,t){
+  const w=Math.min(170,L.fw*0.85),x=L.fx+L.fw/2-w/2,y=L.py;
+  cx.fillStyle='#3b2410';rr(x+3,y+3,w,L.ph,6);cx.fill();cx.fillStyle='#e6b955';rr(x,y,w,L.ph,6);cx.fill();cx.strokeStyle='#8a6420';cx.lineWidth=2;cx.stroke();
+  const pr=priceShown(t);let scl=1;if(sc){const s=t-sc.slamAt;if(s>=0&&s<500)scl=1+0.45*Math.sin(Math.PI*s/500);}
+  cx.save();cx.translate(x+w/2,y+L.ph/2);cx.scale(scl,scl);cx.fillStyle='#2a160b';cx.font=`${Math.round(L.ph*0.68)}px Jua`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(pr==null?'낙찰가 ?':'낙찰가 '+pr,0,1);cx.restore();
+}
+function poseAt(t,now){
+  if(sc){const s=t-sc.slamAt;if(s>-900&&s<700)return 'auctioneer-gavel';}
+  const ln=currentLine(t,now);if(ln&&ln.age<1600)return 'auctioneer-talk';
+  return 'auctioneer-idle';
+}
+function drawAuctioneer(L,t,now){
+  const sa=L.sa,x=L.ax,base=L.abase,pose=poseAt(t,now);
+  if(ok(pose)){const im=img[pose],h=sa,w=h*im.naturalWidth/im.naturalHeight;let jump=0;if(sc&&pose==='auctioneer-gavel'){const s=t-sc.slamAt;jump=s<0?-Math.min(6,(s+900)/120):0;}
+    cx.imageSmoothingEnabled=false;cx.drawImage(im,x-w/2,base-h*0.98+jump+Math.sin(now/520)*1.2,w,h);}
+  else if(ok('penguin')){cx.imageSmoothingEnabled=false;cx.save();cx.translate(x,0);cx.scale(-1,1);cx.drawImage(img.penguin,pose==='auctioneer-idle'?0:320,pose==='auctioneer-idle'?160:480,160,160,-sa/2,base-sa*0.95,sa,sa);cx.restore();}
+  if(ok('podium')){const im=img.podium,pw=sa*0.85,ph=pw*im.naturalHeight/im.naturalWidth;cx.drawImage(im,x-pw/2-sa*0.12,base-ph*0.62,pw,ph);}
+  else{cx.fillStyle='#3b2410';rr(x-sa*0.5,base-sa*0.38,sa,sa*0.38,4);cx.fill();cx.fillStyle='#d9a441';cx.fillRect(x-sa*0.5,base-sa*0.38,sa,3);}
+}
+function currentLine(t,now){
+  if(!sc){const ls=hintLines(),age=Math.max(0,now-lot.openAt),k=Math.floor(age/4200)%ls.length;return {text:ls[k],age:age%4200};}
+  let cur=null;sc.lines.forEach(l=>{if(t>=l.at)cur=l;});return cur?{text:cur.text,age:t-cur.at}:null;
+}
+function wrap(text,max){const out=[];let line='';for(const ch of text){const tryL=line+ch;if(cx.measureText(tryL).width>max&&line){out.push(line);line=ch.trim()?ch:'';}else line=tryL;}if(line)out.push(line);return out.slice(0,3);}
+function drawBubble(L,t,now){
+  const ln=currentLine(t,now);if(!ln)return;
+  const k=ln.age<220?ease(ln.age/220):1,fs=L.bubFs;cx.font=`${fs}px Jua`;
+  const x0=10,x1=W-10,lines=wrap(ln.text,x1-x0-28),h=Math.max(L.bubH*0.6,lines.length*fs*1.3+14),y=L.floorTop+6;
+  cx.save();cx.globalAlpha=k;cx.translate(0,(1-k)*-6);
+  cx.fillStyle='#2a160b';rr(x0+3,y+3,x1-x0,h,12);cx.fill();cx.fillStyle='#fffaf0';rr(x0,y,x1-x0,h,12);cx.fill();cx.strokeStyle='#2a160b';cx.lineWidth=2;cx.stroke();
+  const tx=Math.min(L.ax,x1-24);cx.beginPath();cx.moveTo(tx-8,y+1);cx.lineTo(tx,y-10);cx.lineTo(tx+8,y+1);cx.closePath();cx.fillStyle='#fffaf0';cx.fill();cx.stroke();cx.fillRect(tx-7,y+1,14,3);
+  cx.fillStyle='#2a160b';cx.textAlign='center';cx.textBaseline='middle';
+  lines.forEach((s,i)=>cx.fillText(s,(x0+x1)/2,y+7+fs*0.65+i*fs*1.3));cx.restore();
+}
+function drawLine(L,t){
+  if(!sc||t<sc.lineAt)return;
+  const a=Math.min(1,(t-sc.lineAt)/500);cx.save();cx.globalAlpha=a;
+  const y=L.lineY;cx.strokeStyle='#e6b955';cx.lineWidth=4;cx.beginPath();cx.moveTo(L.lineX(1),y);cx.lineTo(L.lineX(100),y);cx.stroke();
+  cx.fillStyle='#e6b955';cx.font=`${L.mob?11:13}px Jua`;cx.textAlign='center';cx.textBaseline='top';
+  [1,50,100].forEach(v=>{cx.fillRect(L.lineX(v)-1,y-5,2,10);cx.fillText(v,L.lineX(v),y+8);});
+const pv=sc.value,px=L.lineX(pv),fs=L.mob?16:20,tw=Math.max(34,fs*1.9),th=fs+8,py2=L.areaTop+2;
+  cx.setLineDash([6,5]);cx.strokeStyle='rgba(255,243,196,.8)';cx.lineWidth=2;cx.beginPath();cx.moveTo(px,py2+th);cx.lineTo(px,y);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle='#2a160b';rr(px-tw/2+2,py2+2,tw,th,th/2);cx.fill();cx.fillStyle='#e6b955';rr(px-tw/2,py2,tw,th,th/2);cx.fill();cx.strokeStyle='#2a160b';cx.lineWidth=2;cx.stroke();
+  cx.fillStyle='#2a160b';cx.font=`${fs}px Jua`;cx.textBaseline='middle';cx.fillText(Math.round(pv),px,py2+th/2+1);
+  cx.restore();
+}
+function drawSign(x,y,sw,sh,text,hot,open){
+  if(ok('sign')){cx.drawImage(img.sign,x-sw/2,y-sh/2,sw,sh/SIGN_BOARD);if(!open){cx.fillStyle='rgba(243,230,204,.55)';cx.fillRect(x-sw/2+sw*0.06,y-sh/2+sh*0.12,sw*0.88,sh*0.76);}}
+  else{cx.fillStyle='#2a160b';rr(x-sw/2+2,y-sh/2+2,sw,sh,5);cx.fill();cx.fillStyle=open?'#fffdf6':'#f3e6cc';rr(x-sw/2,y-sh/2,sw,sh,5);cx.fill();cx.lineWidth=hot?3:2;cx.strokeStyle=hot?'#c8281a':'#2a160b';cx.stroke();}
+  if(hot&&ok('sign')){cx.strokeStyle='#c8281a';cx.lineWidth=3;rr(x-sw/2,y-sh/2,sw,sh,5);cx.stroke();}
+  cx.fillStyle=open?(hot?'#c8281a':'#2a160b'):'#8a2338';cx.font=`${Math.round(sh*0.72)}px Jua`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText(text,x,y+2);
+}
+function drawPlayer(p,i,L,t,now,lead){
+  const P=posOf(p,i,L,t),s=L.s,x=P.x,base=P.base,hot=lead.includes(p);
+  if(sc&&t>=sc.ev[p.name].arriveAt){const rx=L.lineX(p.roll);cx.fillStyle=cx.strokeStyle=hot?'#ff5a3c':'rgba(255,243,196,.75)';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,base);cx.lineTo(rx,L.lineY);cx.stroke();cx.beginPath();cx.arc(rx,L.lineY,3,0,7);cx.fill();}   // 비켜 섰어도 진짜 숫자 자리를 점으로
+  const e=sc&&sc.ev[p.name],counting=e&&t>=e.flipAt;
+  const hold=p.roll!=null&&!(sc&&p.auto&&t<300);
+  const bob=P.walking?0:Math.sin(now/420+i)*1.4;
+  if(hot){const g=cx.createRadialGradient(x,base-s*0.5,4,x,base-s*0.5,s*1.2);g.addColorStop(0,'rgba(255,60,40,.6)');g.addColorStop(1,'rgba(255,60,40,0)');cx.fillStyle=g;cx.fillRect(x-s*1.3,base-s*1.9,s*2.6,s*2.2);}
+  const im=img[p.creature],fr=hold?[3,2]:[1,0];
+  let popK=1;if(hold&&p.popAt){const a=now-p.popAt;popK=a<0?0:a<300?ease(a/300)*1.1:1;}
+  const counted=counting&&t<e.flipAt+e.dur,sw=Math.max(32,s*0.7)*(counted?1.25:1),sh=sw*0.68,sy=base-s-sh*0.9+bob;
+  const signImg=ok('sign');
+  const paintSign=()=>{cx.save();cx.translate(x+s*0.08,sy+sh/2);cx.scale(popK,popK);
+    const txt=counting?String(countValue(e.kind,p.roll,(t-e.flipAt)/e.dur)):'?',done=counting&&t>=e.flipAt+e.dur;
+    let sk=1;if(done){const a=t-e.flipAt-e.dur;if(a<260)sk=1+0.25*Math.sin(Math.PI*a/260);}cx.scale(sk,sk);drawSign(0,0,sw,sh,txt,hot,counting);cx.restore();};
+  if(hold&&popK>0&&signImg)paintSign();
+  if(hold&&popK>0&&!signImg){cx.strokeStyle='#6b4a2a';cx.lineWidth=Math.max(3,s*0.05);cx.beginPath();cx.moveTo(x+s*0.2,base-s*0.42);cx.lineTo(x+s*0.08,sy+sh);cx.stroke();}
+  if(im.naturalWidth){cx.imageSmoothingEnabled=false;cx.drawImage(im,fr[1]*160,fr[0]*160,160,160,x-s/2,base-s+bob*0.3,s,s);}
+  if(hold&&popK>0&&!signImg)paintSign();
+  cx.font=`700 ${Math.max(10,Math.round(s*0.2))}px "Noto Sans KR"`;cx.textAlign='center';cx.textBaseline='top';
+  const tw=cx.measureText(p.name).width+10;
+  cx.fillStyle=p.me?'#d9a441':'rgba(0,0,0,.55)';rr(x-tw/2,base+2,tw,Math.max(14,s*0.26),7);cx.fill();
+  cx.fillStyle=p.me?'#2a160b':'#fff';cx.fillText(p.name,x,base+3);
+  if(sc&&p===sc.loser){const a=t-sc.stampAt;
+    if(a>0){const k=a<350?2-ease(a/350):1;cx.save();cx.translate(x+s*0.08,sy+sh/2);cx.rotate(-0.2);cx.scale(k,k);cx.globalAlpha=Math.min(1,a/150);
+      const r=Math.max(24,sw*0.62);cx.strokeStyle='#c8281a';cx.lineWidth=3;cx.beginPath();cx.arc(0,0,r,0,7);cx.stroke();cx.beginPath();cx.arc(0,0,r-5,0,7);cx.stroke();
+      cx.fillStyle='rgba(200,40,26,.9)';cx.font=`${Math.round(r*0.62)}px Jua`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('낙찰',0,1);cx.restore();}}
+}
+function drawRoulette(L,t){
+  if(!sc||sc.rouletteAt==null)return;
+  const a=t-sc.rouletteAt;if(a<0||a>ROULETTE)return;
+  const fade=Math.min(1,a/250,(ROULETTE-a)/300);cx.fillStyle=`rgba(20,8,10,${0.55*fade})`;cx.fillRect(0,0,W,H);
+  const K=sc.tied.length,R=Math.min(W,H)*0.26,ox=W/2,oy=H*0.5,li=sc.tied.indexOf(sc.loser),seg=Math.PI*2/K;
+  const ang=(-Math.PI/2-(li+0.5)*seg+Math.PI*12)*ease(a/(ROULETTE*0.88));
+  cx.save();cx.translate(ox,oy);cx.globalAlpha=fade;cx.fillStyle='#2a160b';cx.beginPath();cx.arc(4,4,R+6,0,7);cx.fill();
+  for(let i=0;i<K;i++){cx.fillStyle=i%2?'#d9a441':'#a3243a';cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,R,ang+i*seg,ang+(i+1)*seg);cx.fill();
+    cx.save();cx.rotate(ang+(i+0.5)*seg);cx.fillStyle=i%2?'#2a160b':'#fff';cx.font=`700 ${Math.round(R*0.16)}px "Noto Sans KR"`;cx.textAlign='right';cx.textBaseline='middle';cx.fillText(sc.tied[i].name,R-10,0);cx.restore();}
+  cx.lineWidth=4;cx.strokeStyle='#2a160b';cx.beginPath();cx.arc(0,0,R,0,7);cx.stroke();cx.fillStyle='#f2cc6b';cx.beginPath();cx.arc(0,0,R*0.12,0,7);cx.fill();cx.stroke();
+  cx.fillStyle='#fffdf6';cx.beginPath();cx.moveTo(-12,-R-14);cx.lineTo(12,-R-14);cx.lineTo(0,-R+8);cx.closePath();cx.fill();cx.lineWidth=3;cx.stroke();cx.restore();
+}
+function frame(now){
+  requestAnimationFrame(frame);
+  if(!W)return;
+  const t=sc?now-rvStart:0,L=layout(),lead=leaders(t),sp=spread(L,t);
+  players.forEach(p=>{const x=sp[p.name];p.sx=x==null?null:p.sx==null?x:p.sx+(x-p.sx)*0.2;});
+  cx.setTransform(DPR,0,0,DPR,0,0);
+  if(sc){const s=t-sc.slamAt;if(s>100&&s<600){const k=1-(s-100)/500;cx.translate(Math.sin(s*0.9)*6*k,Math.cos(s*1.3)*4*k);}}
+  drawBg(L);drawFrame(L);drawPlaque(L,t);drawAuctioneer(L,t,now);drawLine(L,t);
+  const ord=players.map((p,i)=>({p,i})).sort((a,b)=>posOf(a.p,a.i,L,t).base-posOf(b.p,b.i,L,t).base+(lead.includes(a.p)?1:0)-(lead.includes(b.p)?1:0));
+  ord.forEach(o=>drawPlayer(o.p,o.i,L,t,now,lead));
+  drawBubble(L,t,now);
+  if(sc){const s=t-sc.slamAt;if(s>100&&s<350){cx.fillStyle=`rgba(255,240,200,${0.35*(1-(s-100)/250)})`;cx.fillRect(-10,-10,W+20,H+20);}}
+  drawRoulette(L,t);
+}
+window.__aa={get sc(){return sc;},get t(){return sc?performance.now()-rvStart:0;}};
+openLot();setupPlayers();showMine();resize();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

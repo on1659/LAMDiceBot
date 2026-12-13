@@ -1111,6 +1111,8 @@ module.exports.canStart = canStartDeguri;
 module.exports.start = startDeguri;
 // 둥둥라이더(socket/balloon.js)가 같은 지갑·장착을 쓴다 — 공에 외형 얹기·대기 화면 외형·한 판 코인
 module.exports.attachCosmetics = attachCosmetics;
+module.exports.loadAccount = loadAccount;   // 그림 경매(socket/art-auction.js)가 계정 장착만 방에 싣는다 — 코인 보상 없는 읽기
+module.exports.roomScope = roomScope;
 module.exports.cosmeticFields = cosmeticFields;
 module.exports.equippedIds = equippedIds;
 // 테스트(AutoTest/qa-deguri-skin-shop-test.js)용

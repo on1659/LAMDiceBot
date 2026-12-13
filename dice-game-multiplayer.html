@@ -164,6 +164,7 @@
         .room-item.game-pirate { --accent: var(--game-type-pirate); --accent-rgb: var(--pirate-500-rgb); }
         .room-item.game-deguri { --accent: var(--game-type-deguri); --accent-rgb: var(--deguri-500-rgb); }
         .room-item.game-balloon { --accent: var(--game-type-balloon); --accent-rgb: var(--balloon-500-rgb); }
+        .room-item.game-art-auction { --accent: var(--game-type-art-auction); --accent-rgb: var(--art-auction-500-rgb); }
 
         .room-item:hover {
             border-color: var(--accent);
@@ -2131,6 +2132,13 @@
                         <span class="gt-name">둥둥라이더</span>
                         <span style="position: absolute; top: -8px; right: -8px; background: var(--btn-warning); color: var(--dice-ink-on-yellow); font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(var(--dice-badge-dev-glow-rgb), 0.4);">베타</span>
                     </label>
+                    <!-- 그림 경매(art-auction): 2026-12-04 새 게임 — 기본 숨김, 서버 devFlags(로컬·테스트 서버)일 때만 보인다 -->
+                    <label id="artAuctionLabel" class="game-type-option" style="display: none; --gt-color: var(--game-type-art-auction); --gt-rgb: var(--art-auction-500-rgb);">
+                        <input type="radio" name="gameType" value="art-auction" id="artAuctionRadio" />
+                        <span class="gt-emoji"><i class="ui ui-palette"></i></span>
+                        <span class="gt-name">그림 경매</span>
+                        <span style="position: absolute; top: -8px; right: -8px; background: var(--btn-warning); color: var(--dice-ink-on-yellow); font-size: 10px; font-weight: bold; padding: 2px 8px; border-radius: 10px; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(var(--dice-badge-dev-glow-rgb), 0.4);">개발 중</span>
+                    </label>
                 </div>
                 <div id="gameTypeInfo">
                     룰렛/경마를 선택하면 전용 페이지로 이동합니다.
@@ -3349,6 +3357,9 @@
                 } else if (room.gameType === 'balloon') {
                     gameTypeIcon = UIIcons.tag('balloon');
                     gameTypeLabel = '둥둥라이더';
+                } else if (room.gameType === 'art-auction') {
+                    gameTypeIcon = UIIcons.tag('palette');
+                    gameTypeLabel = '그림 경매';
                 }
                 
                 // 남은 시간 표시
@@ -3531,6 +3542,20 @@
                 return;
             }
 
+            // 그림 경매 방이면 그림 경매 페이지로 이동
+            if (room && room.gameType === 'art-auction') {
+                localStorage.setItem('artAuctionUserName', userName);
+                localStorage.setItem('pendingArtAuctionJoin', JSON.stringify({
+                    roomId: roomId,
+                    userName: userName,
+                    isPrivate: room.isPrivate,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/art-auction?joinRoom=true';
+                return;
+            }
+
             // 풍선 타기 방이면 풍선 타기 페이지로 이동
             if (room && room.gameType === 'balloon') {
                 localStorage.setItem('balloonUserName', userName);
@@ -3632,6 +3657,9 @@
                 if (deguriLabel) deguriLabel.style.display = '';
             }
             if (!flags.ladderEnabled) return;
+            // 그림 경매: 사다리와 같은 게이트(DEV_GAMES) — 열린 서버에서만 라벨을 보여준다
+            const artAuctionLabel = document.getElementById('artAuctionLabel');
+            if (artAuctionLabel) artAuctionLabel.style.display = '';
 
             const ladderLabel = document.getElementById('ladderLabel');
             if (ladderLabel) {
@@ -4548,6 +4576,23 @@
                 return;
             }
 
+            // 그림 경매 게임이면 그림 경매 페이지로 이동
+            if (gameType === 'art-auction') {
+                localStorage.setItem('artAuctionUserName', hostName);
+                localStorage.setItem('pendingArtAuctionRoom', JSON.stringify({
+                    userName: hostName,
+                    roomName: roomName,
+                    isPrivate: isPrivate,
+                    password: isPrivate ? password : '',
+                    expiryHours: expiryHours,
+                    blockIPPerUser: blockIPPerUser,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/art-auction?createRoom=true';
+                return;
+            }
+
             // 풍선 타기 게임이면 풍선 타기 페이지로 이동
             if (gameType === 'balloon') {
                 localStorage.setItem('balloonUserName', hostName);
@@ -4698,6 +4743,20 @@
                     serverName: currentServerName
                 }));
                 window.location.href = '/pirate?joinRoom=true';
+                return;
+            }
+
+            // 그림 경매 방이면 그림 경매 페이지로 이동
+            if (room && room.gameType === 'art-auction') {
+                localStorage.setItem('artAuctionUserName', userName);
+                localStorage.setItem('pendingArtAuctionJoin', JSON.stringify({
+                    roomId: selectedRoomId,
+                    userName: userName,
+                    isPrivate: room.isPrivate,
+                    serverId: currentServerId,
+                    serverName: currentServerName
+                }));
+                window.location.href = '/art-auction?joinRoom=true';
                 return;
             }
 

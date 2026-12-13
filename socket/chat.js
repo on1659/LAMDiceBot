@@ -672,6 +672,12 @@ module.exports = (socket, io, ctx) => {
                         }
                     }
 
+                    // 그림 경매: 끊긴 사용자의 동물 선택 삭제 + 무대 다시 알림 — leaveRoom(socket/rooms.js)과 짝(C-19). 굴린 값·횟수는 같은 판 동안 유지(사용자 2026-12-04)
+                    if (gameState.artAuction) {
+                        if (gameState.artAuction.picks) delete gameState.artAuction.picks[userName];
+                        if (room.gameType === 'art-auction') require('./art-auction').emitState(io, room, gameState);
+                    }
+
                     // 광고 코스메틱(transient): 진짜 disconnect로 떠난 socket의 ad-장착 정리.
                     // leaveRoom(rooms.js)에만 있던 정리를 실제 이탈 대다수 경로(탭 닫기/네트워크 끊김)에도 추가.
                     if (room.adCosmetics && room.adCosmetics[socket.id]) {

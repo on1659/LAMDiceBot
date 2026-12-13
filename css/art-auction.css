@@ -1,0 +1,239 @@
+/* 그림 경매(art-auction) 전용 스타일 + 공통 변수 alias. 페이지별 link 라 다른 게임엔 무영향.
+   색 원본은 css/theme.css 의 --art-auction-* (라이트·다크). */
+
+:root {
+    --art-auction-gradient: linear-gradient(135deg, var(--art-auction-fill) 0%, var(--art-auction-fill-hover) 100%);
+    --art-auction-chat-name: var(--art-auction-ink);
+    --art-auction-chat-bg: rgba(var(--art-auction-500-rgb), 0.1);
+
+    /* horse-race.css 가 쓰는 var(--horse-*) 를 그림 경매 색으로 alias */
+    --horse-500: var(--art-auction-fill);
+    --horse-600: var(--art-auction-fill-hover);
+    --horse-accent: var(--art-auction-ink);
+    --horse-gradient: var(--art-auction-gradient);
+    --horse-on-gradient: var(--text-on-accent);
+    --horse-50: rgba(var(--art-auction-500-rgb), 0.08);
+    --horse-100: rgba(var(--art-auction-500-rgb), 0.16);
+    --horse-200: rgba(var(--art-auction-500-rgb), 0.24);
+    --horse-700: var(--art-auction-fill-hover);
+}
+
+[data-theme="dark"] body {
+    background: var(--dark-ground-dice);
+}
+
+/* C-1: Tailwind .container 가 horse-race.css 800px 를 덮는다 */
+.container {
+    max-width: 800px !important;
+}
+/* C-2: 진입 즉시 표시 */
+.game-section {
+    display: block;
+}
+
+/* ── 무대 캔버스 ── */
+.aa-game-area {
+    margin: 4px 0 16px;
+}
+.aa-stage-wrap {
+    position: relative;
+    width: 100%;
+    border: 2px solid var(--text-primary);
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 var(--text-primary);
+    overflow: hidden;
+    background: var(--art-auction-fill-hover);
+}
+#aaCanvas {
+    display: block;
+    width: 100%;
+    touch-action: manipulation;
+}
+
+/* ── 내 숫자 (캔버스 밖, 나만 보임) ── */
+.aa-my-panel {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px;
+}
+.aa-my-card {
+    flex: 0 0 auto;
+    min-width: 128px;
+    padding: 8px 14px;
+    border: 2px solid var(--text-primary);
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 var(--text-primary);
+    background: var(--bg-white);
+    text-align: center;
+}
+.aa-my-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+.aa-my-number {
+    font-family: 'Jua', 'Segoe UI', sans-serif;
+    font-size: 40px;
+    line-height: 1.1;
+    color: var(--art-auction-ink);
+    font-variant-numeric: tabular-nums;
+}
+.aa-my-number.rolling {
+    animation: aaNumPop 0.35s cubic-bezier(.2, 1.4, .4, 1);
+}
+.aa-my-sub {
+    font-size: 12px;
+    color: var(--text-tertiary);
+}
+.aa-roll-btn {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 19px;
+    font-weight: 800;
+    color: var(--text-on-accent);
+    background: var(--art-auction-fill);
+    border: 2px solid var(--text-primary);
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 var(--text-primary);
+    cursor: pointer;
+    transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+.aa-roll-btn:hover:not(:disabled) { background: var(--art-auction-fill-hover); }
+.aa-roll-btn:active:not(:disabled) {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 var(--text-primary);
+}
+.aa-roll-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+.aa-rule-hint {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+.aa-rule-hint b { color: var(--art-auction-ink); }
+
+/* ── 동물 고르기 ── */
+.aa-picker {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 10px;
+}
+.aa-pick-btn {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--gray-300);
+    border-radius: 10px;
+    background-color: var(--bg-white);
+    background-repeat: no-repeat;
+    cursor: pointer;
+}
+.aa-pick-btn.selected {
+    border-color: var(--art-auction-fill);
+    box-shadow: 0 0 0 2px rgba(var(--art-auction-500-rgb), 0.35);
+}
+.aa-pick-btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ── 결과 ── */
+.aa-result-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.aa-result-thumb {
+    width: 72px;
+    height: 72px;
+    object-fit: cover;
+    border: 3px solid var(--art-auction-accent);
+    border-radius: 4px;
+    flex: 0 0 auto;
+}
+.aa-result-title { font-weight: 800; color: var(--text-primary); }
+.aa-result-value {
+    font-family: 'Jua', 'Segoe UI', sans-serif;
+    font-size: 28px;
+    color: var(--art-auction-ink);
+}
+.aa-result-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+}
+.aa-result-row + .aa-result-row { margin-top: 4px; }
+.aa-result-row .nm { flex: 1; font-weight: 700; color: var(--text-primary); text-align: left; }
+.aa-result-row .rl { font-family: 'Jua', 'Segoe UI', sans-serif; font-size: 18px; color: var(--text-primary); }
+.aa-result-row .ds { min-width: 44px; text-align: right; color: var(--text-tertiary); font-size: 13px; }
+.aa-result-row.loser {
+    background: rgba(var(--art-auction-500-rgb), 0.14);
+    outline: 2px solid var(--fill-danger);
+}
+.aa-result-row.loser .nm::after { content: ' 꼴등'; color: var(--fill-danger); font-size: 13px; }
+.aa-result-actions {
+    display: flex;
+    gap: 10px;
+}
+.aa-next-round-btn, .aa-result-close-btn {
+    flex: 1;
+    margin: 0;
+    padding: 12px;
+    font-weight: 700;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.aa-next-round-btn {
+    background: var(--art-auction-fill);
+    color: var(--text-on-accent);
+    border: 2px solid var(--text-primary);
+}
+.aa-result-close-btn {
+    background: var(--bg-white);
+    color: var(--text-primary);
+    border: 2px solid var(--gray-300);
+}
+
+/* ── 기록 ── */
+.aa-history-item {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--gray-200);
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+.aa-history-item .rd {
+    display: inline-block;
+    padding: 1px 7px;
+    margin-right: 6px;
+    border-radius: 999px;
+    background: var(--art-auction-fill);
+    color: var(--text-on-accent);
+    font-weight: 700;
+    font-size: 12px;
+}
+.aa-history-item .ls { color: var(--fill-danger); font-weight: 800; }
+
+@keyframes aaNumPop {
+    0% { transform: scale(0.6); }
+    100% { transform: scale(1); }
+}
+
+@media (max-width: 480px) {
+    .aa-my-card { min-width: 104px; padding: 6px 10px; }
+    .aa-my-number { font-size: 34px; }
+    .aa-roll-btn { font-size: 17px; padding: 10px 12px; }
+    .aa-pick-btn { width: 40px; height: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aa-my-number.rolling { animation: none; }
+}
