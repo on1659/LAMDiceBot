@@ -183,7 +183,7 @@
 .drs-pay .res { font: 3.4cqw/1 'Black Han Sans', sans-serif; padding: .7cqw 1.6cqw; border-radius: 10px; border: 3px solid var(--dr-ink); background: var(--dr-seal); color: var(--dr-white); box-shadow: 0 .4cqw 0 var(--dr-ink); }
 .drs-pay .res b { color: var(--dr-hov); font-weight: 400; }
 .drs-pay .res .me { color: var(--dr-gold); }
-#deguriReplayBadge { z-index: 3; }
+#deguriReplayBadge { z-index: 3; top: 9%; right: 2%; bottom: auto; left: auto; transform: none; }   /* 다시 보기·하이라이트 배지: 아래 자막·순위 칩을 가리지 않게 오른쪽 위(진행 막대 아래) */
 
 /* ─── 결과 카드 번호판 ─── */
 .derby-plate {

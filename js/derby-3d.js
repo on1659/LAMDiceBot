@@ -1271,7 +1271,7 @@ function podiumTick(t, dt) {
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
     });
     if (!SH.popped && t >= SH.popAt) { SH.popped = true; confetti(SH.popPos[0], SH.popPos[1].clone()); }
-    if (!SH.boardShown && t >= SH.pl.pod.board) showBoard(t - SH.pl.pod.board);
+    if (!SH.boardShown && !SH.hl && t >= SH.pl.pod.board) showBoard(t - SH.pl.pod.board);   // 하이라이트 조명 장면엔 전광판 없음
     if (SH.boardShown) SH.boardW = Math.min(1, SH.boardW + dt * 3);
     if (!SH.heroOn && SH.hero && t >= hA) enterHero(t - hA);
     if (SH.heroOn) {
@@ -1378,6 +1378,70 @@ function lineupTags() {
     });
 }
 
+// ─── 하이라이트(js/derby-highlight.js 가 고른 장면만 평소 연출 그대로) ───────────
+// 장면마다 판을 새로 준비하고 재생 시계를 그 장면 시작으로 옮긴다(앞 사건은 도장·자막 없이 상태만). 장면 끝·처음은 어둡게,
+// 마지막은 단상의 당첨 조명(전광판 없이) → 끝나면 경주 끝 화면(단상·조명)으로 돌아온다
+let HL = null;   // { payload, scenes, k, t0, out, onEnd }
+function beginShow(show, startAtMs) {
+    endShow();
+    SH = show; SH.startAt = startAtMs;
+    runners.forEach(R => { SH.byIdx[R.i] = R; R.pf = 0; R.dg = null; });
+    ensureStage(show.NL);
+    stage.placeGate(show.start); paintSky(show.course.tint); stage.dirtMat.color.set(show.course.mud ? 0x8a6a4a : 0xffffff);
+    placeMembrane(memStart, show.start + V.mem.startD); placeMembrane(memFin, C.FIN);
+    memStart.userData.popAt = null;
+    memStart.visible = memFin.visible = true; memStart.userData.u.vis.value = 1; memFin.userData.u.vis.value = V.mem.faint;
+    ['throw', 'boost', 'skill'].forEach(iconOf);   // 머리 위 배지 그림(경주 중 멈칫하지 않게 미리)
+    mode = 'show'; camShot('gateFront', true);
+}
+function hlDip(to, s) {   // 화면 전체 어둡게(to = 1) / 밝게(to = 0), s 초 동안
+    const d = hud.dip;
+    if (!s) { d.style.transition = 'none'; d.style.opacity = to; return; }
+    d.style.transition = `opacity ${s}s`; d.style.opacity = to;
+}
+// 장면 시작 a(보이는 경주 초)까지 조용히 따라잡는다: 출발 연출 없이 경주로, 그 앞 사건은 상태만, '마지막 직선' 외침은 이미 지났으면 생략
+function hlCatchUp(a, k) {
+    enterRace(false);
+    const pl = SH.pl, ev = SH.tl.events;
+    while (SH.ek < ev.length && pl.evDisp[SH.ek] < a) react(ev[SH.ek++], false);
+    SH.afterCut = null; SH.lastRd = a; SH.lastPos = a - V.callEvery + 0.4;   // 자리 중계는 장면 시작 0.4초 뒤 한 번
+    readRace(TM.raceAt(pl, a));
+    const ld = packD()[1];
+    if (ld > SH.L - C.S * 0.75 && !C.isCurve(SH.start + ld)) SH.finCall = 1;
+    SH.cutIdx = k % CYCLE.length; camShot(CYCLE[SH.cutIdx], true);
+}
+function hlScene(k, now) {
+    const sc = HL.scenes[k];
+    HL.k = k; HL.t0 = now; HL.out = false;
+    beginShow(prepareShow(HL.payload), now);
+    SH.hl = true; SH.done = true;   // 끝 알림(onFinish)은 진짜 경주에서만
+    const pl = SH.pl;
+    if (sc.kind === 'spot') SH.startAt = now - (pl.introS + pl.raceS + pl.dipS + heroAt() - sc.lead) * 1000;
+    else {
+        SH.startAt = now - (pl.introS + sc.a) * 1000;
+        if (sc.a >= 1) hlCatchUp(sc.a, k);   // 0 이면 출발(문 열림·막 터짐)부터 평소대로
+    }
+    hlDip(1, 0);
+    requestAnimationFrame(() => { if (HL && HL.k === k) hlDip(0, HL.dip); });
+}
+function hlTick(now) {
+    const sc = HL.scenes[HL.k], t = (now - HL.t0) / 1000;
+    if (!HL.out && t >= sc.len - HL.dip) { HL.out = true; hlDip(1, HL.dip); }
+    if (t < sc.len) return;
+    if (HL.k + 1 < HL.scenes.length) hlScene(HL.k + 1, now);
+    else hlEnd(true);
+}
+// 끝(다 봤거나 그만 보기): 경주 끝 화면으로(늦게 들어온 탭과 같은 모습), 어둠에서 밝아진다
+function hlEnd(done) {
+    const h = HL; HL = null;
+    const show = prepareShow(h.payload), now = performance.now();
+    beginShow(show, now - (show.pl.totalS + 1) * 1000);
+    SH.done = true;
+    hlDip(1, 0);
+    requestAnimationFrame(() => { if (!HL) hlDip(0, 0.4); });
+    if (h.onEnd) try { h.onEnd(done); } catch (e) { console.error(e); }
+}
+
 // ─── 돌리기 ───────────────────────────────────────────
 function frame(now) {
     requestAnimationFrame(frame);
@@ -1388,6 +1452,7 @@ function frame(now) {
     fpsLog.frames++;
     if (now - fpsLog.since >= 1000) { fpsLog.fps = fpsLog.frames * 1000 / (now - fpsLog.since); fpsLog.frames = 0; fpsLog.since = now; }
     if (SH) SH.blur = 0;
+    if (HL) hlTick(now);
     if (mode === 'show' && SH) {
         const D = (now - SH.startAt) / 1000;
         if (D < 0) {
@@ -1471,31 +1536,34 @@ const Derby3D = {
         const benchList = (payload.bench || []).map(b => ({ gate: b.gate, owner: b.owner || b.id, creature: b.creature, colorIdx: b.colorIdx != null ? b.colorIdx : b.gate }));
         const show = prepareShow(payload);
         show.gMax = Math.max(0, ...list.map(p => p.gate));
+        if (HL) { HL = null; hlDip(1, 0); }   // 하이라이트 중 새 판·다시 보기 — 바로 끊는다(동물 준비되는 동안 어둡게)
         return setRunners(list, benchList).then(ok => {
             if (!ok) return false;
-            endShow();
-            SH = show; SH.startAt = startAtMs;
-            runners.forEach(R => { SH.byIdx[R.i] = R; R.pf = 0; R.dg = null; });
-            ensureStage(show.NL);
-            stage.placeGate(show.start); paintSky(show.course.tint); stage.dirtMat.color.set(show.course.mud ? 0x8a6a4a : 0xffffff);
-            placeMembrane(memStart, show.start + V.mem.startD); placeMembrane(memFin, C.FIN);
-            memStart.visible = memFin.visible = true; memStart.userData.u.vis.value = 1; memFin.userData.u.vis.value = V.mem.faint;
-            ['throw', 'boost', 'skill'].forEach(iconOf);   // 머리 위 배지 그림(경주 중 멈칫하지 않게 미리)
-            mode = 'show'; camShot('gateFront', true);
+            beginShow(show, startAtMs);
             return true;
         });
     },
-    stop() { endShow(); bench.forEach(R => { R.g.visible = false; }); mode = runners.length ? 'lineup' : 'empty'; camShot('lineup', true); },
+    // 하이라이트 — hl = DerbyHighlight.pick(payload). onEnd(done) = 다 봤으면 true, 그만 보기·끊김이면 부르지 않거나 false
+    playHighlight(payload, hl, onEnd) {
+        return Derby3D.playReveal(payload, performance.now()).then(ok => {
+            if (!ok) return false;
+            HL = { payload, scenes: hl.scenes.concat(hl.spot ? [hl.spot] : []), dip: hl.dip || 0.3, k: 0, onEnd };
+            hlScene(0, performance.now());
+            return true;
+        });
+    },
+    stopHighlight() { if (HL) hlEnd(false); },
+    stop() { HL = null; endShow(); bench.forEach(R => { R.g.visible = false; }); mode = runners.length ? 'lineup' : 'empty'; camShot('lineup', true); },
     setMe(name) { me = name || ''; markMe(); },
     setMyPick(creature) { myPick = creature || ''; markMe(); },   // 대기 줄에서 내 동물 표시(고르기는 비밀이라 나만 안다)
     onFinish(cb) { finishCb = cb; },
-    isRacing() { return mode === 'show' && !!SH && (performance.now() - SH.startAt) / 1000 < SH.pl.totalS; },
+    isRacing() { return mode === 'show' && !!SH && !HL && (performance.now() - SH.startAt) / 1000 < SH.pl.totalS; },
     totalMs(payload) { return TM.plan(payload).totalMs; },
     // 점검용: 지금 판을 보이는 시각 s 로 옮긴다(재생 시계 = 벽시계라 시작 시각만 바꾼다)
     seek(s) { if (SH) SH.startAt = performance.now() - s * 1000; },
     debug() {
         return {
-            mode, fps: fpsLog.fps, runners: runners.length, phase: SH ? SH.phase : null, D: SH ? SH.D : null, shot: CAM.shot, hero: SH ? !!SH.heroOn : false, dark: dark ? [dark.visible, dark.material.uniforms.a.value] : null,
+            mode, fps: fpsLog.fps, runners: runners.length, phase: SH ? SH.phase : null, hl: HL ? { k: HL.k, n: HL.scenes.length, kind: HL.scenes[HL.k].kind } : null, D: SH ? SH.D : null, shot: CAM.shot, hero: SH ? !!SH.heroOn : false, dark: dark ? [dark.visible, dark.material.uniforms.a.value] : null,
             calls: renderer ? renderer.info.render.calls : 0, triangles: renderer ? renderer.info.render.triangles : 0, cpu: fpsLog.cpu, frames: fpsLog.n, hid: fpsLog.hid, vig: crowd ? crowd.stats() : null,
             plan: SH ? { introS: SH.pl.introS, raceS: SH.pl.raceS, dipS: SH.pl.dipS, podiumS: SH.pl.podiumS, totalS: SH.pl.totalS, focus: SH.pl.focus, cuts: SH.pl.cuts, evDisp: SH.pl.evDisp, events: SH.tl.events } : null
         };
