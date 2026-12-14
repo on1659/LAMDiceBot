@@ -33,6 +33,50 @@
     };
     // 아이템 사건 → 멈춤 종류(산삼 react 의 focusOn)
     const FOCUS_OF = { boost: 'boost', throw: 'throw', leap: 'leap', dodge: 'dodge' };   // 밤송이(trapSet·hop)는 2026-12-14 뺐다
+    // 사건 연출(사용자 2026-12-14 "넘어졌다고 말만 하고 다른 장면으로 갔다 — 사건 하나하나 볼 시간이 있어야"):
+    // 자막이 붙는 사건마다 카메라가 lead 초 먼저 가 있고 hold 초 머문다(보이는 시간). 한 화면에 같이 못 담는 사건이 그보다 가까우면
+    // 그 사이를 느리게 돌려 차례로 보여 준다(건너뛰지 않는다). 언제·얼마나 느린지는 타임라인만 보고 정해 모든 사람이 같다.
+    // 어떤 동물을 담는지는 화면이 shots[].who 로 맞춘다. hold = 사건 종류별(큰 기술은 컷인 + .8초)
+    const DIR = {
+        lead: 0.9, hold: 1.2,
+        holdOf: { trip: 1.6, knock: 1.6, hitItem: 1.6, stumble: 1.3, dizzy: 1.6, taunt: 1.8, boost: 1.3, jump: 1.3 },
+        slowMin: 0.1,        // 이보다 느리게는 안 돌린다 — 그래도 모자라면 두 사건을 한 화면(넓게)에 묶는다
+        startCover: 4.2,     // 경주 초 — 출발 화면(문 열림 1.8 + 위에서 무리 2.4)이 전부 보여 준다
+        span: 9,             // m — 이 안에 든 동물들(·바위)은 한 화면에 같이 담는다
+        maxWho: 4,
+        joinGap: 1.0,        // 같이 담을 수 있어도 사이가 lead + hold + 이만큼(경주 초)보다 길면 따로 보여 준다
+        passFrom: 0.5,       // 선두가 경주 거리 이 비율을 넘은 뒤의 순위 바뀜(선두·당첨 자리)은 꼭 보여 준다
+        passSettle: 1.0,     // 바뀐 순서가 이만큼(경주 초) 그대로여야 '제쳤다'(엎치락뒤치락은 한 번으로)
+        finLead: 0.6,        // 결승 앞 느린 화면(당첨 다툼 화면) 전에 앞 사건이 끝나 있어야 하는 여유
+        shortFin: 30         // m — 단거리는 당첨 자리 동물이 결승 이만큼 앞이면 결승 화면(js/derby-3d.js V.finCam.shortM 와 같다)
+    };
+    // 자막 사건 → 한 화면 묶음 정보. hard = 꼭 보여 준다(모자라면 느리게), soft = 남는 틈에만(안 되면 자막을 안 낸다)
+    function anchorsOf(tl, half) {
+        const ev = tl.events, out = [], chain = {};
+        let rock = null;
+        for (let q = 0; q < ev.length; q++) {
+            const e = ev[q], t = e.t / 1000;
+            let a = null;
+            if (e.k === 'item') {
+                const c = 'c' + q;
+                if (e.kind === 'throw') chain[e.i + '>' + e.j] = c; else chain['b' + e.i] = c;
+                a = { who: e.kind === 'throw' ? [e.i, e.j] : [e.i], chain: c, hard: 1 };
+            } else if (e.k === 'throw' || e.k === 'hitItem' || e.k === 'miss') a = { who: [e.i, e.j], chain: chain[e.i + '>' + e.j], hard: 1 };
+            else if (e.k === 'dodge') a = { who: [e.j, e.i], chain: chain[e.j + '>' + e.i], hard: 1 };
+            else if (e.k === 'boost') a = { who: [e.i], chain: chain['b' + e.i], hard: 1 };
+            else if (e.k === 'boulder') { rock = { c: 'r' + q, until: t + 6, d: e.d }; a = { who: [], rock: e.d, chain: rock.c, hard: 1 }; }
+            else if ((e.k === 'knock' || e.k === 'jump') && rock && t <= rock.until) a = { who: [e.i], rock: rock.d, chain: rock.c, hard: 1 };
+            else if (e.k === 'knock' || e.k === 'jump' || e.k === 'leap' || e.k === 'trip' || e.k === 'stumble' || e.k === 'dizzy' || e.k === 'taunt') a = { who: [e.i], hard: 1 };
+            else if (e.k === 'skill') a = { who: [e.i], hard: e.big ? 1 : 0, big: e.big ? 1 : 0 };
+            else if (e.k === 'tired') a = { who: [e.i], hard: 0 };
+            else if (e.k === 'lead') a = { who: [e.i], hard: half(t) ? 1 : 0 };   // 앞선 선두는 director 가 순서로 채운다
+            if (!a) continue;
+            a.t = t; a.q = q; a.k = e.k;
+            a.hold = e.k === 'skill' && e.big ? T.cutin + 0.8 : DIR.holdOf[e.k] || DIR.hold;
+            out.push(a);
+        }
+        return out;
+    }
     const introS = I => I.card + I.names + I.rear + I.hold + I.count * 3 + I.pause;
     const INTRO_S = introS(T.intro);
     const isShort = tl => tl.mode === 'short';
@@ -69,6 +113,98 @@
         const N = tl.frames[0].length / 3, r = tl.result && tl.result.targetRank;
         return r >= 1 && r <= N ? r : N;
     }
+    // 그 순간 순서(들어온 동물은 들어온 순서대로 앞, 나머지는 거리 순 — 화면 순위 칩과 같다). buf 재사용
+    function orderAt(tl, tS, place, buf) {
+        const N = tl.frames[0].length / 3, ms = tS * 1000, key = buf.ok || (buf.ok = []), o = buf.oo || (buf.oo = []);
+        o.length = N;
+        for (let i = 0; i < N; i++) { key[i] = tl.finT[i] <= ms ? 1e6 - place[i] : posAt(tl, i, tS, buf).d; o[i] = i; }
+        o.sort((a, b) => key[b] - key[a] || a - b);
+        return o;
+    }
+    // 사건 연출 계획(경주 시각): 자막 사건을 '화면'(한 번에 같이 담는 사건 묶음)으로 나눈다. plan 이 걸으며 화면 사이를 느리게 벌린다.
+    // 반환: { shots: [{anchors, who, rock, tA, tB}], passes(당첨 자리 바뀜), mute(자막 안 낼 사건 번호), tFin(결승 다툼 화면 시작) }
+    function director(tl, L, N, K, place, short, tgtT) {
+        const buf = {}, H2 = H;
+        // 결승 다툼 화면 시작: 장거리 = 느린 화면 시작(당첨 자리 동물이 finZone×pace 앞), 단거리 = 결승 화면(30 m 앞)
+        const finM = short ? DIR.shortFin : T.finZone * T.pace;
+        let tFin = tgtT;
+        for (let rt = 0; rt < tgtT; rt += H2) if (slotD(tl, rt, K, place, buf) > L - finM) { tFin = rt; break; }
+        const leadD = t => { let m = 0; for (let i = 0; i < N; i++) { const d = posAt(tl, i, t, buf).d; if (d > m) m = d; } return m; };
+        const half = t => leadD(t) >= L * DIR.passFrom;
+        const A = anchorsOf(tl, half);
+        for (const a of A) if (a.k === 'lead') { const p = orderAt(tl, Math.max(0, a.t - 0.2), place, buf)[0]; if (p !== a.who[0]) a.who.push(p); }
+        // 당첨 자리(K) 주인이 바뀜 — 경주 후반·결승 다툼 화면 전, 바뀐 순서가 passSettle 초 그대로일 때만(1등 당첨은 선두 사건이 맡는다)
+        const passes = [];
+        if (N > 1 && K > 0) {
+            const sm = tl.sampleMs, n = tl.frames.length - 1, st = Math.round(DIR.passSettle * 1000 / sm), occ = [];
+            for (let k = 0; k <= n; k++) occ.push(orderAt(tl, k * sm / 1000, place, buf)[K]);
+            let held = occ[0];
+            for (let k = 1; k + st <= n; k++) {
+                const t = k * sm / 1000;
+                if (t >= tFin) break;
+                if (occ[k] === held) continue;
+                let ok = true;
+                for (let m = 1; m <= st && ok; m++) ok = occ[k + m] === occ[k];
+                if (!ok) continue;
+                const nu = occ[k], old = held; held = nu;
+                if (!half(t) || tl.finT[nu] <= t * 1000 || tl.finT[old] <= t * 1000) continue;
+                const dn = posAt(tl, nu, t, buf).d, dold = posAt(tl, old, t, buf).d, up = dn > dold ? nu : old, down = up === nu ? old : nu;
+                passes.push({ t, k: 'pass', q: -1, who: [up, down], hard: 1, hold: DIR.hold, up, down, slot: nu, rank: K + 1 });
+            }
+        }
+        const all = A.concat(passes).sort((x, y) => x.t - y.t || x.q - y.q);
+        const hard = [], soft = [];
+        for (const a of all) {
+            if (a.t < DIR.startCover) { a.cover = 'start'; continue; }
+            // 결승 다툼 화면(모두 같은 카메라 — 당첨 다툼 무리·결승선): 화면이 그 동물(바위)이 화면 안일 때만 자막을 낸다(js/derby-3d.js onScreen)
+            if (a.t >= tFin) { a.cover = 'final'; continue; }
+            (a.hard && !short ? hard : soft).push(a);
+        }
+        // 한 화면에 같이 담을 수 있나: 동물(·바위)이 span m 안, maxWho 마리 이하
+        const fits = (S, a) => {
+            const who = S.who.slice(); for (const i of a.who) if (who.indexOf(i) < 0) who.push(i);
+            if (who.length > DIR.maxWho) return false;
+            let lo = Infinity, hi = -Infinity;
+            for (const i of who) { const d = posAt(tl, i, a.t, buf).d; if (d < lo) lo = d; if (d > hi) hi = d; }
+            const rk = a.rock != null ? a.rock : S.rock;
+            if (rk != null) { if (rk < lo) lo = rk; if (rk > hi) hi = rk; }
+            return hi - lo <= DIR.span;
+        };
+        const endHold = S => { let e = -Infinity; for (const x of S.anchors) if (x.t + x.hold > e) e = x.t + x.hold; return e - S.tB; };
+        const join = (S, a) => {
+            S.anchors.push(a); for (const i of a.who) if (S.who.indexOf(i) < 0) S.who.push(i);
+            if (a.rock != null) S.rock = a.rock; if (a.chain && S.chains.indexOf(a.chain) < 0) S.chains.push(a.chain);
+            if (a.t < S.tA) S.tA = a.t; if (a.t > S.tB) S.tB = a.t;
+            S.anchors.sort((x, y) => x.t - y.t || x.q - y.q);
+        };
+        const make = a => { const S = { anchors: [], who: [], rock: null, chains: [], tA: a.t, tB: a.t }; join(S, a); return S; };
+        const shots = [];
+        for (const a of hard) {
+            const S = shots[shots.length - 1];
+            if (S && ((a.chain && S.chains.indexOf(a.chain) >= 0) || (a.t - S.tB <= DIR.lead + endHold(S) + DIR.joinGap && fits(S, a)))) join(S, a);
+            else shots.push(make(a));
+        }
+        // 너무 붙어서 slowMin 으로도 차례로 못 보이면 한 화면(넓게)으로 묶는다
+        for (let s = 1; s < shots.length;) {
+            const P = shots[s - 1], S = shots[s];
+            // + .1초: 걸음 단위 끊김 여유
+            if (S.tA - P.tB < (DIR.lead + endHold(P) + 0.1) * DIR.slowMin) { for (const x of S.anchors) join(P, x); shots.splice(s, 1); s = Math.max(1, s - 1); } else s++;
+        }
+        // 남는 틈(경주 시간으로도 lead + hold 가 되는 곳)에만 넣는 사건: 작은 기술·지침·전반 선두 바뀜·단거리 전부
+        for (const a of soft) {
+            const host = shots.find(S => a.t >= S.tA && a.t <= S.tB);
+            if (host) { if (fits(host, a)) join(host, a); else a.cover = 'mute'; continue; }
+            let pi = -1; for (let s = 0; s < shots.length; s++) if (shots[s].tB < a.t) pi = s;
+            const P = shots[pi], Nx = shots[pi + 1];
+            const okP = !P || a.t - P.tB >= DIR.lead + endHold(P), okN = !Nx || Nx.tA - a.t >= DIR.lead + a.hold;
+            if (okP && okN) shots.splice(pi + 1, 0, make(a));
+            else if (!okP && okN && fits(P, a)) join(P, a);
+            else if (okP && !okN && Nx.tA - a.t <= DIR.lead + a.hold + DIR.joinGap && fits(Nx, a) && (!P || a.t - P.tB >= DIR.lead + endHold(P))) join(Nx, a);
+            else a.cover = 'mute';
+        }
+        const mute = all.filter(a => a.cover === 'mute' && a.q >= 0).map(a => a.q);
+        return { shots, passes: passes.filter(p => p.cover !== 'mute' && p.cover !== 'start'), mute, tFin, all };
+    }
 
     function podiumS(n, photo, P) {
         P = P || T.podium;
@@ -98,6 +234,15 @@
             else if (e.k === 'hitItem') { stop = T.hitItemStop; slowT = T.hitItemSlow; }
             else if (e.k === 'finish' && e.place === target) { fin = 2; stop = T.hitStop; }
         };
+        // 사건 연출: 화면(G) 사이를 느리게 벌린다. 앞 화면의 마지막 사건이 지나면, 다음 화면 첫 사건이 '앞 화면 hold 끝 + lead' 보다
+        // 먼저 보이지 않게 그때까지 고르게 느리게(slowMin 아래로는 안 간다). 장거리는 결승 다툼 화면(tFin)도 한 화면처럼 앞을 비운다
+        const dr = director(tl, L, N, K, place, short, tgtT);
+        const G = dr.shots.slice(), byQ = {}, PA = dr.passes.slice().sort((x, y) => x.t - y.t);
+        for (const S of G) for (const x of S.anchors) { x.D = null; if (x.q >= 0) byQ[x.q] = x; }
+        for (const x of PA) x.D = null;
+        if (!short) G.push({ fin: 1, anchors: [], tA: dr.tFin, tB: dr.tFin });
+        const endD = S => { let e = -Infinity; for (const x of S.anchors) if (x.D + x.hold > e) e = x.D + x.hold; return e; };
+        let si = 0, pi = 0;
         let guard = 0;
         while (rt < end && guard++ < 200000) {
             let scale = 1;
@@ -114,6 +259,11 @@
                 const s = photo && slotD(tl, rt, K, place, buf) > L - 3 * T.pace ? T.photoSlow : T.finSlow;
                 if (s < scale) scale = s;
             }
+            while (si < G.length && rt >= G[si].tA) si++;
+            if (!short && si > 0 && si < G.length && rt >= G[si - 1].tB && G[si - 1].anchors.every(x => x.D != null)) {
+                const S = G[si], gate = endD(G[si - 1]) + (S.fin ? DIR.finLead : DIR.lead) + H;   // + 한 걸음(걸음 단위로 끊겨 모자라지 않게)
+                if (disp < gate) { const m = Math.max(DIR.slowMin, (S.tA - rt) / (gate - disp)); if (m < scale) scale = m; }
+            }
             disp += H;
             let to = rt + H * scale;
             if (to > end) to = end;
@@ -122,19 +272,31 @@
                 const et = ev[k].t / 1000;
                 if (et > rt) rt = et;
                 evDisp[k] = disp;
+                if (byQ[k]) byQ[k].D = disp;
                 if (!short) apply(ev[k]);   // 단거리: 멈춤·느린 화면·컷인 없이 그대로 달린다
                 k++;
                 if (stop > 0) { to = rt; break; }
             }
             rt = to;
             race.push(rt);
+            while (pi < PA.length && PA[pi].t <= rt) PA[pi++].D = disp;
         }
-        while (k < ev.length) evDisp[k++] = disp;   // 끝 뒤 사건(없어야 정상)
+        while (k < ev.length) { if (byQ[k]) byQ[k].D = disp; evDisp[k++] = disp; }   // 끝 뒤 사건(없어야 정상)
+        while (pi < PA.length) PA[pi++].D = disp;
         const raceS = disp;
+        const r3 = x => Math.round(x * 1000) / 1000;
+        // 화면: a = 첫 사건 lead 초 전, b = 사건마다 hold 가 끝나는 가장 늦은 때(보이는 경주 초). who = 담을 동물, rock = 바위 거리(m)
+        const shots = dr.shots.map(S => ({
+            a: r3(S.anchors[0].D - DIR.lead), b: r3(endD(S)), who: S.who.slice(), rock: S.rock,
+            kind: S.anchors[0].k, ev: S.anchors.filter(x => x.q >= 0).map(x => x.q), pass: S.anchors.filter(x => x.q < 0).map(x => PA.indexOf(x)),
+            seq: S.anchors.map(x => ({ D: r3(x.D), h: x.hold, who: x.who.slice(), r: x.rock != null ? 1 : 0 }))   // 사건마다(보이는 시각·머무는 초·담을 동물) — 화면이 지금 담을 동물을 고른다
+        }));
+        const passes = PA.map(x => ({ D: r3(x.D), t: x.t, up: x.up, down: x.down, slot: x.slot, rank: x.rank }));
+        const evMute = {}; for (const q of dr.mute) evMute[q] = 1;
         const I = introOf(tl), P = podiumOf(tl), inS = introS(I);
         const pod = podiumS(N, photo, P);
         const totalS = inS + raceS + P.dip + pod;
-        return { H, short, intro: I, pod: P, target, photo, tgtT, race, evDisp, focus, cuts, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
+        return { H, short, intro: I, pod: P, target, photo, tgtT, race, evDisp, focus, cuts, shots, passes, evMute, tFin: dr.tFin, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
     }
     // 보이는 경주 시각(초, 0 = 출발) → 경주 시각
     function raceAt(pl, s) {
@@ -145,7 +307,7 @@
         return pl.race[k] + (pl.race[k + 1] - pl.race[k]) * u;
     }
 
-    const api = { SAMPLE_MS, ST, T, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS, targetOf };
+    const api = { SAMPLE_MS, ST, T, DIR, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS, targetOf, orderAt, director };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DerbyTiming = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -213,6 +213,10 @@ window.addEventListener('DOMContentLoaded', function () {
         var el = document.getElementById(b[0]); if (el) el.addEventListener('click', function () { b[1](); });
     });
     initPickerIcons();
+    if ('documentPictureInPicture' in window) {   // PiP 를 지원하는 데스크톱 브라우저만 [작은 창] 버튼(데구리와 같음)
+        var pipBtn = document.getElementById('deguriPipBtn');
+        if (pipBtn) pipBtn.hidden = false;
+    }
     document.addEventListener('fullscreenchange', syncResultOverlayHost);
     document.addEventListener('webkitfullscreenchange', syncResultOverlayHost);
     var view = document.getElementById('derbyView');
@@ -311,7 +315,7 @@ function sendMessage() { ChatModule.sendMessage(); }
 function handleChatKeypress(event) { ChatModule.handleChatKeypress(event); }
 function toggleReady() { ReadyModule.toggleReady(); }
 function closeResultOverlay() {
-    var overlay = document.getElementById('resultOverlay');
+    var overlay = derbyEl('resultOverlay');
     if (overlay) overlay.classList.remove('visible');
 }
 // 경주 시작 — 준비했는데 동물 안 고른 사람이 있으면 자동 배정할지 묻는다
@@ -372,9 +376,78 @@ function syncResultOverlayHost() {
         resultOverlayHome.remove(); resultOverlayHome = null;
     }
 }
+// PiP 작은 창 — js/deguri.js toggleDeguriPip 를 3D 화면에 맞게 옮겼다(Document Picture-in-Picture, 데스크톱 크롬·엣지에서만 버튼이 보인다).
+// 3D 화면 칸(#derbyView = 캔버스 + 경주 글자)을 통째로 창에 옮긴다. WebGL 문맥은 캔버스를 따라가므로 렌더러·모형은 그대로 쓰고,
+// Derby3D.rehost() 가 그리기 반복·크기 감시를 그 창으로 다시 건다(가려진 원래 탭의 반복·타이머는 느려진다). 결과 카드·경주 뒤 버튼 줄·
+// 다시 보기 배지·재분배 안내도 같이 옮기고(찾을 땐 derbyEl), 창을 닫으면(창의 '탭으로 돌아가기' 포함) 전부 제자리로 돌아온다.
+// 데리스는 가로 경주라 창도 가로(16:10). 폰 글자 크기 규칙(derby.css @media max-width 760)은 좁은 가로 창에도 걸려 글이 너무 커지므로, 창에 옮기는 시트에선 세로 창에만 걸리게 바꾼다
+var DERBY_PIP_W = 560, DERBY_PIP_H = 350;
+var DERBY_PIP_MOVE_IDS = ['derbyView', 'derbyRedistBanner', 'deguriReplayBadge', 'resultOverlay', 'deguriAfterRace'];
+var DERBY_PIP_PHONE_MEDIA = '@media (max-width: 760px)';
+var derbyPipWin = null, derbyPipOpening = false;
+function derbyPipOpen() { return !!(derbyPipWin && !derbyPipWin.closed); }
+// PiP 창으로 옮겨 다니는 요소(DERBY_PIP_MOVE_IDS 와 그 안) 찾기 — 이 문서에 없으면 PiP 문서에서
+function derbyEl(id) { return document.getElementById(id) || (derbyPipOpen() ? derbyPipWin.document.getElementById(id) : null); }
+function toggleDerbyPip() {
+    if (derbyPipOpen()) { derbyPipWin.close(); return; }
+    if (!('documentPictureInPicture' in window) || derbyPipOpening || !window.Derby3D) return;
+    var box = document.getElementById('deguriCanvasBox'), view = document.getElementById('derbyView');
+    if (!box || !view) return;
+    derbyPipOpening = true;
+    documentPictureInPicture.requestWindow({ width: DERBY_PIP_W, height: DERBY_PIP_H }).then(function (pipWin) {
+        derbyPipOpening = false;
+        derbyPipWin = pipWin;
+        var pdoc = pipWin.document;
+        // 스타일: 읽을 수 있는 시트는 규칙 글자를 <style> 로(상대 주소 <link> 는 PiP 문서에서 안 읽힌다 — 데구리 2026-10-14 실측), 다른 출처 시트(글꼴)만 절대 주소 <link> 로
+        Array.prototype.forEach.call(document.styleSheets, function (sheet) {
+            var css = null, derbySheet = !!sheet.href && sheet.href.indexOf('/css/derby.css') >= 0;
+            try {
+                css = Array.prototype.map.call(sheet.cssRules, function (r) {
+                    return derbySheet && r.cssText.indexOf(DERBY_PIP_PHONE_MEDIA) === 0 ? r.cssText.replace(DERBY_PIP_PHONE_MEDIA, DERBY_PIP_PHONE_MEDIA + ' and (orientation: portrait)') : r.cssText;
+                }).join('\n');
+            } catch (e) { /* 다른 출처 — 규칙을 못 읽는다 */ }
+            var n;
+            if (css != null) { n = pdoc.createElement('style'); n.textContent = css; }
+            else if (sheet.href) { n = pdoc.createElement('link'); n.rel = 'stylesheet'; n.href = sheet.href; }
+            if (n) { if (sheet.media && sheet.media.mediaText) n.media = sheet.media.mediaText; pdoc.head.appendChild(n); }
+        });
+        ['data-theme', 'data-skin'].forEach(function (a) { var v = document.documentElement.getAttribute(a); if (v) pdoc.documentElement.setAttribute(a, v); });
+        var fix = pdoc.createElement('style');
+        fix.textContent = 'body{margin:0;overflow:hidden;background:var(--deguri-sky);}#derbyView{position:fixed;inset:0;border-radius:0;}#deguriReplayBadge{position:fixed;}'
+            + '#deguriAfterRace{position:fixed;left:12px;right:12px;bottom:12px;margin:0;z-index:5;}';   // 경주 뒤 버튼 줄은 창 아래에 떠 있게
+        pdoc.head.appendChild(fix);
+        var note = document.createElement('div');
+        note.className = 'deguri-pip-note';
+        note.textContent = '작은 창에서 보는 중이에요';   // 되돌리기는 바로 위 도구 줄 [원래 화면으로]
+        box.insertBefore(note, view);
+        box.classList.add('is-pip');
+        var homes = DERBY_PIP_MOVE_IDS.map(function (id) {
+            var el = document.getElementById(id); if (!el) return null;
+            var ph = document.createComment(id + '-pip-placeholder'); el.parentNode.insertBefore(ph, el);
+            pdoc.body.appendChild(el);
+            return { el: el, ph: ph };
+        });
+        window.Derby3D.rehost();
+        pipWin.addEventListener('pagehide', function () {
+            note.remove();
+            homes.forEach(function (h) { if (!h) return; h.ph.parentNode.insertBefore(h.el, h.ph); h.ph.remove(); });
+            box.classList.remove('is-pip');
+            derbyPipWin = null;
+            window.Derby3D.rehost();
+            updatePipButton();
+        }, { once: true });
+        updatePipButton();
+    }).catch(function () { derbyPipOpening = false; });
+}
+function updatePipButton() {
+    var btn = document.getElementById('deguriPipBtn'), fsBtn = document.getElementById('deguriFullscreenOpenBtn');
+    if (btn) btn.innerHTML = derbyPipOpen() ? '<i class="ui ui-tv"></i> 원래 화면으로' : '<i class="ui ui-tv"></i> 작은 창';
+    if (fsBtn) fsBtn.hidden = derbyPipOpen();   // 화면이 PiP 에 가 있는 동안 전체화면은 빈 박스만 띄운다
+}
 window.startDerby = startDerby;
 window.pickCreature = pickCreature;
 window.toggleDerbyFullscreen = toggleDerbyFullscreen;
+window.toggleDerbyPip = toggleDerbyPip;
 
 function escapeHtml(str) {
     if (str == null) return '';
@@ -489,9 +562,9 @@ function showStage(show) {
     if (pick) pick.style.display = show ? 'none' : '';
 }
 function showAfterRace(show) {
-    var box = document.getElementById('deguriAfterRace');
+    var box = derbyEl('deguriAfterRace');
     if (box) box.style.display = show ? '' : 'none';
-    var reset = document.getElementById('deguriResetButton');
+    var reset = derbyEl('deguriResetButton');
     if (reset) reset.style.display = (show && isHost) ? '' : 'none';
 }
 function goToOrders() {
@@ -512,13 +585,13 @@ function showLineup() {
 var replaying = false, replayEndTimer = null;
 // 3D 화면 아래 가운데 배지(다시 보기·하이라이트가 같이 쓴다). html 이 없으면 숨김
 function setViewBadge(html) {
-    var badge = document.getElementById('deguriReplayBadge');
+    var badge = derbyEl('deguriReplayBadge');
     if (!badge) return;
     if (html) badge.innerHTML = html;
     badge.style.display = html ? '' : 'none';
 }
 function setReplayUi(on) {
-    var btn = document.getElementById('deguriReplayButton');
+    var btn = derbyEl('deguriReplayButton');
     if (btn) btn.innerHTML = on ? '<i class="mi mi-stop"></i> 그만 보기' : '<i class="mi mi-play"></i> 경주 다시 보기';
     setViewBadge(on ? '<i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요' : null);
 }
@@ -551,7 +624,7 @@ window.replayRace = replayRace;
 //    결과 카드가 뜨고 3초 뒤 한 번 자동(다시 보는 중이 아니면). 새 판·재경기 시작·초기화·나가기에 바로 멈춘다. 다시 보기와 같이 못 튼다 ──
 var highlighting = false, highlightEndTimer = null, highlightAutoTimer = null;
 function setHighlightUi(on) {
-    var btn = document.getElementById('derbyHighlightButton');
+    var btn = derbyEl('derbyHighlightButton');
     if (btn) btn.innerHTML = on ? '<i class="mi mi-stop"></i> 그만 보기' : '<i class="mi mi-medal"></i> 하이라이트';
     setViewBadge(on ? '<i class="mi mi-medal"></i> 하이라이트 — 나만 보여요' : null);
 }
@@ -610,7 +683,7 @@ function outcomeText(d) {
 }
 // 결과 카드: 당첨 등수·이유, 당첨자, 동물 순위(번호·그림·이름·고른 사람 — 이제 공개)
 function showResultOverlay(data) {
-    var box = document.getElementById('resultRankings');
+    var box = derbyEl('resultRankings');
     if (box) {
         var rk = (data.rankings || []).slice().sort(function (a, b) { return a.rank - b.rank; });
         var target = rk.filter(function (r) { return r.rank === data.targetRank; })[0];
@@ -633,7 +706,7 @@ function showResultOverlay(data) {
         box.innerHTML = html;
         box.querySelectorAll('canvas[data-creature]').forEach(function (cv) { drawCreatureIcon(cv, cv.getAttribute('data-creature'), 0); });
     }
-    var overlay = document.getElementById('resultOverlay');
+    var overlay = derbyEl('resultOverlay');
     if (overlay) overlay.classList.add('visible');
     var row = box && box.querySelector('.is-winner');
     if (row && row.scrollIntoView) { var y = window.scrollY; row.scrollIntoView({ block: 'center' }); if (window.scrollY !== y) window.scrollTo(0, y); }
@@ -943,7 +1016,7 @@ socket.on('derby:reveal', function (data) {
 // 모두 같은 동물 → 무작위로 다시 나눔: 경주 화면 위에 잠깐 알린다(왜 내 동물이 바뀌었는지)
 var redistTimer = null;
 function showRedistBanner(mine) {
-    var el = document.getElementById('derbyRedistBanner');
+    var el = derbyEl('derbyRedistBanner');
     if (!el) return;
     el.innerHTML = '<b>모두 같은 동물을 골랐어요</b><span>무작위로 다시 나눴어요' + (mine ? ' — 내 동물: ' + (mine.gate + 1) + '번 ' + escapeHtml(mine.owner) : '') + '</span>';
     el.classList.add('on');
