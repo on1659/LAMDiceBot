@@ -1,5 +1,5 @@
 /* 데리스(derby) 클라이언트 — 방 부트스트랩 + 출전 동물 고르기(비밀)·등수 투표·경주 방식 + 3D 재생 연결. docs/goal/deguri-race-3d.md
-   js/balloon.js 를 줄여 옮겼다(상점·뽑기·하이라이트·PiP·예약·GIF 는 v1 범위 밖). 페이지 DOM id 는 데구리·둥둥라이더 것을 그대로 써서
+   js/balloon.js 를 줄여 옮겼다(상점·뽑기·PiP·예약·GIF 는 v1 범위 밖. 하이라이트는 데구리 GIF 가 아니라 3D 장면 다시 틀기 — js/derby-highlight.js). 페이지 DOM id 는 데구리·둥둥라이더 것을 그대로 써서
    css/deguri.css·모바일 틀(js/mobile-game.js)이 같이 먹는다. 3D 화면은 js/derby-3d.js(ES 모듈, window.Derby3D).
    공정성: 결과는 100% 서버(socket/derby.js + derby-sim.js). 난수는 deviceId/tabId 생성에만. */
 
@@ -14,6 +14,8 @@ var ACTIVE_ROOM_KEY = 'derbyActiveRoom';
 var RESULT_NAME_MAX = 6;
 var REVEAL_SCROLL_RETRY_MS = 500;
 var REPLAY_END_GRACE_MS = 600;
+var HIGHLIGHT_AUTO_MS = 3000;         // 결과 카드가 뜨고 이만큼 뒤 하이라이트 자동 한 번(데구리 Jev 하이라이트와 같은 때)
+var HIGHLIGHT_END_GRACE_MS = 1500;    // 하이라이트 길이 + 이만큼 지나면 끝난 것으로(가려진 탭은 그림이 멈춘다)
 // 선택 버튼 2D 아이콘 — 데구리 동물 시트 서기 줄(js/deguri-render.js CELL·sheetUrl 과 같은 값)
 var SPRITE_CELL = 160;
 var SPRITE_URL = function (id) { return '/assets/deguri/creatures/' + id + '.webp?v=9'; };
@@ -207,7 +209,7 @@ window.addEventListener('DOMContentLoaded', function () {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
     }
-    [['deguriReplayButton', replayRace], ['deguriResetButton', resetDerbyRound], ['deguriResultClose', closeResultOverlay]].forEach(function (b) {
+    [['deguriReplayButton', replayRace], ['derbyHighlightButton', toggleHighlight], ['deguriResetButton', resetDerbyRound], ['deguriResultClose', closeResultOverlay]].forEach(function (b) {
         var el = document.getElementById(b[0]); if (el) el.addEventListener('click', function () { b[1](); });
     });
     initPickerIcons();
@@ -489,15 +491,22 @@ function showLineup() {
 
 // ── 경주 다시 보기 — 받은 타임라인을 혼자 처음부터(카운트다운 없이) ──
 var replaying = false, replayEndTimer = null;
+// 3D 화면 아래 가운데 배지(다시 보기·하이라이트가 같이 쓴다). html 이 없으면 숨김
+function setViewBadge(html) {
+    var badge = document.getElementById('deguriReplayBadge');
+    if (!badge) return;
+    if (html) badge.innerHTML = html;
+    badge.style.display = html ? '' : 'none';
+}
 function setReplayUi(on) {
     var btn = document.getElementById('deguriReplayButton');
     if (btn) btn.innerHTML = on ? '<i class="mi mi-stop"></i> 그만 보기' : '<i class="mi mi-play"></i> 경주 다시 보기';
-    var badge = document.getElementById('deguriReplayBadge');
-    if (badge) badge.style.display = on ? '' : 'none';
+    setViewBadge(on ? '<i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요' : null);
 }
 function replayRace() {
     if (!derbyState.reveal) return;
     if (replaying) { stopReplay(); return; }
+    stopHighlight(true);   // 하이라이트와 같이 못 튼다 — 3D 화면은 바로 아래 playReveal 이 넘겨받는다
     replaying = true;
     closeResultOverlay();
     setReplayUi(true);
@@ -513,6 +522,52 @@ function stopReplay() {
     setReplayUi(false);
 }
 window.replayRace = replayRace;
+
+// ── 하이라이트 — 받은 타임라인에서 고른 장면 몇 개(js/derby-highlight.js: 모두 같은 장면)를 3D 화면에서 혼자 본다.
+//    결과 카드가 뜨고 3초 뒤 한 번 자동(다시 보는 중이 아니면). 새 판·재경기 시작·초기화·나가기에 바로 멈춘다. 다시 보기와 같이 못 튼다 ──
+var highlighting = false, highlightEndTimer = null, highlightAutoTimer = null;
+function setHighlightUi(on) {
+    var btn = document.getElementById('derbyHighlightButton');
+    if (btn) btn.innerHTML = on ? '<i class="mi mi-stop"></i> 그만 보기' : '<i class="mi mi-medal"></i> 하이라이트';
+    setViewBadge(on ? '<i class="mi mi-medal"></i> 하이라이트 — 나만 보여요' : null);
+}
+function toggleHighlight() { if (highlighting) stopHighlight(); else playHighlight(true); }
+function playHighlight(manual) {
+    var rv = derbyState.reveal;
+    if (!rv || !window.DerbyHighlight || isDerbyActive) return;
+    clearTimeout(highlightAutoTimer); highlightAutoTimer = null;
+    stopReplay();
+    var hl = window.DerbyHighlight.pick(rv);
+    highlighting = true;
+    closeResultOverlay();
+    setHighlightUi(true);
+    withDerby3D(function (D) { D.playHighlight(rv, hl, finishHighlight); });
+    clearTimeout(highlightEndTimer);
+    highlightEndTimer = setTimeout(function () { stopHighlight(); }, hl.totalMs + HIGHLIGHT_END_GRACE_MS);
+    if (manual) revealStage();
+}
+function finishHighlight() {
+    clearTimeout(highlightEndTimer); highlightEndTimer = null;
+    if (!highlighting) return;
+    highlighting = false;
+    setHighlightUi(false);
+}
+// keep3d = 바로 뒤에 3D 화면을 다른 것(새 판·다시 보기·대기 줄)이 넘겨받을 때 — 경주 끝 화면으로 되돌리지 않는다
+function stopHighlight(keep3d) {
+    clearTimeout(highlightAutoTimer); highlightAutoTimer = null;
+    var was = highlighting;
+    finishHighlight();
+    if (was && !keep3d) withDerby3D(function (D) { D.stopHighlight(); });
+}
+function scheduleAutoHighlight() {
+    clearTimeout(highlightAutoTimer);
+    highlightAutoTimer = setTimeout(function () {
+        highlightAutoTimer = null;
+        if (replaying || highlighting || isDerbyActive || derbyState.phase !== 'finished') return;
+        playHighlight(false);
+    }, HIGHLIGHT_AUTO_MS);
+}
+window.toggleHighlight = toggleHighlight;
 
 // ── 결과 카드 (gameEnd). 순위 줄 동물·번호판은 reveal.players 에서 주인 이름으로 찾는다 ──
 function resultShortName(name) { var chars = Array.from(String(name || '')); return chars.length > RESULT_NAME_MAX ? chars.slice(0, RESULT_NAME_MAX).join('') + '…' : chars.join(''); }
@@ -737,6 +792,7 @@ function showPlayerActionDialog(playerName) {
     });
 }
 function leaveToLobby(delay) {
+    stopHighlight(true);
     sessionStorage.removeItem(ACTIVE_ROOM_KEY);
     sessionStorage.setItem('returnToLobby', JSON.stringify({ serverId: currentServerId, serverName: currentServerName }));
     setTimeout(function () { window.location.replace('/game'); }, delay || 0);
@@ -831,12 +887,13 @@ socket.on('derby:stateUpdated', function (data) {
     }
     renderPickStatus();
     updateStartButton();
-    if (previewChanged && showsLineup() && !replaying) showLineup();
+    if (previewChanged && showsLineup() && !replaying && !highlighting) showLineup();
 });
 // reveal → 4초 카운트다운 포함 재생. 결과 카드는 gameEnd(서버 타이머)에서
 socket.on('derby:reveal', function (data) {
     if (!data) return;
     stopReplay();
+    stopHighlight(true);   // 재경기 자동 시작 포함 — 3D 화면은 아래 playReveal 이 넘겨받는다
     var startAt = performance.now() + (typeof data.countdownMs === 'number' ? data.countdownMs : DERBY_COUNTDOWN_MS);
     derbyState.phase = 'playing';
     derbyState.reveal = data;
@@ -894,6 +951,7 @@ socket.on('derby:gameEnd', function (data) {
     renderHistory(localHistory);
     if (!derbyState.scheduledStartAt) setGameStatus('');
     showResultOverlay(data);
+    if (derbyState.reveal) scheduleAutoHighlight();   // 이 판을 본 화면만(진행 중에 들어온 사람은 타임라인이 없다)
     showStage(false);
     showAfterRace(!derbyState.scheduledStartAt);
     renderPickStatus();
@@ -903,6 +961,7 @@ socket.on('derby:gameAborted', function (data) {
     isDerbyActive = false;
     derbyState.phase = 'idle';
     stopReplay();
+    stopHighlight(true);
     if (document.body) document.body.classList.remove('race-running');
     withDerby3D(function (D) { D.stop(); });
     showStage(false);
@@ -913,6 +972,7 @@ socket.on('derby:gameAborted', function (data) {
 });
 socket.on('derby:roundReset', function () {
     stopReplay();
+    stopHighlight(true);
     derbyState.phase = 'idle';
     derbyState.reveal = null;
     isDerbyActive = false;

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- 데리스(derby) — balloon-multiplayer.html 줄인 복사본(docs/goal/deguri-race-3d.md §4). DOM id·클래스는 데구리 것 그대로 두어 deguri.css·모바일 틀(js/mobile-game.js)을 같이 쓴다.
-     경주 화면은 three.js 3D(js/derby-3d.js, ES 모듈). 상점·뽑기·하이라이트·작은 창·예약·GIF 는 v1 범위 밖 -->
+     경주 화면은 three.js 3D(js/derby-3d.js, ES 모듈). 상점·뽑기·작은 창·예약·GIF 는 v1 범위 밖. 하이라이트는 3D 화면에서 장면만 다시 튼다(js/derby-highlight.js) -->
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
@@ -256,12 +256,13 @@
                 <div id="deguriCanvasBox">
                     <div id="derbyView" class="derby-view"></div>
                     <div id="derbyRedistBanner" class="derby-redist" aria-live="polite"></div>
-                    <div id="deguriReplayBadge" style="display: none;"><i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요</div>
+                    <div id="deguriReplayBadge" style="display: none;"><i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요</div><!-- 하이라이트 중엔 js/derby.js 가 글을 바꾼다 -->
                     <button type="button" id="deguriFullscreenBtn" onclick="toggleDerbyFullscreen()" title="전체화면 끝내기" aria-label="전체화면 끝내기"><i class="mi mi-expand"></i></button>
                 </div>
-                <!-- 경주 뒤: 다시 보기 + (방장) 다음 판 준비. js/derby.js 가 addEventListener 로 단다 -->
+                <!-- 경주 뒤: 다시 보기 + 하이라이트 + (방장) 다음 판 준비. js/derby.js 가 addEventListener 로 단다 -->
                 <div id="deguriAfterRace" class="deguri-after-race" style="display: none;">
                     <button type="button" class="deguri-after-btn" id="deguriReplayButton"><i class="mi mi-play"></i> 경주 다시 보기</button>
+                    <button type="button" class="deguri-after-btn" id="derbyHighlightButton"><i class="mi mi-medal"></i> 하이라이트</button>
                     <button type="button" class="deguri-after-btn deguri-after-btn-host" id="deguriResetButton" style="display: none;"><i class="mi mi-refresh"></i> 다음 판 준비</button>
                 </div>
                 <div id="deguriOrderRow" class="deguri-after-race" style="display: none;">
@@ -336,8 +337,9 @@
     <script src="/js/shared/auth-token-shared.js"></script>
     <script src="/js/derby-course.js?v=3"></script>
     <script src="/js/derby-timing.js?v=3"></script>
-    <script src="/js/derby.js?v=3"></script>
-    <script type="module" src="/js/derby-3d.js?v=4"></script>
+    <script src="/js/derby-highlight.js?v=1"></script>
+    <script src="/js/derby.js?v=4"></script>
+    <script type="module" src="/js/derby-3d.js?v=5"></script>
 
     <script>
         // ============================================
