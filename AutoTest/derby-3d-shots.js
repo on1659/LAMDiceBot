@@ -1,7 +1,8 @@
 // 데리스 3D 화면 장면 캡처(개발용) — 서버를 띄운 뒤: node AutoTest/derby-3d-shots.js [port=5193] [outDir] [--video]
 // 실제 서버 계산(socket/derby-sim.js)으로 경기를 만들고(달리는 5마리 + 쉬는 1마리, 3등 당첨, 한 동물을 3명이 고름) AutoTest/derby-3d-preview.html 을
 // 서버 주소 아래에 띄워 찍는다. 출발·결승 같은 순간 연출(막 터짐·물결·N등)은 몇 초 앞에서 틀어 실제 시간으로 찍는다(건너뛰어 틀면 놓친다).
-// PC 1280×720 · 폰 390×844, 장거리·단거리. 장거리는 같은 장면들의 fps·그림 호출 수·삼각형 수도 잰다. --video 면 결승 5초 mp4(ffmpeg 필요)
+// PC 1280×720 · 폰 390×844, 장거리·단거리. 장거리는 같은 장면들의 fps·그림 호출 수·삼각형 수·한 프레임 CPU ms 도 잰다. --video 면 결승 5초 mp4(ffmpeg 필요)
+// --perf=이름 이면 캡처 없이 성능만 재서 outDir/perf-이름.json 에 쓴다(같은 장면을 바꾸기 전·후로 비교)
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
@@ -12,6 +13,7 @@ const TM = require('../js/derby-timing');
 const PORT = parseInt(process.argv[2], 10) || 5193;
 const OUT = process.argv[3] && !process.argv[3].startsWith('--') ? process.argv[3] : path.join(__dirname, 'derby-shots');
 const VIDEO = process.argv.includes('--video');
+const PERF = (process.argv.find(a => a.startsWith('--perf=')) || '').slice(7);
 const BASE = 'http://localhost:' + PORT;
 const LINEUP = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon'];
 const ANIMAL = { hedgehog: '고슴도치', turtle: '거북이', panda: '판다', hamster: '햄스터', pufferfish: '복어', raccoon: '너구리' };
@@ -73,7 +75,7 @@ function scenes(pl, r) {
         console.log(`${mode}: 코스 ${r.course} · ${TARGET}등 당첨 · 사진 판정 ${pl.photo} · 인트로 ${pl.introS.toFixed(2)}s · 경주 ${pl.raceS.toFixed(1)}s · 전체 ${pl.totalS.toFixed(1)}s`);
         for (const [tag, vp] of [['pc', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844 }]]) {
             const { ctx, page, errors } = await open(vp, tag === 'phone' ? 2 : 1);
-            for (const [name, at, offs] of list) {
+            for (const [name, at, offs] of PERF ? [] : list) {
                 await play(page, payload, at);
                 const t0 = Date.now();
                 for (let k = 0; k < offs.length; k++) {
@@ -86,13 +88,16 @@ function scenes(pl, r) {
                 for (const [name, at] of [['gate', pl.introS - 4], ['start', pl.introS + 0.2], ['mid', pl.introS + 20], ['final', tg - 1], ['podium', pl.introS + pl.raceS + pl.dipS + 3]]) {
                     await play(page, payload, at);
                     await wait(1200);
-                    const a = []; for (let k = 0; k < 3; k++) { await wait(700); a.push(await page.evaluate(() => window.__derbyPreview.debug())); }
-                    perf[tag][name] = { fps: Math.round(a.reduce((x, d) => x + d.fps, 0) / a.length), calls: Math.max(...a.map(d => d.calls)), triangles: Math.max(...a.map(d => d.triangles)), phase: a[a.length - 1].phase };
+                    const a = [], t0 = Date.now(); for (let k = 0; k < 6; k++) { if (k) await wait(800); a.push(await page.evaluate(() => window.__derbyPreview.debug())); }
+                    const f = a[a.length - 1].frames - a[0].frames, sec = (Date.now() - t0) / 1000;
+                    perf[tag][name] = { fps: Math.round(f / sec), cpuMs: +((a[a.length - 1].cpu - a[0].cpu) / Math.max(1, f)).toFixed(2), calls: Math.max(...a.map(d => d.calls)), triangles: Math.max(...a.map(d => d.triangles)), phase: a[a.length - 1].phase, shot: a[a.length - 1].shot, hidBodies: a[a.length - 1].hid, vig3d: a[a.length - 1].vig ? a[a.length - 1].vig.groups.map(g => g.on) : null };
                 }
             }
             if (errors.length) console.log(mode, tag, '페이지 오류:', errors);
+            if (perf[tag]) perf[tag].errors = errors.slice();
             await ctx.close();
         }
+        if (PERF) break;   // 성능은 장거리만
         if (VIDEO && mode === 'long') {   // 결승 5초 영상(PC): 당첨 등수가 들어오기 3초 전부터
             const { ctx, page } = await open({ width: 1280, height: 720 }, 1, true);
             await play(page, payload, tg - 3.5);
@@ -108,5 +113,6 @@ function scenes(pl, r) {
     }
     await browser.close();
     console.log(JSON.stringify(perf, null, 1));
+    if (PERF) fs.writeFileSync(path.join(OUT, 'perf-' + PERF + '.json'), JSON.stringify(perf, null, 1));
     console.log('저장: ' + OUT);
 })().catch(e => { console.error(e); process.exit(1); });

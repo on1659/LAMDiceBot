@@ -93,7 +93,6 @@
 .drs-gnames .gn .plate { flex: 0 0 auto; width: 1.8cqw; height: 1.8cqw; border-radius: 50%; font-size: 1.1cqw; font-style: normal; }
 .drs-gnames .gn.me { background: var(--dr-gold); }
 .drs-gnames.pop .gn { animation: drsGn .35s cubic-bezier(.2, 1.8, .4, 1) both; }
-.drs-gnames.zig .gn:nth-child(even) { transform: translate(-50%, -205%); }
 @keyframes drsGn { from { transform: translate(-50%, -60%) scale(.2); opacity: 0; } }
 /* 머리 위 배지(아이템·기술 그림, 1초 남짓) */
 .drs-heads { inset: 0; }
@@ -160,18 +159,18 @@
 .drs-tags .ptag .mt { font-size: 1.2cqw; background: var(--dr-gold); color: var(--dr-ink); text-shadow: none; border: 2px solid var(--dr-ink); border-radius: 5px; padding: .2cqw .5cqw; }
 .drs-tags .ptag.on { font-size: 2.2cqw; color: var(--dr-hov); }
 .drs-tags .ptag.dim { opacity: .55; }
-/* 전광판 — 단상과 다른 자리(PC 오른쪽, 폰 위). 단상 그림은 카메라가 반대쪽으로 민다(js/derby-3d.js V.podium.board).
+/* 전광판 — 단상과 다른 자리(PC 오른쪽, 폰 위). 줄 글자·얼굴은 칸 너비(cqw)와 화면 높이(vh) 중 작은 쪽 — 아주 넓고 낮은 전체화면(21:9)에 12줄이어도 위아래가 안 잘리게. 단상 그림은 카메라가 반대쪽으로 민다(js/derby-3d.js V.podium.board).
    확정 뒤 당첨 조명(.hero)에선 물러나고 위쪽에 '당첨 ○○' 한 줄만 */
 .drs-board { inset: 0; display: none; align-items: center; justify-content: flex-end; padding: 0 2.6cqw; }
 .drs-board.on { display: flex; }
 .drs-board .led { position: relative; width: 40cqw; padding: 1.2cqw 1.4cqw 1cqw; border-radius: 12px; background: rgba(12, 18, 14, .82); border: .3cqw solid var(--dr-ink); color: #ffd75a; font-family: 'Black Han Sans', sans-serif; transition: opacity .5s, transform .5s; }
 .drs-board.hero .led { opacity: 0; transform: translateX(10cqw); }
 .drs-board h2 { margin: 0 0 .8cqw; font-size: 2cqw; font-weight: 400; color: #fff3c0; letter-spacing: .05em; text-align: center; }
-.drs-board .row { display: grid; grid-template-columns: 4.6cqw 3.2cqw 1fr 7cqw; align-items: center; gap: .8cqw; font-size: min(2.1cqw, calc(26cqw / var(--rows, 6))); white-space: nowrap; padding: .2cqw .9cqw; margin: .25cqw 0; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: 0; transform: translateX(2cqw); }
+.drs-board .row { display: grid; grid-template-columns: 4.6cqw 3.2cqw 1fr 7cqw; align-items: center; gap: .8cqw; font-size: min(2.1cqw, calc(26cqw / var(--rows, 6)), calc(34vh / (var(--rows, 6) + 2))); white-space: nowrap; padding: .2cqw .9cqw; margin: .25cqw 0; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: 0; transform: translateX(2cqw); }
 .drs-board .row.on { opacity: 1; transform: none; transition: all .22s; }
 .drs-board .row.me { background: rgba(70, 52, 8, .9); color: var(--dr-white); text-shadow: 0 0 .8cqw var(--dr-gold); }
 .drs-board .row.sel { background: rgba(150, 30, 20, .92); color: var(--dr-white); box-shadow: 0 0 0 .2cqw var(--dr-hov); }
-.drs-board .row .ic { width: min(3cqw, calc(30cqw / var(--rows, 6))); aspect-ratio: 1; border-radius: 50%; background: var(--dr-ink) center/cover; border: 2px solid #0b120c; }
+.drs-board .row .ic { width: min(3cqw, calc(30cqw / var(--rows, 6)), 1.45em); aspect-ratio: 1; border-radius: 50%; background: var(--dr-ink) center/cover; border: 2px solid #0b120c; }
 .drs-board .row .nmv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drs-board .row .gp { text-align: right; font-size: .8em; color: #9fe0a0; }
 .drs-board .row.sel .gp { color: var(--dr-hov); }

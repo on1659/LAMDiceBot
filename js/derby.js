@@ -211,6 +211,8 @@ window.addEventListener('DOMContentLoaded', function () {
         var el = document.getElementById(b[0]); if (el) el.addEventListener('click', function () { b[1](); });
     });
     initPickerIcons();
+    document.addEventListener('fullscreenchange', syncResultOverlayHost);
+    document.addEventListener('webkitfullscreenchange', syncResultOverlayHost);
     var view = document.getElementById('derbyView');
     withDerby3D(function (D) {
         if (!view) return;
@@ -345,11 +347,28 @@ function toggleDerbyFullscreen() {
         stage.style.minHeight = on ? stage.offsetHeight + 'px' : '';
         box.classList.toggle('is-pseudo-fs', on);
         document.body.classList.toggle('deguri-pseudo-fs', on);
+        syncResultOverlayHost();
         return;
     }
     if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     if (box.requestFullscreen) box.requestFullscreen().catch(function () { /* 무시 */ });
     else if (box.webkitRequestFullscreen) box.webkitRequestFullscreen();
+}
+// 결과 카드(#resultOverlay)는 페이지 맨 아래라 전체화면(캔버스 박스만 뜬다)에선 안 보인다 — 전체화면인 동안만 박스 안으로 옮기고,
+// 나오면 주석 자리로 되돌린다(js/deguri.js syncResultOverlayHost 와 같은 방식)
+var resultOverlayHome = null;
+function syncResultOverlayHost() {
+    var box = document.getElementById('deguriCanvasBox'), overlay = document.getElementById('resultOverlay');
+    if (!box || !overlay) return;
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement || null;
+    var inFs = fsEl === box || box.classList.contains('is-pseudo-fs');
+    if (inFs && overlay.parentNode !== box) {
+        if (!resultOverlayHome) { resultOverlayHome = document.createComment('resultOverlay-placeholder'); overlay.parentNode.insertBefore(resultOverlayHome, overlay); }
+        box.appendChild(overlay);
+    } else if (!inFs && resultOverlayHome) {
+        resultOverlayHome.parentNode.insertBefore(overlay, resultOverlayHome);
+        resultOverlayHome.remove(); resultOverlayHome = null;
+    }
 }
 window.startDerby = startDerby;
 window.pickCreature = pickCreature;

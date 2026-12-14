@@ -13,7 +13,8 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createCharacter } from '/tools/deguri3d/crew/viewer/character.js';
 import { makeMotion, STRIDE } from '/tools/deguri3d/race/motion.js';
-import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from '/js/derby-3d-world.js?v=3';
+import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from '/js/derby-3d-world.js?v=4';
+import { makeCrowd, cullBodies } from '/js/derby-3d-crowd.js?v=1';
 
 const C = window.DerbyCourse, TM = window.DerbyTiming;
 const CREW = '/tools/deguri3d/crew/';
@@ -79,7 +80,7 @@ let mode = 'empty';          // empty | lineup | show
 let SH = null;               // 지금 재생하는 판
 let me = '', myPick = '', finishCb = null, buildToken = 0;
 let lastNow = 0, clock = 0;
-const fpsLog = { frames: 0, since: 0, fps: 0 };
+const fpsLog = { frames: 0, since: 0, fps: 0, cpu: 0, n: 0 };   // cpu·n = 한 프레임 갱신+그리기(CPU) ms 누적 — debug()
 const hud = {};
 let crowd = null, crowdKey = '';
 
@@ -383,7 +384,7 @@ function makeRunner(spec, file, gear, info) {
     actor.setSkin('base');
     const s = SCALE[spec.id] || 1.1;
     actor.model.scale.setScalar(s);
-    actor.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+    actor.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = !/_ink/i.test(o.name); } });   // 외곽선 껍질은 몸과 같은 그림자 — 그림자 그리기에서 뺀다
     const top = Math.max(0.8, actor.dressedBounds.max.y * s);
     const g = new THREE.Group(), piv = new THREE.Group();
     piv.position.y = top * 0.45; g.add(piv); piv.add(actor.model); actor.model.position.y = -top * 0.45;   // 구를 때 몸 가운데를 축으로
@@ -502,66 +503,20 @@ function iconOf(kind) {
     return (ICON[kind] = s.toDataURL('image/png'));
 }
 
-// 관중: 달리는 동물 종류를 'win' 자세 두 장면으로 찍은 낱장(한 장에 모음). 낱장은 늘 카메라 쪽으로 서고 두 장면을 번갈아 보인다
+// 관중: 달리는 동물 종류(+ 스킨 입은 변형)를 'win' 자세 두 장면으로 찍은 낱장 + 안마당 놀이 무리 — js/derby-3d-crowd.js
 function bakeCrowd() {
     if (!stage || !runners.length) return;
     const kinds = [...new Set(runners.map(R => R.creature))];
     const key = stageNL + '|' + kinds.join(',');
     if (key === crowdKey) return;
     crowdKey = key;
-    if (crowd) { stage.group.remove(crowd.mesh); crowd.mesh.geometry.dispose(); crowd.mesh.material.dispose(); crowd.tex.dispose(); crowd = null; }
-    const cw = 128, chh = 208, cols = 4, cells = kinds.length * 2, rows = Math.ceil(cells / cols);
-    const atlas = document.createElement('canvas'); atlas.width = cw * cols; atlas.height = chh * rows; const ag = atlas.getContext('2d');
-    const rt = new THREE.WebGLRenderTarget(cw, chh, { colorSpace: THREE.SRGBColorSpace });
-    let maxH = 1;
-    kinds.forEach((id, k) => {
-        const R = runners.find(r => r.creature === id), H = R.top * 1.18, W = H * cw / chh; maxH = Math.max(maxH, H);
-        const oc = new THREE.OrthographicCamera(-W / 2, W / 2, H, 0, 0.1, 20); oc.position.set(0, 0, 4); oc.lookAt(0, 0, 0); oc.position.y = 0; oc.updateMatrixWorld();
-        withAlone(R, m => {
-            [0.39, 1.15].forEach((t, f) => {
-                R.pose('win', t, 0, 0); m.updateMatrixWorld(true);
-                renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(pScene, oc);
-                const cell = k * 2 + f; ag.drawImage(grabPixels(rt, cw, chh), (cell % cols) * cw, Math.floor(cell / cols) * chh);
-            });
-        });
-    });
-    renderer.setRenderTarget(null); rt.dispose();
-    const tex = new THREE.CanvasTexture(atlas); tex.colorSpace = THREE.SRGBColorSpace;
-    const base = new THREE.PlaneGeometry(1, 1); base.translate(0, 0.5, 0);
-    const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('uv', base.attributes.uv);
-    const spots = stage.crowdSpots, n = spots.length, off = new Float32Array(n * 3), cellA = new Float32Array(n), ph = new Float32Array(n), sc = new Float32Array(n);
-    spots.forEach((p, k) => { off.set(p, k * 3); cellA[k] = Math.floor(hash(k * 3.1) * kinds.length) * 2; ph[k] = hash(k * 7.7); sc[k] = (0.8 + hash(k * 1.3) * 0.35) * (hash(k * 5.9) < 0.5 ? -1 : 1); });
-    g.setAttribute('iOff', new THREE.InstancedBufferAttribute(off, 3)); g.setAttribute('iCell', new THREE.InstancedBufferAttribute(cellA, 1));
-    g.setAttribute('iPh', new THREE.InstancedBufferAttribute(ph, 1)); g.setAttribute('iSc', new THREE.InstancedBufferAttribute(sc, 1)); g.instanceCount = n;
-    const ch = Math.min(1.55, maxH * 0.95), cwW = ch * cw / chh;
-    const uni = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: null }, time: { value: 0 }, excite: { value: 0.3 }, cw: { value: cwW }, ch: { value: ch } }]);
-    uni.map.value = tex;
-    const mat = new THREE.ShaderMaterial({
-        uniforms: uni, fog: true,
-        vertexShader: `attribute vec3 iOff;attribute float iCell,iPh,iSc;uniform float time,excite,cw,ch;varying vec2 vUv;
-#include <common>
-#include <fog_pars_vertex>
-void main(){float fr=mod(floor(time*(2.+5.*excite)+iPh*9.),2.);float cell=iCell+fr;float col=mod(cell,${cols}.),row=floor(cell/${cols}.);
- vUv=vec2((col+uv.x)/${cols}.,1.-(row+1.-uv.y)/${rows}.);
- vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float hop=max(0.,sin(time*(4.+7.*excite)+iPh*6.2832))*.16*excite;
- vec3 p=iOff+r*(position.x*cw*iSc)+vec3(0.,position.y*ch*abs(iSc)+hop,0.);vec4 mvPosition=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mvPosition;
-#include <fog_vertex>
-}`,
-        fragmentShader: `uniform sampler2D map;varying vec2 vUv;
-#include <common>
-#include <fog_pars_fragment>
-void main(){vec4 c=texture2D(map,vUv);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,1.);
-#include <fog_fragment>
-#include <colorspace_fragment>
-}`
-    });
-    const mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; stage.group.add(mesh);
-    crowd = { mesh, uni, tex, excite: 0.25 };
+    if (crowd) crowd.dispose();
+    crowd = makeCrowd({ renderer, scene, stage, runners, withAlone, grabPixels, mobile: MOBILE, scale: SCALE, load: () => Promise.all([loadAssets(), ...kinds.map(loadSpecies)]) });
 }
 
 function ensureStage(NL) {
     if (stage && stageNL === NL) return;
-    if (stage) { scene.remove(stage.group); disposeTree(stage.group); crowd = null; crowdKey = ''; }
+    if (stage) { if (crowd) crowd.dispose(); scene.remove(stage.group); disposeTree(stage.group); crowd = null; crowdKey = ''; }
     stage = buildStage(NL); stageNL = NL; scene.add(stage.group);
     stage.placeGate(C.startOf(C.COURSES[SH ? SH.tl.course : 0]));
     bakeCrowd();
@@ -977,7 +932,9 @@ function enterIntro() {
     stage.podium.visible = false; stage.gate.visible = true;
     camShot('gateFront', true); on(hud.cast, true);
     runners.forEach(R => { R.tag.material.opacity = 1; });
-    say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : SH.pl.short ? `단거리! ${SH.N}마리, 바로 출발합니다.` : `${esc(c.name)}, ${SH.N}마리가 출발문에 들어섰습니다.`);
+    // 출발문엔 안 고른 동물(쉬는 동물)도 앉아 있다 — 보이는 수와 달리는 수를 같이 말한다
+    const run = bench.length ? `${SH.N + bench.length}마리 중 ${SH.N}마리가 달립니다` : `${SH.N}마리가 달립니다`;
+    say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : SH.pl.short ? `단거리! ${run}. 바로 출발!` : `${esc(c.name)}, ${run}.`);
 }
 function tgtWord() { return SH.target === SH.N && SH.N > 1 ? '꼴찌' : SH.target + '등'; }
 // 출발문 칸마다 고른 사람 이름(왼쪽부터 차례로 톡톡). 안 고른 동물 칸엔 없다
@@ -993,12 +950,18 @@ function gateNames(pop, late) {
             box.append(e);
         });
     }
-    box.classList.toggle('pop', !!pop); box.classList.toggle('zig', cam.aspect < 1.1);   // 폰: 이웃 이름이 겹치지 않게 한 칸씩 위아래로
+    box.classList.toggle('pop', !!pop);
     on(box, true);
     cam.updateMatrixWorld();
-    for (const e of box.children) {
-        const R = SH.byIdx[e.dataset.i]; tv.copy(R.g.position); tv.y = R.top + V.gate.nameY; tv.project(cam);
-        e.style.left = ((tv.x + 1) / 2 * 100) + '%'; e.style.top = ((1 - tv.y) / 2 * 100) + '%';
+    // 겹치지 않게: 왼쪽부터 놓으며 앞 이름표와 닿으면 한 줄 위로 올린다(PC·폰 같은 규칙). 칸 밖으로 나가면 안쪽으로 민다
+    const W = box.clientWidth, H = box.clientHeight, items = [], rowEnd = [];
+    for (const e of box.children) { const R = SH.byIdx[e.dataset.i]; tv.copy(R.g.position); tv.y = R.top + V.gate.nameY; tv.project(cam); items.push([(tv.x + 1) / 2 * W, (1 - tv.y) / 2 * H, e]); }
+    items.sort((a, b) => a[0] - b[0]);
+    for (const [x, y, e] of items) {
+        const w = e.offsetWidth, h = e.offsetHeight, gap = h * 0.2, cx = clamp(x, w / 2 + 2, Math.max(w / 2 + 2, W - w / 2 - 2));
+        let r = 0; while (rowEnd[r] != null && rowEnd[r] + gap > cx - w / 2) r++;
+        rowEnd[r] = cx + w / 2;
+        e.style.left = cx + 'px'; e.style.top = (y - r * (h + gap)) + 'px';
     }
 }
 // 출발문 안: 꼼지락(앞뒤로 들썩), 가끔 코가 막에 닿아 작은 물결. wig = 엉덩이·꼬리 흔들기 세기(뒷모습에서 크게)
@@ -1421,6 +1384,7 @@ function frame(now) {
     if (!renderer) return;
     const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
     lastNow = now; clock += dt;
+    const cpu0 = performance.now();
     fpsLog.frames++;
     if (now - fpsLog.since >= 1000) { fpsLog.fps = fpsLog.frames * 1000 / (now - fpsLog.since); fpsLog.frames = 0; fpsLog.since = now; }
     if (SH) SH.blur = 0;
@@ -1435,14 +1399,17 @@ function frame(now) {
         meRing.visible = false;
     } else if (mode === 'lineup') lineupTick(dt);
     else { meRing.visible = false; if (CAM.shot !== 'lineup') camShot('lineup'); camera(dt, 0, null); }
-    if (stage) for (const f of stage.flags) f.rotation.z = Math.sin(clock * 3 + f.userData.ph) * 0.12;
-    if (crowd) { crowd.uni.time.value = clock; crowd.uni.excite.value += (crowd.excite - crowd.uni.excite.value) * Math.min(1, dt * 3); }
+    if (stage) stage.tick(clock);
+    if (crowd) crowd.tick(dt, clock, cam);
     dustTick(dt); fxTick(dt); hfTick(dt); confTick(dt); bubbleTick(dt); membraneTick(dt);
     renderer.info.reset();
+    fpsLog.hid = cullBodies(cam, runners, bench);   // 화면 밖 몸은 이 그리기에서만 뺀다
     const blur = SH ? SH.blur : 0;
     if (blur > 0) { blurPass.damp = CAM.cut || !CAM.blurring ? 0 : blur; CAM.blurring = true; composer.render(); }
     else { CAM.blurring = false; renderer.render(scene, cam); }
+    cullBodies(null, runners, bench);
     CAM.cut = false;
+    fpsLog.cpu += performance.now() - cpu0; fpsLog.n++;
 }
 
 function resize() {
@@ -1529,7 +1496,7 @@ const Derby3D = {
     debug() {
         return {
             mode, fps: fpsLog.fps, runners: runners.length, phase: SH ? SH.phase : null, D: SH ? SH.D : null, shot: CAM.shot, hero: SH ? !!SH.heroOn : false, dark: dark ? [dark.visible, dark.material.uniforms.a.value] : null,
-            calls: renderer ? renderer.info.render.calls : 0, triangles: renderer ? renderer.info.render.triangles : 0,
+            calls: renderer ? renderer.info.render.calls : 0, triangles: renderer ? renderer.info.render.triangles : 0, cpu: fpsLog.cpu, frames: fpsLog.n, hid: fpsLog.hid, vig: crowd ? crowd.stats() : null,
             plan: SH ? { introS: SH.pl.introS, raceS: SH.pl.raceS, dipS: SH.pl.dipS, podiumS: SH.pl.podiumS, totalS: SH.pl.totalS, focus: SH.pl.focus, cuts: SH.pl.cuts, evDisp: SH.pl.evDisp, events: SH.tl.events } : null
         };
     }
