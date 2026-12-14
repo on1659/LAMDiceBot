@@ -11,8 +11,10 @@
 
     // 산삼 TUNE 의 화면 시간 값(경주 안 멈춤·느린 화면은 그대로). 인트로·단상은 데리스 연출(2026-12-14 사용자 승인)
     const T = {
-        // 장거리 인트로: 출발문 정면 넓게 + 제목 카드 → 칸마다 고른 사람 이름 → 뒤에서 엉덩이·꼬리 → 정면 + 하늘에 3·2·1 → 잠깐 멈춤 → 출발(문·막 터짐)
-        intro: { card: 1.2, names: 1.3, rear: 1.0, hold: 0.35, count: 0.85, pause: 0.3, nameGap: 0.15 },
+        // 장거리 인트로: 출발문 정면 넓게 + 제목 카드(동물은 문 앞에 서 있다) → 몸 풀기(한 마리씩 앞으로 나와 몸을 풀고 제 칸으로, warm)
+        // → 칸마다 고른 사람 이름 → 뒤에서 엉덩이·꼬리 → 정면 + 하늘에 3·2·1(칸 안에서 몸을 낮춘다) → 잠깐 멈춤 → 출발(문·막 터짐)
+        // v7(사용자 2026-12-14 "시작 전에 준비 모션"): warm 4.0초를 넣고 names 를 1.3 → 0.5(이름은 몸 풀 때 이미 나온다) — 인트로 6.7 → 9.9초
+        intro: { card: 1.2, warm: 4.0, names: 0.5, rear: 1.0, hold: 0.35, count: 0.85, pause: 0.3, nameGap: 0.15 },
         focus: { boost: 0.75, throw: 0.5, leap: 0.35, dodge: 0.7 },
         focusOut: 0.45,
         cutin: 1.45, cutSlow: 0.12,
@@ -27,7 +29,7 @@
         podium: { dip: 0.6, board: 3.0, judge: 1.8, pre: 0.2, row: 0.25, kak: 0.35, hero: 2.4, hold: 1.2 },
         // 단거리(tl.mode === 'short'): 카드·뒷모습 없이 정면 + 이름 + 3·2·1, 멈춤·느린 화면·컷인 없음, 전광판·조명 짧게
         short: {
-            intro: { card: 0, names: 0.8, rear: 0, hold: 0.1, count: 0.85, pause: 0.25, nameGap: 0.15 },
+            intro: { card: 0, warm: 0, names: 0.8, rear: 0, hold: 0.1, count: 0.85, pause: 0.25, nameGap: 0.15 },
             podium: { dip: 0.3, board: 0.6, judge: 0, pre: 0.15, row: 0.2, kak: 0.3, hero: 1.8, hold: 1.0 }
         }
     };
@@ -50,6 +52,13 @@
         finLead: 0.6,        // 결승 앞 느린 화면(당첨 다툼 화면) 전에 앞 사건이 끝나 있어야 하는 여유
         shortFin: 30         // m — 단거리는 당첨 자리 동물이 결승 이만큼 앞이면 결승 화면(js/derby-3d.js V.finCam.shortM 와 같다)
     };
+    // 빨리 감기(v7, 사용자 2026-12-14 "중간에 노는 구간이 좀 있다" → 조용한 구간은 빨리): 장거리만. 사건 화면·출발 화면·결승 다툼 화면이 아니고
+    // 다음 사건 화면까지 넉넉히 남은 동안 보이는 1초에 경주 max 초까지 올린다. rate = 보이는 1초에 배율이 바뀌는 양(고르게 올리고 내린다)
+    // 다음 사건 화면 첫 사건까지 남은 경주 시간이 '지금 배율에서 1배로 내리는 동안 가는 거리 + lead + pad' 보다 적으면 내린다 — 사건 화면 lead 동안은 늘 1배.
+    // 1배에서 올리기 시작하는 건 그보다 minRun 초 더 남았을 때만. settle = 앞 사건 화면 hold 끝에서 이만큼(보이는 초) 지나야 올린다.
+    // cue = 이 배율을 넘는 동안 화면에 '빨리 감기' 표시(plan.ffs — cueMin 초보다 짧은 구간은 표시하지 않는다)
+    const FF = { max: 1.8, rate: 0.9, lead: 0.9, pad: 0.2, minRun: 1.2, settle: 0.5, cue: 1.2, cueMin: 0.8 };
+    const ffKeep = f => (f + 1) / 2 * (f - 1) / FF.rate + FF.lead + FF.pad;   // 배율 f 에서 1배까지 내리는 동안 가는 경주 초 + lead + 여유
     // 자막 사건 → 한 화면 묶음 정보. hard = 꼭 보여 준다(모자라면 느리게), soft = 남는 틈에만(안 되면 자막을 안 낸다)
     function anchorsOf(tl, half) {
         const ev = tl.events, out = [], chain = {};
@@ -77,7 +86,7 @@
         }
         return out;
     }
-    const introS = I => I.card + I.names + I.rear + I.hold + I.count * 3 + I.pause;
+    const introS = I => I.card + I.warm + I.names + I.rear + I.hold + I.count * 3 + I.pause;
     const INTRO_S = introS(T.intro);
     const isShort = tl => tl.mode === 'short';
     const introOf = tl => (isShort(tl) ? T.short.intro : T.intro);
@@ -244,6 +253,9 @@
         const endD = S => { let e = -Infinity; for (const x of S.anchors) if (x.D + x.hold > e) e = x.D + x.hold; return e; };
         let si = 0, pi = 0;
         let guard = 0;
+        // 빨리 감기: ff = 지금 배율(1 ~ FF.max), ffs = 표시 구간(보이는 경주 초 [a, b])
+        let ff = 1, ffA = -1;
+        const ffs = [];
         while (rt < end && guard++ < 200000) {
             let scale = 1;
             if (cutT > 0) { cutT -= H; scale = T.cutSlow; }
@@ -264,6 +276,20 @@
                 const S = G[si], gate = endD(G[si - 1]) + (S.fin ? DIR.finLead : DIR.lead) + H;   // + 한 걸음(걸음 단위로 끊겨 모자라지 않게)
                 if (disp < gate) { const m = Math.max(DIR.slowMin, (S.tA - rt) / (gate - disp)); if (m < scale) scale = m; }
             }
+            if (!short) {
+                let want = 1;
+                if (scale === 1 && !cur && fin === 0 && rt >= DIR.startCover) {
+                    const P = si > 0 ? G[si - 1] : null, Nx = si < G.length ? G[si] : null;
+                    const done = !P || (rt >= P.tB && P.anchors.every(x => x.D != null) && disp >= endD(P) + FF.settle);
+                    const left = (Nx ? Nx.tA : end) - rt;
+                    if (done && left > ffKeep(ff) + (ff > 1 ? 0 : FF.minRun)) want = FF.max;
+                }
+                const st = FF.rate * H;
+                ff = want > ff ? Math.min(want, ff + st) : Math.max(want, ff - st);
+                if (ff > 1 && scale === 1) scale = ff;
+                if (ff > FF.cue && ffA < 0) ffA = disp;
+                else if (ff <= FF.cue && ffA >= 0) { if (disp - ffA >= FF.cueMin) ffs.push([ffA, disp]); ffA = -1; }
+            }
             disp += H;
             let to = rt + H * scale;
             if (to > end) to = end;
@@ -283,6 +309,7 @@
         }
         while (k < ev.length) { if (byQ[k]) byQ[k].D = disp; evDisp[k++] = disp; }   // 끝 뒤 사건(없어야 정상)
         while (pi < PA.length) PA[pi++].D = disp;
+        if (ffA >= 0 && disp - ffA >= FF.cueMin) ffs.push([ffA, disp]);
         const raceS = disp;
         const r3 = x => Math.round(x * 1000) / 1000;
         // 화면: a = 첫 사건 lead 초 전, b = 사건마다 hold 가 끝나는 가장 늦은 때(보이는 경주 초). who = 담을 동물, rock = 바위 거리(m)
@@ -296,7 +323,7 @@
         const I = introOf(tl), P = podiumOf(tl), inS = introS(I);
         const pod = podiumS(N, photo, P);
         const totalS = inS + raceS + P.dip + pod;
-        return { H, short, intro: I, pod: P, target, photo, tgtT, race, evDisp, focus, cuts, shots, passes, evMute, tFin: dr.tFin, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
+        return { H, short, intro: I, pod: P, target, photo, tgtT, race, evDisp, focus, cuts, shots, passes, evMute, tFin: dr.tFin, ffs: ffs.map(x => [r3(x[0]), r3(x[1])]), introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
     }
     // 보이는 경주 시각(초, 0 = 출발) → 경주 시각
     function raceAt(pl, s) {
@@ -307,7 +334,7 @@
         return pl.race[k] + (pl.race[k + 1] - pl.race[k]) * u;
     }
 
-    const api = { SAMPLE_MS, ST, T, DIR, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS, targetOf, orderAt, director };
+    const api = { SAMPLE_MS, ST, T, DIR, FF, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS, targetOf, orderAt, director };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DerbyTiming = api;
 })(typeof window !== 'undefined' ? window : globalThis);

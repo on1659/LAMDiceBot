@@ -52,23 +52,29 @@
 .drs-bar .trk .fin { position: absolute; right: -.2cqw; top: -.8cqw; bottom: -.8cqw; width: .6cqw; background: repeating-linear-gradient(0deg, var(--dr-white) 0 .4cqw, var(--dr-ink) .4cqw .8cqw); border-radius: 2px; }
 .drs-bar .left { font-family: 'Black Han Sans', sans-serif; font-size: 2.6cqw; min-width: 8.5cqw; text-align: right; text-shadow: 0 2px 0 var(--dr-ink), 0 0 6px var(--dr-shade); white-space: nowrap; }
 .drs-bar .left small { font-size: 1.3cqw; }
-/* 순위 칩 — 폭은 인원에 맞춰(--chip) */
-.drs-chips { left: 0; right: 0; bottom: 6.6cqw; height: calc(var(--chip, 8.8cqw) * .84); opacity: 0; transition: opacity .4s; }
-.drs-chips.on { opacity: 1; }
-.drs-chips .chip { position: absolute; bottom: 0; width: calc(var(--chip, 8.8cqw) * .82); height: calc(var(--chip, 8.8cqw) * .82); transition: left .45s cubic-bezier(.3, 1.4, .5, 1); }
-.drs-chips .face { position: absolute; left: 7%; right: 7%; top: 0; aspect-ratio: 1; border-radius: 50%; border: .3cqw solid var(--dr-ink); background: var(--dr-ink) center/cover; overflow: hidden; }
-.drs-chips .rk { position: absolute; left: 0; top: -.6cqw; font: calc(var(--chip, 8.8cqw) * .26)/1 'Black Han Sans', sans-serif; color: var(--dr-white); text-shadow: 0 .2cqw 0 var(--dr-ink), 0 0 .3cqw var(--dr-ink), 0 0 .3cqw var(--dr-ink); white-space: nowrap; }
-.drs-chips .chip.r1 .rk { color: var(--dr-hov); font-size: calc(var(--chip, 8.8cqw) * .32); top: -1cqw; }
-.drs-chips .chip.last .rk { color: var(--dr-seal); }
-.drs-chips .no { position: absolute; right: 2%; top: 58%; width: 26%; height: 26%; font-size: calc(var(--chip, 8.8cqw) * .14); }
-.drs-chips .chip.me .face { border-color: var(--dr-gold); box-shadow: 0 0 0 .25cqw var(--dr-ink), 0 0 1.2cqw var(--dr-gold); }
-.drs-chips .hp { position: absolute; left: 12%; right: 12%; bottom: -1cqw; height: .55cqw; border-radius: 9px; background: var(--dr-ink); overflow: hidden; border: 1px solid var(--dr-shade); }
-.drs-chips .hp i { display: block; height: 100%; background: linear-gradient(90deg, #d8b13a, var(--dr-hov)); transition: width .2s; }
-.drs-chips .chip.out .face { filter: grayscale(.6) brightness(.8); }
-.drs-chips .chip.tg .face { border-color: var(--dr-seal); box-shadow: 0 0 0 .25cqw var(--dr-white), 0 0 1.4cqw var(--dr-seal); }
-/* 당첨 등수 칸: 테두리 + '당첨' 딱지가 늘 그 자리에(동물이 들어오고 나간다) */
-.drs-chips .slot { position: absolute; bottom: -1.5cqw; width: calc(var(--chip, 8.8cqw) * .82 + 1cqw); height: calc(var(--chip, 8.8cqw) * .82 + 3.6cqw); margin-left: -.5cqw; border: .3cqw solid var(--dr-seal); border-radius: 10px; background: rgba(176, 54, 42, .22); box-shadow: 0 0 0 .2cqw var(--dr-white); }
-.drs-chips .slot .tg { position: absolute; left: 50%; top: 0; transform: translate(-50%, -60%); font: 1.15cqw/1 'Black Han Sans', sans-serif; padding: .25cqw .55cqw; border-radius: 5px; background: var(--dr-seal); color: var(--dr-white); border: 2px solid var(--dr-white); white-space: nowrap; }
+/* 순위 목록(v7, js/derby-3d.js hudBuildRace) — 왼쪽에 1등부터 한 줄씩: 등수 · 얼굴(번호판) · 동물 이름 · 고른 사람 · 힘 막대. 줄 높이 --rh, 순위 --k(줄이 위아래로 미끄러진다).
+   당첨 등수 줄은 빨간 틀 + 'N등 당첨' 딱지가 늘 그 자리에(.slot). 내 동물 줄은 금색. 3D 그림은 카메라가 오른쪽 빈 자리로 민다(V.free) */
+.drs-rank { left: 1.2cqw; top: 10cqw; width: 17cqw; --rh: min(4.6cqw, calc(40cqw / var(--n, 6))); height: calc(var(--rh) * var(--n, 6)); opacity: 0; transition: opacity .4s; }
+.drs-rank.on { opacity: 1; }
+.drs-rank .row { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--rh) - .45cqw); box-sizing: border-box; display: flex; align-items: center; gap: .5cqw; padding: 0 .6cqw 0 .2cqw; border-radius: 99px 10px 10px 99px; background: rgba(42, 31, 20, .8); border: 2px solid rgba(239, 227, 198, .35); transform: translateY(calc(var(--rh) * var(--k, 0))); transition: transform .45s cubic-bezier(.3, 1.3, .5, 1); }
+.drs-rank .rk { flex: 0 0 2.4cqw; text-align: center; font: 1.7cqw/1 'Black Han Sans', sans-serif; color: var(--dr-white); text-shadow: 0 .15cqw 0 var(--dr-ink); white-space: nowrap; }
+.drs-rank .row.r1 .rk { color: var(--dr-hov); }
+.drs-rank .row.fin .rk { font-size: 1.15cqw; }
+.drs-rank .row.last .rk { color: #ff8a70; }
+.drs-rank .face { position: relative; flex: 0 0 auto; height: calc(var(--rh) - 1.1cqw); aspect-ratio: 1; box-sizing: border-box; border-radius: 50%; border: .22cqw solid var(--dr-ink); background: var(--dr-ink) center/cover; }
+.drs-rank .face .plate { position: absolute; right: -.55cqw; bottom: -.35cqw; width: 1.55cqw; height: 1.55cqw; border-radius: 50%; font-size: .95cqw; font-style: normal; }
+.drs-rank .tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .18cqw; padding-left: .3cqw; }
+.drs-rank .tx b { font: 1.3cqw/1.05 'Black Han Sans', sans-serif; font-weight: 400; color: var(--dr-paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drs-rank .tx small { font: 800 .95cqw/1.1 'Nanum Gothic', sans-serif; color: rgba(239, 227, 198, .78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.drs-rank .hp { height: .42cqw; border-radius: 9px; background: var(--dr-ink); overflow: hidden; }
+.drs-rank .hp i { display: block; height: 100%; background: linear-gradient(90deg, #d8b13a, var(--dr-hov)); transition: width .2s; }
+.drs-rank .row.me { border-color: var(--dr-gold); background: rgba(70, 52, 8, .92); box-shadow: 0 0 1cqw rgba(224, 168, 46, .55); }
+.drs-rank .row.me .tx b { color: var(--dr-gold); }
+.drs-rank .row.out .face { filter: grayscale(.6) brightness(.8); }
+.drs-rank .row.tg .face { border-color: var(--dr-seal); box-shadow: 0 0 0 .18cqw var(--dr-white), 0 0 1cqw var(--dr-seal); }
+/* 당첨 등수 줄: 테두리 + 'N등 당첨' 딱지(오른쪽 바깥)가 늘 그 자리에(동물이 들어오고 나간다) */
+.drs-rank .slot { position: absolute; left: -.5cqw; right: -.5cqw; top: -.3cqw; height: calc(var(--rh) + .15cqw); box-sizing: border-box; border: .3cqw solid var(--dr-seal); border-radius: 12px; background: rgba(176, 54, 42, .25); box-shadow: 0 0 0 .2cqw var(--dr-white); transform: translateY(calc(var(--rh) * var(--k, 0))); }
+.drs-rank .slot .tg { position: absolute; left: 100%; top: 50%; transform: translate(.5cqw, -50%); font: 1.15cqw/1 'Black Han Sans', sans-serif; padding: .3cqw .5cqw; border-radius: 5px; background: var(--dr-seal); color: var(--dr-white); border: 2px solid var(--dr-white); white-space: nowrap; }
 /* 실황 자막 */
 .drs-cast { left: 4cqw; right: 4cqw; bottom: 1.6cqw; text-align: center; opacity: 0; transition: opacity .4s; }
 .drs-cast.on { opacity: 1; }
@@ -85,30 +91,35 @@
 .drs-my em { font-style: normal; opacity: .6; }
 .drs-my.hit { border-color: var(--dr-seal); background: rgba(120, 24, 16, .9); }
 .drs-my.hit .now { color: var(--dr-hov); }
-/* 순위 칩 화살표(js/derby-3d.js chipMark): 내 칩이 밀리면 ▼ 빨강, 제친 동물 칩 ▲ 금색 — 잠깐 번쩍 */
-.drs-chips .chip.up::after, .drs-chips .chip.dn::after { position: absolute; left: 50%; top: -2.4cqw; transform: translateX(-50%); font: 1.8cqw/1 'Black Han Sans', sans-serif; text-shadow: 0 .2cqw 0 var(--dr-ink), 0 0 .3cqw var(--dr-ink); animation: drsMk .5s ease-out 2 alternate; }
-.drs-chips .chip.up::after { content: "▲"; color: var(--dr-hov); }
-.drs-chips .chip.dn::after { content: "▼"; color: var(--dr-seal); }
-.drs-chips .chip.up .face { box-shadow: 0 0 0 .25cqw var(--dr-ink), 0 0 1.4cqw var(--dr-hov); }
-.drs-chips .chip.dn .face { box-shadow: 0 0 0 .25cqw var(--dr-ink), 0 0 1.4cqw var(--dr-seal); }
-@keyframes drsMk { from { transform: translate(-50%, .6cqw); opacity: .3; } }
+/* 순위 목록 화살표(js/derby-3d.js chipMark): 내 줄이 밀리면 ▼ 빨강, 제친 동물 줄 ▲ 금색 — 등수 자리 위에 잠깐 번쩍 */
+.drs-rank .row.up::after, .drs-rank .row.dn::after { position: absolute; left: 1.4cqw; top: 50%; transform: translate(-50%, -50%); font: 1.8cqw/1 'Black Han Sans', sans-serif; text-shadow: 0 .2cqw 0 var(--dr-ink), 0 0 .3cqw var(--dr-ink); animation: drsMk .5s ease-out 2 alternate; }
+.drs-rank .row.up::after { content: "▲"; color: var(--dr-hov); }
+.drs-rank .row.dn::after { content: "▼"; color: var(--dr-seal); }
+.drs-rank .row.up .rk, .drs-rank .row.dn .rk { opacity: 0; }
+.drs-rank .row.up { box-shadow: 0 0 1.2cqw var(--dr-hov); }
+.drs-rank .row.dn { box-shadow: 0 0 1.2cqw var(--dr-seal); }
+@keyframes drsMk { from { transform: translate(-50%, -10%); opacity: .3; } }
+/* 빨리 감기(js/derby-timing.js plan.ffs) — 조용한 구간을 빨리 돌리는 동안 작은 표시 */
+.drs-ff { left: 50%; top: 6cqw; transform: translateX(-50%); padding: .3cqw .9cqw; border-radius: 99px; background: rgba(42, 31, 20, .72); color: var(--dr-paper); font: 1.25cqw/1 'Black Han Sans', sans-serif; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.drs-ff.on { opacity: .92; }
+.drs-ff b { font-weight: 400; color: var(--dr-hov); animation: drsBeat .6s steps(2) infinite; }
 /* 내 동물 작은 화면(PC, js/derby-3d.js insetTick·renderInset): 3D 는 테두리 안쪽에 그린다 — 테두리 굵기·모서리(반지름 ≤ 굵기 × 3.4)가 네모 그림의 모서리를 덮는다.
-   테두리 색 = 내 번호판 색(인라인). 칸이 있는 동안 순위 칩·자막은 왼쪽으로 비킨다 */
+   테두리 색 = 내 번호판 색(인라인). v7: 큰 화면에 내 동물이 잘 안 보일 때만 — 보이기·진하기는 js 가 인라인으로(서서히). 칸이 있을 수 있는 동안 자막은 왼쪽으로 비킨다 */
 .drs-inset { right: 1.6cqw; bottom: 1.6cqw; width: 24cqw; aspect-ratio: 4 / 3; box-sizing: border-box; border: 3px solid var(--dr-gold); border-radius: 10px; box-shadow: 0 0 0 1px var(--dr-ink), 0 .4cqw 1cqw rgba(0, 0, 0, .45); display: none; }
-.drs-inset.on { display: block; }
 .drs-inset .lb { position: absolute; left: .5cqw; top: .5cqw; display: flex; align-items: center; gap: .4cqw; padding: .2cqw .6cqw .2cqw .2cqw; border-radius: 99px; background: rgba(42, 31, 20, .86); font: 1.15cqw/1 'Black Han Sans', sans-serif; color: var(--dr-paper); white-space: nowrap; }
 .drs-inset .lb .plate { width: 1.7cqw; height: 1.7cqw; border-radius: 50%; font-size: 1cqw; font-style: normal; }
-.drs.inset-on .drs-chips { right: 26cqw; }
 .drs.inset-on .drs-cast { left: 2cqw; right: 27cqw; overflow: hidden; }
 .drs.inset-on .drs-cast .ln { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* 출발문 칸마다 고른 사람 이름(왼쪽부터 톡톡) */
 .drs-gnames { inset: 0; opacity: 0; transition: opacity .25s; }
 .drs-gnames.on { opacity: 1; }
-.drs-gnames .gn { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; align-items: center; gap: .4cqw; max-width: 13cqw; padding: .3cqw .6cqw .3cqw .3cqw; border-radius: 99px; background: var(--dr-paper); border: 2px solid var(--dr-ink); color: var(--dr-ink); font: 1.35cqw/1 'Black Han Sans', sans-serif; white-space: nowrap; }
+.drs-gnames .gn { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); display: flex; align-items: center; gap: .4cqw; max-width: 19cqw; padding: .3cqw .6cqw .3cqw .3cqw; border-radius: 99px; background: var(--dr-paper); border: 2px solid var(--dr-ink); color: var(--dr-ink); font: 1.35cqw/1 'Black Han Sans', sans-serif; white-space: nowrap; }
 .drs-gnames .gn b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
 .drs-gnames .gn .plate { flex: 0 0 auto; width: 1.8cqw; height: 1.8cqw; border-radius: 50%; font-size: 1.1cqw; font-style: normal; }
+.drs-gnames .gn .an { flex: 0 0 auto; color: var(--dr-seal); }
 .drs-gnames .gn.me { background: var(--dr-gold); }
-.drs-gnames.pop .gn { animation: drsGn .35s cubic-bezier(.2, 1.8, .4, 1) both; }
+.drs-gnames .gn.wait { visibility: hidden; }
+.drs-gnames .gn.pop { animation: drsGn .35s cubic-bezier(.2, 1.8, .4, 1) both; }
 @keyframes drsGn { from { transform: translate(-50%, -60%) scale(.2); opacity: 0; } }
 /* 머리 위 배지(아이템·기술 그림, 1초 남짓) */
 .drs-heads { inset: 0; }
@@ -199,7 +210,7 @@
 .drs-pay .res { font: 3.4cqw/1 'Black Han Sans', sans-serif; padding: .7cqw 1.6cqw; border-radius: 10px; border: 3px solid var(--dr-ink); background: var(--dr-seal); color: var(--dr-white); box-shadow: 0 .4cqw 0 var(--dr-ink); }
 .drs-pay .res b { color: var(--dr-hov); font-weight: 400; }
 .drs-pay .res .me { color: var(--dr-gold); }
-#deguriReplayBadge { z-index: 3; top: 9%; right: 2%; bottom: auto; left: auto; transform: none; }   /* 다시 보기·하이라이트 배지: 아래 자막·순위 칩을 가리지 않게 오른쪽 위(진행 막대 아래) */
+#deguriReplayBadge { z-index: 3; top: 9%; right: 2%; bottom: auto; left: auto; transform: none; }   /* 다시 보기·하이라이트 배지: 아래 자막·왼쪽 순위 목록을 가리지 않게 오른쪽 위(진행 막대 아래) */
 
 /* ─── 결과 카드 번호판 ─── */
 .derby-plate {
@@ -291,16 +302,23 @@
     .drs-bar .trk { height: 1.8cqw; }
     .drs-bar .trk .dot { width: 3cqw; height: 3cqw; margin: -1.5cqw 0 0 -1.5cqw; font-size: 1.7cqw; }
     .drs-bar .trk .dot.me { width: 3.8cqw; height: 3.8cqw; margin: -1.9cqw 0 0 -1.9cqw; }
-    /* 자막(맨 아래 두 줄 칸)과 순위 칩(그 위)을 겹치지 않게 나눈다 */
-    .drs-chips { bottom: 16cqw; }
-    .drs-chips .slot .tg { font-size: 2.3cqw; }
-    .drs-chips .hp { height: .9cqw; bottom: -1.6cqw; }
-    .drs-chips .slot { bottom: -2.4cqw; height: calc(var(--chip, 8.8cqw) * .82 + 5.2cqw); }
+    /* 순위 목록: 내 배지 아래 왼쪽, 좁게 — 등수·얼굴(번호판)·힘 막대만(동물 이름·고른 사람은 PC 만 — 좁은 화면에서 경주를 덜 가리게) */
+    .drs-rank { left: 1.6cqw; top: 15.5cqw; width: 14cqw; --rh: min(8cqw, calc(52cqw / var(--n, 6))); }
+    .drs-rank .row { padding-right: .4cqw; gap: .4cqw; }
+    .drs-rank .rk { flex-basis: 4cqw; font-size: 3.4cqw; }
+    .drs-rank .row.fin .rk { font-size: 2.4cqw; }
+    .drs-rank .face .plate { width: 3cqw; height: 3cqw; font-size: 1.9cqw; right: -1cqw; bottom: -.7cqw; }
+    .drs-rank .tx { position: absolute; left: 1.6cqw; right: 1.6cqw; bottom: .25cqw; padding: 0; }
+    .drs-rank .tx b, .drs-rank .tx small { display: none; }
+    .drs-rank .hp { height: .7cqw; }
+    .drs-rank .slot .tg { font-size: 2.4cqw; padding: .5cqw .8cqw; }
+    .drs-rank .row.up::after, .drs-rank .row.dn::after { left: 2.2cqw; font-size: 3.4cqw; }
+    .drs-ff { left: auto; right: 2.4cqw; top: 9.5cqw; transform: none; font-size: 2.8cqw; padding: .6cqw 1.6cqw; }
     .drs-cast { bottom: 2cqw; left: 2cqw; right: 2cqw; max-height: 10cqw; overflow: hidden; }
     .drs-cast .ln { font-size: 3.8cqw; line-height: 1.25; white-space: normal; }
     .drs-my { top: 9cqw; font-size: 3cqw; gap: 1cqw; padding: .6cqw 1.4cqw; }
     .drs-my .plate { width: 3.8cqw; height: 3.8cqw; font-size: 2.3cqw; }
-    .drs-gnames .gn { font-size: 2.6cqw; max-width: 26cqw; gap: .7cqw; padding: .5cqw 1cqw .5cqw .5cqw; }
+    .drs-gnames .gn { font-size: 2.6cqw; max-width: 34cqw; gap: .7cqw; padding: .5cqw 1cqw .5cqw .5cqw; }
     .drs-gnames .gn .plate { width: 3.4cqw; height: 3.4cqw; font-size: 2.1cqw; }
     .drs-heads .hb { font-size: 2.6cqw; gap: .6cqw; }
     .drs-heads .hb i { width: 5cqw; height: 5cqw; }
@@ -328,5 +346,5 @@
     #deguriCanvasBox { aspect-ratio: 16 / 9; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .drs-cut .streak, .drs-rush.on, .drs-hush.on, .drs-gnames.pop .gn { animation: none; }
+    .drs-cut .streak, .drs-rush.on, .drs-hush.on, .drs-gnames .gn.pop, .drs-ff b { animation: none; }
 }

@@ -3,6 +3,7 @@
 // 서버 주소 아래에 띄워 찍는다. 출발·결승 같은 순간 연출(막 터짐·물결·N등)은 몇 초 앞에서 틀어 실제 시간으로 찍는다(건너뛰어 틀면 놓친다).
 // PC 1280×720 · 폰 390×844, 장거리·단거리. 장거리는 같은 장면들의 fps·그림 호출 수·삼각형 수·한 프레임 CPU ms 도 잰다. --video 면 결승 5초 mp4(ffmpeg 필요)
 // --perf=이름 이면 캡처 없이 성능만 재서 outDir/perf-이름.json 에 쓴다(같은 장면을 바꾸기 전·후로 비교)
+// --seed=숫자 = 다른 경기(기본 4242). v7 장면: 몸 풀기·웅크림, 돌멩이 넘어짐, 순위 목록(경주 중·당첨 자리 바뀜), 빨리 감기 표시, 내 동물 작은 화면 켜짐·꺼짐
 const path = require('path');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
@@ -18,7 +19,8 @@ const BASE = 'http://localhost:' + PORT;
 const LINEUP = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon'];
 const ANIMAL = { hedgehog: '고슴도치', turtle: '거북이', panda: '판다', hamster: '햄스터', pufferfish: '복어', raccoon: '너구리' };
 const PICKERS = [['민수', '지은', '하늘'], ['라마'], ['아주아주긴이름의손님'], ['보리'], ['콩이']];
-const ME = '라마', TARGET = 3, GATES = [0, 1, 2, 4, 5], SEED = 4242;   // 3번 칸(햄스터)은 아무도 안 골라 쉰다
+const ME = '라마', TARGET = 3, GATES = [0, 1, 2, 4, 5], SEED = +((process.argv.find(a => a.startsWith('--seed=')) || '').slice(7) || 4242);   // 3번 칸(햄스터)은 아무도 안 골라 쉰다
+const ONLY = ((process.argv.find(a => a.startsWith('--only=')) || '').slice(7)).split(',').filter(Boolean);   // 장면 이름 앞부분(예 --only=01b,11) — 장거리만
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // 서버(socket/derby.js startRace)와 같은 모양의 reveal
@@ -34,15 +36,15 @@ function makePayload(mode) {
 }
 // 장면: [이름, 틀기 시작(인트로 시작부터 초), 찍는 때(틀고 나서 실제 초)…]
 function scenes(pl, r) {
-    const I = pl.intro, tN = I.card, tR = tN + I.names, tF = tR + I.rear, tC = tF + I.hold, intro = pl.introS;
+    const I = pl.intro, tW = I.card, tN = tW + I.warm, tR = tN + I.names, tF = tR + I.rear, tC = tF + I.hold, intro = pl.introS;
     const tg = intro + pl.evDisp[r.events.findIndex(e => e.k === 'finish' && e.place === TARGET)];
     const P = pl.pod, pod = intro + pl.raceS + pl.dipS, hero = P.board + (pl.photo ? P.judge : 0) + P.pre + r.finishOrder.length * P.row + P.kak;
     const list = [];
-    if (!pl.short) list.push(['01-card', 0, [0.6]]);
+    if (!pl.short) list.push(['01-card', 0, [0.6]], ['01b-warm', tW - 0.1, [0.6, 1.4, 2.3, 3.2]]);   // 몸 풀기(문 앞 → 한 마리씩 → 칸으로)
     list.push(['02-names-pop', tN - 0.2, [0.45, 1.2]]);           // 정면 + 막 + 칸마다 이름 톡톡
     if (!pl.short) list.push(['03-rear-tails', tR - 0.1, [0.5]]);  // 뒤에서 엉덩이·꼬리
     list.push(
-        ['04-count-sky', tC - 0.2, [0.45]],                         // 하늘에 3·2·1
+        ['04-count-sky', tC - 0.2, [0.45, 2.0]],                    // 하늘에 3·2·1 + 칸 안에서 웅크림
         ['05-pop-burst', intro - 0.3, [0.42, 1.1]],                 // 문 열림 + 막 터짐 → 낮은 정면
         ['06-mid-race', intro + 18, [0.6]],                         // 당첨 칸·내 배지
         ['07-final-target', tg - 6.5, [0.5, 2.5]],                  // 당첨 다툼 무리 정면 → 결승 화면
@@ -50,6 +52,13 @@ function scenes(pl, r) {
         ['09-board', pod + P.board - 0.2, [hero - P.board]],        // 단상 + 따로 선 전광판 + 확정
         ['10-hero', pod + hero - 0.2, [1.4]]                        // 당첨 동물 조명
     );
+    // v7: 돌멩이 넘어짐(첫 trip·stumble — 사건 1.2초 전부터), 당첨 자리 바뀜(순위 목록이 미끄러짐), 빨리 감기 구간, 경주 중 몇 곳(작은 화면 켜짐·꺼짐)
+    const pq = r.events.findIndex(e => e.k === 'trip' || e.k === 'stumble');
+    // 카메라가 제자리를 잡게 몇 초 앞에서 틀어 실제 시간으로 찍는다
+    if (pq >= 0) list.push(['11-pebble-' + r.events[pq].k, intro + pl.evDisp[pq] - 4, [3.3, 4.05, 4.6]]);
+    if (pl.passes.length) list.push(['12-rank-pass', intro + pl.passes[0].D - 3, [2.5, 3.1, 3.9]]);
+    if (pl.ffs && pl.ffs.length) list.push(['13-fastforward', intro + pl.ffs[0][0] - 2, [2.6]]);
+    list.push(['14-race-a', intro + pl.raceS * 0.35 - 3, [3, 5]], ['15-race-b', intro + pl.raceS * 0.55 - 3, [3, 5]]);
     return { list, tg };
 }
 
@@ -69,9 +78,9 @@ function scenes(pl, r) {
         return { ctx, page, errors };
     };
     const play = (page, payload, at) => page.evaluate(([p, s, m]) => window.__derbyPreview.play(p, s, m), [payload, at, ME]);
-    for (const mode of ['long', 'short']) {
+    for (const mode of ONLY.length ? ['long'] : ['long', 'short']) {
         const { payload, pl, r } = makePayload(mode);
-        const { list, tg } = scenes(pl, r);
+        const { list: all, tg } = scenes(pl, r), list = ONLY.length ? all.filter(([n]) => ONLY.some(o => n.startsWith(o))) : all;
         console.log(`${mode}: 코스 ${r.course} · ${TARGET}등 당첨 · 사진 판정 ${pl.photo} · 인트로 ${pl.introS.toFixed(2)}s · 경주 ${pl.raceS.toFixed(1)}s · 전체 ${pl.totalS.toFixed(1)}s`);
         for (const [tag, vp] of [['pc', { width: 1280, height: 720 }], ['phone', { width: 390, height: 844 }]]) {
             const { ctx, page, errors } = await open(vp, tag === 'phone' ? 2 : 1);
@@ -83,7 +92,7 @@ function scenes(pl, r) {
                     await page.screenshot({ path: path.join(OUT, `${mode}-${tag}-${name}${offs.length > 1 ? '-' + k : ''}.png`) });
                 }
             }
-            if (mode === 'long') {   // 같은 장면 성능: 출발문·출발 직후·경주 중·결승 앞·단상
+            if (mode === 'long' && !ONLY.length) {   // 같은 장면 성능: 출발문·출발 직후·경주 중·결승 앞·단상
                 perf[tag] = {};
                 for (const [name, at] of [['gate', pl.introS - 4], ['start', pl.introS + 0.2], ['mid', pl.introS + 20], ['final', tg - 1], ['podium', pl.introS + pl.raceS + pl.dipS + 3]]) {
                     await play(page, payload, at);

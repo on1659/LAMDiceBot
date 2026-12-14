@@ -26,7 +26,7 @@ const freeShortcodeLimiter = _rateLimit ? _rateLimit({
     message: { error: 'too_many_requests' }
 }) : (req, res, next) => next();
 
-const FREE_GAME_SLUGS = ['dice', 'roulette', 'horse', 'ladder', 'spin-arena', 'deguri', 'dodong', 'race'];   // bridge·pirate 는 미사용 게임(CLAUDE.md) — 링크도 안 받는다. deguri = 데구리(gameType deguri)의 링크 슬러그, dodong = 둥둥라이더(gameType balloon)의 링크 슬러그
+const FREE_GAME_SLUGS = ['dice', 'roulette', 'horse', 'ladder', 'spin-arena', 'deguri', 'dodong', 'deris'];   // bridge·pirate 는 미사용 게임(CLAUDE.md) — 링크도 안 받는다. deguri = 데구리(gameType deguri)의 링크 슬러그, dodong = 둥둥라이더(gameType balloon)의 링크 슬러그
 
 // 광고 노출 측정 — IP당 분당 60회 제한 (Phase D)
 // 페이지 진입 시 1회 ping이지만 봇/연속 새로고침 등 대비.
@@ -142,8 +142,8 @@ function setupRoutes(app) {
         res.setHeader('Expires', '0');
         res.sendFile(path.join(__dirname, '..', 'balloon-multiplayer.html'));
     });
-    // 데리스(docs/goal/deguri-race-3d.md) — gameType 은 derby, 공개 경로·링크 슬러그는 race. 실서버에선 방 생성이 막혀 있다(config DEV_GATED_GAMES)
-    app.get('/race', (req, res) => {
+    // 데리스(docs/goal/deguri-race-3d.md) — gameType 은 derby, 공개 경로·링크 슬러그는 deris(2026-12-14, 옛 /race 는 301). 실서버에선 방 생성이 막혀 있다(config DEV_GATED_GAMES)
+    app.get('/deris', (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');
         res.setHeader('Expires', '0');
@@ -155,6 +155,9 @@ function setupRoutes(app) {
     // 옛 둥둥라이더 링크(/balloon, /balloon/:code, /free/balloon/:code) → dodong 으로 301. 같은 이유로 /free/:game 보다 먼저
     app.get(['/balloon', '/balloon/:shortcode([A-Z0-9]{4,6})'], (req, res) => res.redirect(301, req.originalUrl.replace(/^\/balloon/, '/dodong')));
     app.get('/free/balloon/:shortcode([A-Z0-9]{4,6})', (req, res) => res.redirect(301, req.originalUrl.replace(/^\/free\/balloon\//, '/free/dodong/')));
+    // 옛 데리스 링크(/race, /race/:code, /free/race/:code) → deris 로 301(2026-12-14). 같은 이유로 /free/:game 보다 먼저
+    app.get(['/race', '/race/:shortcode([A-Z0-9]{4,6})'], (req, res) => res.redirect(301, req.originalUrl.replace(/^\/race/, '/deris')));
+    app.get('/free/race/:shortcode([A-Z0-9]{4,6})', (req, res) => res.redirect(301, req.originalUrl.replace(/^\/free\/race\//, '/free/deris/')));
 
     // 디자인 목업 (외부 리뷰용, 유저 동선과 무관) — /main 허브, /1 /2 … 각 목업. 파일은 mockups/ 정적 폴더.
     // 테스트 서버(DEV_GAMES)·로컬에서만 연다 — 실서버에서는 없는 URL 과 같은 404
@@ -226,7 +229,7 @@ function setupRoutes(app) {
         '/spin-arena':   'spin-arena',
         '/deguri':       'deguri',
         '/dodong':       'dodong',
-        '/race':         'race'
+        '/deris':        'deris'
     };
     Object.entries(SERVER_ROOM_DIRECT_PATHS).forEach(([gamePath, game]) => {
         app.get(`${gamePath}/:shortcode([A-Z0-9]{4,6})`, freeShortcodeLimiter, (req, res) => {
@@ -375,7 +378,7 @@ function setupRoutes(app) {
 
     app.get('/derby-multiplayer.html', (req, res) => {
         const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-        return res.redirect(301, `/race${query}`);
+        return res.redirect(301, `/deris${query}`);
     });
 
     app.get('/marble-multiplayer.html', (req, res) => {

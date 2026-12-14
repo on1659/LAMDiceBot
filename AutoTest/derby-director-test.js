@@ -10,7 +10,9 @@
 //     - 당첨 자리 주인 바뀜(passes)도 모두 사건 화면 안
 //     - 단거리는 느린 화면 없이(보이는 시간 = 경주 시간)
 //     - 느리게 벌려 늘어난 경주 재생 길이는 판마다 +20% 이내(벌리기 없이 = DIR.slowMin 1 로 다시 계산한 길이와 비교)
-//  보고: 경주 재생 길이 전·후, 화면 수·길이, 자막 뺀 사건 종류
+//     - 빨리 감기(v7, 장거리만): 배율 ≤ FF.max, 사건 화면 안·출발 화면(경주 startCover 초 전)·결승 다툼 화면(tFin 뒤)·아이템 멈춤·컷인 동안엔 없다,
+//       빨라진 걸음 앞뒤로 배율이 한 걸음에 FF.rate × H 넘게 바뀌지 않는다(고르게), plan.ffs 표시 구간은 배율 > FF.cue 인 곳. 단거리는 없다
+//  보고: 경주 재생 길이 전·후, 화면 수·길이, 자막 뺀 사건 종류, 빨리 감기 전·후(FF.max 1 로 다시 계산한 길이와 비교)
 // 사용: node AutoTest/derby-director-test.js
 const assert = require('assert');
 const sim = require('../socket/derby-sim');
@@ -38,13 +40,15 @@ console.log(`[determinism] ${fails ? 'FAIL' : 'OK'}`);
 // 2) 범위
 const stat = a => a.length ? `min ${Math.min(...a).toFixed(1)} / 평균 ${(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)} / max ${Math.max(...a).toFixed(1)}` : '-';
 for (const mode of ['long', 'short']) {
-    const shotsN = [], raceS = [], baseS = [], addS = [], addPct = [], muteSoft = [], shotLen = [], muteKind = {};
+    const shotsN = [], raceS = [], baseS = [], addS = [], addPct = [], muteSoft = [], shotLen = [], muteKind = {}, noFF = [], ffSave = [], ffShown = [];
     let caption = 0, inShot = 0, start = 0, finalCov = 0, muted = 0, mutedHardEarly = 0, passes = 0, plans = 0;
     for (const n of [2, 3, 4, 5, 6]) for (let s = 1; s <= 100; s++) {
         const r = sim.simulate(players(n), s * 7919 + n, mode);
         for (const tr of [...new Set([1, Math.ceil(n / 2), n])]) {
             const pl = TM.plan({ ...r, result: { targetRank: tr } }), ev = r.events;
             D.slowMin = 1; const base = TM.plan({ ...r, result: { targetRank: tr } }).raceS; D.slowMin = SLOW_MIN;   // 느리게 벌리기 없이(= 이 계획 전 길이)
+            const FFM = TM.FF.max; TM.FF.max = 1; const nf = TM.plan({ ...r, result: { targetRank: tr } }).raceS; TM.FF.max = FFM;   // 빨리 감기 없이
+            noFF.push(nf); ffSave.push(nf - pl.raceS); ffShown.push(pl.ffs.reduce((x, y) => x + y[1] - y[0], 0));
             plans++; shotsN.push(pl.shots.length); raceS.push(pl.raceS); baseS.push(base); addS.push(pl.raceS - base); addPct.push((pl.raceS - base) / base * 100);
             let ms = 0;
             check(`${mode} n=${n} seed=${s} t=${tr}`, () => {
@@ -87,12 +91,31 @@ for (const mode of ['long', 'short']) {
                     assert.ok(S.who.includes(p.up) && S.who.includes(p.down), '당첨 자리 바뀜 동물이 화면 밖');
                 });
                 if (mode === 'short') assert.ok(Math.abs(pl.raceS - base) < 1e-9, '단거리가 느려졌다');
+                // 빨리 감기
+                const H = pl.H, F = TM.FF, sc = k => (pl.race[k + 1] - pl.race[k]) / H;
+                if (mode === 'short') assert.strictEqual(pl.ffs.length, 0, '단거리 빨리 감기');
+                for (let k = 0; k + 1 < pl.race.length; k++) {
+                    const s0 = sc(k); if (s0 <= 1 + 1e-6) continue;
+                    const d = (k + 1) * H, rt = pl.race[k];
+                    assert.ok(mode === 'long' && s0 <= F.max + 1e-6, `배율 ${s0.toFixed(3)} @${d.toFixed(2)}`);
+                    assert.ok(rt >= D.startCover - 1e-6 && rt < pl.tFin, `출발·결승 다툼 화면에서 빨리 감기 @${rt.toFixed(2)}`);
+                    for (const S of pl.shots) assert.ok(d <= S.a + EPS || d - H >= S.b - EPS, `사건 화면(${S.a}~${S.b}) 안에서 빨리 감기 @${d.toFixed(3)} ×${s0.toFixed(2)}`);
+                    for (const f of pl.focus) assert.ok(d < f.at - EPS || d - H > f.at + f.dur + TM.T.focusOut + EPS, '아이템 멈춤 중 빨리 감기');
+                    for (const c of pl.cuts) assert.ok(d < c.at - EPS || d - H > c.at + TM.T.cutin + EPS, '컷인 중 빨리 감기');
+                    if (k + 2 < pl.race.length) assert.ok(Math.abs(sc(k + 1) - s0) <= F.rate * H + 1e-6, `빨리 감기 배율이 튄다 ${s0.toFixed(3)} → ${sc(k + 1).toFixed(3)} @${d.toFixed(2)}`);
+                    if (k > 0) assert.ok(Math.abs(s0 - sc(k - 1)) <= F.rate * H + 1e-6, `빨리 감기 배율이 튄다 ${sc(k - 1).toFixed(3)} → ${s0.toFixed(3)} @${d.toFixed(2)}`);
+                }
+                for (const [a, b] of pl.ffs) {
+                    assert.ok(b - a >= F.cueMin - EPS && a >= 0 && b <= pl.raceS + EPS, '빨리 감기 표시 구간');
+                    for (let k = Math.ceil(a / H); k + 1 < Math.floor(b / H); k++) assert.ok(sc(k) > F.cue - 0.02, `표시 구간 안 배율 ${sc(k).toFixed(2)}`);
+                }
             });
             muteSoft.push(ms);
         }
     }
     check(`${mode} hard 사건 자막 빼기`, () => assert.strictEqual(mutedHardEarly, 0, `꼭 보여 줄 사건 ${mutedHardEarly}개가 결승 다툼 화면 전에 자막이 빠졌다`));
     console.log(`  ${mode === 'long' ? '장거리' : '단거리'} ${plans}판: 경주 재생 ${stat(raceS)}s (벌리기 없이 ${stat(baseS)}s) · 늘어난 초 ${stat(addS)} · 늘어난 % ${stat(addPct)}`);
+    console.log(`         빨리 감기 없이 ${stat(noFF)}s → 줄어든 초 ${stat(ffSave)} · '빨리 감기' 표시 ${stat(ffShown)}s`);
     console.log(`         화면 수 ${stat(shotsN)} · 화면 길이 ${stat(shotLen)}s · 자막 뺀 종류 ${JSON.stringify(muteKind)}`);
     check(`${mode} 길이 +20% 이내`, () => assert.ok(Math.max(...addPct) <= 20, '가장 많이 늘어난 판 ' + Math.max(...addPct).toFixed(1) + '%'));
     console.log(`         자막 사건 ${caption}: 화면 안 ${inShot} · 출발 화면 ${start} · 결승 다툼 화면 ${finalCov} · 자막 뺌 ${muted}(판당 ${stat(muteSoft)}) · 꼭 보여 줄 사건 뺌(결승 전) ${mutedHardEarly} · 당첨 자리 바뀜 ${passes}`);

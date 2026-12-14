@@ -22,7 +22,7 @@ const MOBILE_GAMES = {
 // 실서버는 방 생성 자체를 거부한다(config DEV_GATED_GAMES). 공개 주소는 /race
 if (/^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|lamtest/.test(location.hostname)) {
   MOBILE_GAMES.derby = {
-    name: '데리스', icon: 'ui-horse', path: '/race',
+    name: '데리스', icon: 'ui-horse', path: '/deris',
     nameKey: 'derbyUserName', createKey: 'pendingDerbyRoom', joinKey: 'pendingDerbyJoin'
   };
 }

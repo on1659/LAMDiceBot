@@ -122,7 +122,7 @@ function checkRunners(rv, lineup, tag) {
     // ── 브라우저 탭(있으면) ──
     let browser = null, page = null; const pageReveals = [], pageErrors = [];
     let playwright = null; try { playwright = require('playwright'); } catch (e) { playwright = null; }
-    const raceOk = await fetch(URL + '/race').then(r => r.ok).catch(() => false);
+    const raceOk = await fetch(URL + '/deris').then(r => r.ok).catch(() => false);
     if (raceOk && playwright) {
         browser = await playwright.chromium.launch();
         page = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
@@ -135,9 +135,9 @@ function checkRunners(rv, lineup, tag) {
         }));
         await page.goto(URL + '/');
         await page.evaluate(([r, n]) => { localStorage.setItem('derbyUserName', n); localStorage.setItem('pendingDerbyJoin', JSON.stringify({ roomId: r, userName: n, isPrivate: false })); }, [roomId, 'qa사람' + uniq]);
-        await page.goto(URL + '/race?joinRoom=true');
+        await page.goto(URL + '/deris?joinRoom=true');
         await wait(4000);
-    } else console.log('SKIP: 브라우저 부분 — ' + (!raceOk ? '/race 없음' : 'playwright 없음'));
+    } else console.log('SKIP: 브라우저 부분 — ' + (!raceOk ? '/deris 없음' : 'playwright 없음'));
 
     // ── B) 장거리 보통 경주 ──
     g1.emit('derby:start');

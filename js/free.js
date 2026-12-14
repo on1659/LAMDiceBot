@@ -37,7 +37,7 @@
         'spin-arena': '회전 칼날',
         deguri:   '데구리',
         dodong:   '둥둥라이더',
-        race:     '데리스'
+        deris:    '데리스'
     };
 
     // 게임 슬러그 → 공용 아이콘 id (css/ui-icons.css .ui-{id})
@@ -50,7 +50,7 @@
         'spin-arena': 'swords',
         deguri:   'paw',
         dodong:   'balloon',
-        race:     'horse'
+        deris:    'horse'
     };
 
     // 게임별 로딩 화면 바탕 — css/theme.css 의 --free-loading-* (라이트 = 게임 그라데이션, 다크 = 그 게임 페이지 바닥)
@@ -63,7 +63,7 @@
         'spin-arena': 'var(--free-loading-spin-arena)',
         deguri:   'var(--free-loading-deguri)',
         dodong:   'var(--free-loading-balloon)',
-        race:     'var(--free-loading-derby)'
+        deris:    'var(--free-loading-derby)'
     };
 
     // ─── gameType (서버 표기) → 게임 페이지 경로 / pendingJoin 키 ─────
@@ -76,7 +76,7 @@
         'spin-arena': '/spin-arena',
         'deguri':     '/deguri',   // gameType 은 deguri, 공개 경로는 /deguri(2026-09-29)
         'balloon':    '/dodong',   // gameType 은 balloon, 공개 경로는 /dodong(2026-10-21)
-        'derby':      '/race'      // 데리스 — gameType 은 derby, 공개 경로는 /race
+        'derby':      '/deris'     // 데리스 — gameType 은 derby, 공개 경로는 /deris
     };
     var PENDING_KEY_BY_TYPE = {
         'roulette':   'pendingRouletteJoin',
@@ -175,7 +175,7 @@
         'spin-arena': 'spin-arena',
         'deguri': 'deguri',
         'dodong': 'dodong',
-        'race': 'race'
+        'deris': 'deris'
     };
     var gameFromPath      = null;
     var shortcodeFromPath = null;
