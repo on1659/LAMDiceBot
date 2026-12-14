@@ -175,9 +175,9 @@ module.exports = (socket, io, ctx) => {
                 balloon: gameState.balloon
                     ? { phase: gameState.balloon.phase, picks: gameState.balloon.picks, round: gameState.balloon.round, history: gameState.balloon.history }
                     : undefined,
-                // 데리스: timeline / result / seed 마스킹 (C-20)
+                // 데리스: timeline / result / seed 마스킹 (C-20). 고르기는 출발 전까지 비밀 — 내 것만
                 derby: gameState.derby
-                    ? { phase: gameState.derby.phase, picks: gameState.derby.picks, round: gameState.derby.round, history: gameState.derby.history }
+                    ? { phase: gameState.derby.phase, picks: gameState.derby.picks && gameState.derby.picks[user.name] ? { [user.name]: gameState.derby.picks[user.name] } : {}, round: gameState.derby.round, history: gameState.derby.history }
                     : undefined,
                 deguri: gameState.deguri
                     ? { phase: gameState.deguri.phase, picks: gameState.deguri.picks, crowd: gameState.deguri.crowd, randomTrack: gameState.deguri.randomTrack !== false, round: gameState.deguri.round, history: gameState.deguri.history }
@@ -1310,10 +1310,11 @@ module.exports = (socket, io, ctx) => {
                     if (bl.phase !== 'playing') io.to(roomId).emit('balloon:rankVotesUpdated', { votes: { ...bl.rankVotes } });
                 }
             }
-            // 데리스: 퇴장한 사용자의 동물 선택 삭제 — socket/chat.js disconnect 와 짝(C-19)
-            if (gameState.derby && gameState.derby.picks && gameState.derby.picks[socket.userName] !== undefined) {
+            // 데리스: 퇴장한 사용자의 동물 선택·투표 삭제 — socket/chat.js disconnect 와 짝(C-19). 고르기는 비밀이라 내용 없이 알리고 클라가 제 몫을 다시 받는다
+            if (gameState.derby && ((gameState.derby.picks && gameState.derby.picks[socket.userName] !== undefined) || (gameState.derby.votes && gameState.derby.votes[socket.userName] !== undefined))) {
                 delete gameState.derby.picks[socket.userName];
-                if (gameState.derby.phase === 'idle') io.to(roomId).emit('derby:stateUpdated', { picks: { ...gameState.derby.picks } });
+                if (gameState.derby.votes) delete gameState.derby.votes[socket.userName];
+                if (gameState.derby.phase !== 'playing') io.to(roomId).emit('derby:stateUpdated', { refresh: true });
             }
             // 0명 leave 후 dead timer 방지는 endScenario 0명 가드(socket/bridge-cross.js)가 차단.
             // 일반 사용자 leaveRoom 시 timeout을 cleanup하면 진행 중 게임이 stuck하므로 손대지 않는다.

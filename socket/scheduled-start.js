@@ -67,7 +67,8 @@ const SUPPORTED_GAME_TYPES = {
     'roulette': './roulette',
     'horse-race': './horse',
     'deguri': './deguri',
-    'balloon': './balloon'   // 둥둥라이더 — 2026-10-19 실서버 베타 공개
+    'balloon': './balloon',  // 둥둥라이더 — 2026-10-19 실서버 베타 공개
+    'derby': './derby'       // 데리스 — 동점·당첨자 없음 재경기 자동 시작(테스트 서버 전용 게임)
 };
 
 function isSupported(gameType) {

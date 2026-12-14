@@ -207,6 +207,42 @@
 .derby-dialog__btn.is-kick { background: var(--btn-danger); }
 .derby-dialog__btn.is-cancel { background: var(--gray-100); color: var(--text-secondary); border: 1px solid var(--gray-300); }
 
+/* 결승선을 넘는 순간 머리 위 'N등'(js/derby-3d.js placeTags) — 당첨 등수는 빨강 */
+.drs-places { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.drs-places .pl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%) scale(.4); opacity: 0; font: 2.6cqw/1 'Black Han Sans', sans-serif; color: var(--dr-ink); background: var(--dr-gold); border: .3cqw solid var(--dr-ink); border-radius: 8px; padding: .4cqw .9cqw; white-space: nowrap; transition: transform .25s cubic-bezier(.2, 1.8, .4, 1), opacity .2s; }
+.drs-places .pl.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+.drs-places .pl.sel { background: var(--dr-seal); color: var(--dr-white); }
+@media (max-width: 760px) { .drs-places .pl { font-size: 4.4cqw; } }
+
+/* ─── 출전 동물·투표·경주 방식(js/derby.js renderPicker·renderVotes·renderMode) ─── */
+.derby-mode-chip { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--derby-500); color: var(--derby-600); background: var(--bg-white); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.deguri-creature-btn .derby-pick-plate { position: absolute; top: 6px; left: 6px; }
+.deguri-creature-btn.is-off { opacity: 0.6; }
+.derby-vote { margin-top: 12px; }
+.derby-vote-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+.derby-vote-title small { font-weight: 500; color: var(--text-muted); margin-left: 4px; }
+.derby-vote-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.derby-vote-btn { position: relative; flex: 1 1 0; min-width: 52px; width: auto; margin: 0; min-height: 40px; padding: 8px 6px; border-radius: 10px; border: 2px solid var(--deguri-wood-soft); background: var(--deguri-cream); color: var(--deguri-ink); font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: none; }
+.derby-vote-btn.selected { border-color: var(--deguri-gold-deep); background: var(--deguri-gold-soft); color: var(--deguri-gold-soft-ink); box-shadow: 0 0 0 3px var(--deguri-gold-ring); }
+.derby-vote-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.derby-vote-count { position: absolute; top: -7px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--deguri-accent); color: var(--horse-warning-btn-text); font-size: 11px; line-height: 18px; }
+.derby-names { margin-top: 10px; padding: 10px; background: var(--yellow-50); border-radius: 8px; }
+.derby-names-title { font-weight: bold; color: var(--red-400); margin-bottom: 8px; font-size: 13px; }
+.derby-names-title.is-done { color: var(--derby-600); }
+.derby-names-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.derby-mode-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.derby-mode-btn { flex: 1 1 0; width: auto; margin: 0; min-height: 44px; padding: 10px; border-radius: 10px; border: 2px solid var(--gray-300); background: var(--bg-white); color: var(--text-secondary); font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: none; }
+.derby-mode-btn.selected { border-color: var(--derby-500); background: rgba(var(--derby-500-rgb), 0.12); color: var(--derby-600); }
+.derby-mode-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.derby-result-outcome { margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--text-primary); text-align: center; line-height: 1.4; word-break: keep-all; }
+.derby-result-reason { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.derby-result-pickers { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+/* 모두 같은 동물 → 무작위로 다시 나눔 안내(경주 화면 위, 잠깐) */
+.derby-redist { position: absolute; left: 50%; top: 18%; z-index: 4; transform: translate(-50%, -10px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 18px; border-radius: 12px; background: rgba(var(--shadow-rgb), 0.78); color: var(--text-on-accent); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90%; }
+.derby-redist.on { opacity: 1; transform: translate(-50%, 0); }
+.derby-redist b { font-size: 18px; }
+.derby-redist span { font-size: 14px; }
+
 /* 폰 — 세로로 긴 칸. 칸 너비가 좁아 글·막대를 키운다(산삼 좁은 화면 값) */
 @media (max-width: 760px) {
     #deguriCanvasBox { aspect-ratio: 4 / 5; }

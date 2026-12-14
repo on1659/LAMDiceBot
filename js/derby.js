@@ -1,4 +1,4 @@
-/* 데리스(derby) 클라이언트 — 방 부트스트랩 + 동물 고르기 + 3D 재생 연결. docs/goal/deguri-race-3d.md
+/* 데리스(derby) 클라이언트 — 방 부트스트랩 + 출전 동물 고르기(비밀)·등수 투표·경주 방식 + 3D 재생 연결. docs/goal/deguri-race-3d.md
    js/balloon.js 를 줄여 옮겼다(상점·뽑기·하이라이트·PiP·예약·GIF 는 v1 범위 밖). 페이지 DOM id 는 데구리·둥둥라이더 것을 그대로 써서
    css/deguri.css·모바일 틀(js/mobile-game.js)이 같이 먹는다. 3D 화면은 js/derby-3d.js(ES 모듈, window.Derby3D).
    공정성: 결과는 100% 서버(socket/derby.js + derby-sim.js). 난수는 deviceId/tabId 생성에만. */
@@ -6,7 +6,10 @@
 // ─── 공유 상수 (socket/derby.js 와 같은 값) ───
 var DERBY_MIN_PLAYERS = 2;            // 서버가 stateUpdated.minPlayers 로 덮는다(로컬 개발 서버는 1)
 var DERBY_COUNTDOWN_MS = 1000;        // reveal.countdownMs 가 없을 때(socket/derby.js COUNTDOWN_MS 와 같은 값 — 3·2·1 은 3D 인트로 안에 있다)
-var DERBY_CREATURES = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon', 'rabbit', 'ribbonpig', 'cat', 'penguin'];
+var DERBY_CREATURE_NAMES = { hedgehog: '고슴도치', turtle: '거북이', panda: '판다', hamster: '햄스터', pufferfish: '복어', raccoon: '너구리', rabbit: '토끼', ribbonpig: '돼지', cat: '고양이', penguin: '펭귄' };   // socket/derby.js 와 같은 값
+var DERBY_MODE_NAMES = { long: '장거리', short: '단거리' };
+var REDIST_BANNER_MS = 3500;          // "모두 같아서 다시 나눴어요" 안내가 경주 화면 위에 떠 있는 시간
+var SCHEDULE_TICK_MS = 500;
 var ACTIVE_ROOM_KEY = 'derbyActiveRoom';
 var RESULT_NAME_MAX = 6;
 var REVEAL_SCROLL_RETRY_MS = 500;
@@ -50,7 +53,13 @@ var orderModuleInitialized = false;
 
 var derbyState = {
     phase: 'idle',      // idle | playing | finished
-    picks: {},          // { userName: creatureId }
+    picks: {},          // 내 고르기만 { 나: creatureId } — 남의 고르기는 출발 전까지 비밀(서버가 안 보낸다)
+    pickedUsers: [],    // 고른 사람 이름(무엇을 골랐는지는 없음)
+    votes: {},          // { userName: N } "N등 당첨" 투표(공개)
+    lineup: [],         // 이번 판 출전 동물(1번부터)
+    mode: 'long',       // 방장이 고른 경주 방식
+    rematch: false,     // 다음 판이 재경기(단거리)
+    scheduledStartAt: null,
     minPlayers: null,
     reveal: null,       // 마지막 reveal
     preview: null       // 대기 화면 { players }
@@ -281,14 +290,12 @@ function drawCreatureIcon(cv, id, col) {
 }
 var pickerIconTimer = null;
 function initPickerIcons() {
-    var btns = Array.prototype.slice.call(document.querySelectorAll('.deguri-creature-btn'));
-    btns.forEach(function (btn) { var ic = btn.querySelector('.deguri-creature-icon'); if (ic) drawCreatureIcon(ic, btn.getAttribute('data-creature'), 0); });
     if (pickerIconTimer || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     var section = document.getElementById('deguriPickSection');
     pickerIconTimer = setInterval(function () {
         if (document.hidden || (section && section.style.display === 'none')) return;
         var step = Math.floor(performance.now() / PICKER_ICON_MS);
-        btns.forEach(function (btn, i) {
+        Array.prototype.slice.call(document.querySelectorAll('.deguri-creature-btn')).forEach(function (btn, i) {
             var ic = btn.querySelector('.deguri-creature-icon'); if (!ic) return;
             drawCreatureIcon(ic, btn.getAttribute('data-creature'), PICKER_ICON_FRAMES[(step + i * 3) % PICKER_ICON_FRAMES.length]);
         });
@@ -311,14 +318,25 @@ function startDerby() {
         .then(function (ok) { if (ok) socket.emit('derby:start', { force: true }); });
 }
 function unpickedReadyNames() {
-    var picks = derbyState.picks || {};
-    return (readyUsers || []).filter(function (n) { return (currentUsers || []).some(function (u) { return u.name === n; }) && DERBY_CREATURES.indexOf(picks[n]) < 0; });
+    var picked = derbyState.pickedUsers || [];
+    return (readyUsers || []).filter(function (n) { return (currentUsers || []).some(function (u) { return u.name === n; }) && picked.indexOf(n) < 0; });
 }
+function amReady() { return (readyUsers || []).indexOf(currentUser) >= 0; }
+// 고르기·투표 — 준비한 사람만. 같은 걸 다시 누르면 취소(서버가 판정)
 function pickCreature(id) {
-    if (DERBY_CREATURES.indexOf(id) < 0) return;
+    if ((derbyState.lineup || []).indexOf(id) < 0) return;
     if (derbyState.phase === 'playing' || isDerbyActive) { showCustomAlert('경주 중에는 동물을 고를 수 없어요.', 'warning'); return; }
+    if (!amReady()) { showCustomAlert('먼저 준비를 해주세요!', 'warning'); return; }
     socket.emit('derby:pick', { creatureId: id });
 }
+function voteRank(rank) {
+    if (derbyState.phase === 'playing' || isDerbyActive) return;
+    if (!amReady()) { showCustomAlert('먼저 준비를 해주세요!', 'warning'); return; }
+    socket.emit('derby:vote', { rank: rank });
+}
+function setDerbyMode(mode) { if (isHost && DERBY_MODE_NAMES[mode]) socket.emit('derby:setMode', { mode: mode }); }
+window.voteRank = voteRank;
+window.setDerbyMode = setDerbyMode;
 function toggleDerbyFullscreen() {
     var box = document.getElementById('deguriCanvasBox');
     if (!box) return;
@@ -358,35 +376,73 @@ function updateStartButton() {
         startBtn.innerHTML = '<i class="mi mi-paw"></i> ' + (rc < minP ? '경주 시작 (' + minP + '명 이상 준비)' : '경주 시작');
     }
 }
-function renderPickStatus() {
-    var picks = derbyState.picks || {};
-    var counts = {};
-    Object.keys(picks).forEach(function (name) { counts[picks[name]] = (counts[picks[name]] || 0) + 1; });
-    var locked = derbyState.phase === 'playing' || isDerbyActive;
-    document.querySelectorAll('.deguri-creature-btn').forEach(function (btn) {
-        var id = btn.getAttribute('data-creature');
-        btn.classList.toggle('selected', picks[currentUser] === id);
-        var badge = btn.querySelector('.pick-count');
-        if (!badge) { badge = document.createElement('span'); badge.className = 'pick-count'; btn.appendChild(badge); }
-        badge.textContent = counts[id] ? counts[id] + '명' : '';
-        badge.style.display = counts[id] ? '' : 'none';
+// 출전 동물 버튼(번호판·그림·이름) — 내 것만 표시. 남이 무엇을 골랐는지는 출발 전까지 모른다(고른 사람 이름만)
+function renderPicker(locked) {
+    var box = document.getElementById('deguriPicker');
+    if (!box) return;
+    var lineup = derbyState.lineup || [], mine = (derbyState.picks || {})[currentUser];
+    var key = lineup.join(',');
+    if (box.dataset.key !== key) {
+        box.dataset.key = key;
+        var colors = (window.Derby3D && window.Derby3D.PLATE_COLORS) || null;
+        box.innerHTML = lineup.map(function (c, i) {
+            var bg = colors ? ' style="background:' + colors[i % colors.length] + '"' : '';
+            return '<button type="button" class="deguri-creature-btn" data-creature="' + c + '" onclick="pickCreature(\'' + c + '\')"><span class="derby-plate derby-pick-plate"' + bg + '>' + (i + 1) + '</span><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>' + escapeHtml(DERBY_CREATURE_NAMES[c] || c) + '</span></button>';
+        }).join('');
+        box.querySelectorAll('.deguri-creature-btn').forEach(function (btn) { var ic = btn.querySelector('.deguri-creature-icon'); if (ic) drawCreatureIcon(ic, btn.getAttribute('data-creature'), 0); });
+    }
+    var off = locked || !amReady();
+    box.querySelectorAll('.deguri-creature-btn').forEach(function (btn) {
+        btn.classList.toggle('selected', mine === btn.getAttribute('data-creature'));
+        btn.classList.toggle('is-off', off);
         btn.disabled = locked;
     });
-    var status = document.getElementById('deguriPickStatus');
-    if (status) status.textContent = locked ? '경주 중에는 바꿀 수 없어요' : '';
-    var notPickedSection = document.getElementById('notPickedSection');
-    var notPickedList = document.getElementById('notPickedList');
-    if (notPickedSection && notPickedList) {
-        var unpickedNow = locked ? [] : unpickedReadyNames();
-        notPickedList.innerHTML = '';
-        unpickedNow.sort(function (a, b) { return a.localeCompare(b, 'ko'); }).forEach(function (name) {
-            var tag = document.createElement('div');
-            tag.className = 'not-rolled-tag';
-            tag.textContent = name + (name === currentUser ? ' (나)' : '');
-            notPickedList.appendChild(tag);
-        });
-        notPickedSection.style.display = unpickedNow.length ? 'block' : 'none';
+}
+// "N등 당첨" 투표 — 표 수는 모두에게 보인다(경마와 같이). 아무도 안 하면 고른 동물 중 꼴등
+function renderVotes(locked) {
+    var box = document.getElementById('derbyVoteRow');
+    if (!box) return;
+    var n = (derbyState.lineup || []).length, votes = derbyState.votes || {}, mine = votes[currentUser], counts = {};
+    Object.keys(votes).forEach(function (k) { counts[votes[k]] = (counts[votes[k]] || 0) + 1; });
+    var html = '';
+    for (var r = 1; r <= n; r++) {
+        html += '<button type="button" class="derby-vote-btn' + (mine === r ? ' selected' : '') + '" onclick="voteRank(' + r + ')"' + (locked ? ' disabled' : '') + '>' + (r === n ? '꼴등' : r + '등') +
+            (counts[r] ? '<span class="derby-vote-count">' + counts[r] + '</span>' : '') + '</button>';
     }
+    box.innerHTML = html;
+}
+function renderMode() {
+    var mode = derbyState.mode || 'long';
+    var chip = document.getElementById('derbyModeChip');
+    if (chip) chip.textContent = derbyState.rematch ? '다음 판: 단거리 재경기' : DERBY_MODE_NAMES[mode];
+    document.querySelectorAll('.derby-mode-btn').forEach(function (b) {
+        b.classList.toggle('selected', b.getAttribute('data-mode') === mode);
+        b.disabled = derbyState.phase === 'playing' || isDerbyActive;
+    });
+}
+function renderNameList(sectionId, listId, names) {
+    var sec = document.getElementById(sectionId), list = document.getElementById(listId);
+    if (!sec || !list) return;
+    list.innerHTML = '';
+    names.slice().sort(function (a, b) { return a.localeCompare(b, 'ko'); }).forEach(function (name) {
+        var tag = document.createElement('div');
+        tag.className = 'not-rolled-tag';
+        tag.textContent = name + (name === currentUser ? ' (나)' : '');
+        list.appendChild(tag);
+    });
+    sec.style.display = names.length ? 'block' : 'none';
+}
+function renderPickStatus() {
+    var locked = derbyState.phase === 'playing' || isDerbyActive;
+    renderPicker(locked);
+    renderVotes(locked);
+    renderMode();
+    var status = document.getElementById('deguriPickStatus');
+    if (status) status.textContent = locked ? '경주 중에는 바꿀 수 없어요' : (!amReady() ? '준비하면 동물을 고를 수 있어요' : '');
+    var picked = locked ? [] : (derbyState.pickedUsers || []).filter(function (n) { return (readyUsers || []).indexOf(n) >= 0; });
+    renderNameList('pickedSection', 'pickedList', picked);
+    renderNameList('notPickedSection', 'notPickedList', locked ? [] : unpickedReadyNames());
+    withDerby3D(function (D) { if (D.setMyPick) D.setMyPick((derbyState.picks || {})[currentUser] || ''); });
 }
 function setGameStatus(text, cls, icon) {
     var el = document.getElementById('gameStatus');
@@ -460,37 +516,41 @@ window.replayRace = replayRace;
 
 // ── 결과 카드 (gameEnd). 순위 줄 동물·번호판은 reveal.players 에서 주인 이름으로 찾는다 ──
 function resultShortName(name) { var chars = Array.from(String(name || '')); return chars.length > RESULT_NAME_MAX ? chars.slice(0, RESULT_NAME_MAX).join('') + '…' : chars.join(''); }
-function resultPlayerFor(owner) {
-    var rv = derbyState.reveal; if (!rv || !rv.players) return null;
-    return rv.players.filter(function (p) { return p.owner === owner; })[0] || null;
-}
-function plateHtml(p) {
-    if (!p) return '';
+function plateHtml(idx) {
     var colors = (window.Derby3D && window.Derby3D.PLATE_COLORS) || null;
-    var bg = colors ? colors[(p.colorIdx || 0) % colors.length] : '';
-    return '<span class="derby-plate"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + ((p.idx != null ? p.idx : 0) + 1) + '</span>';
+    var bg = colors ? colors[idx % colors.length] : '';
+    return '<span class="derby-plate"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + (idx + 1) + '</span>';
 }
+// 결과 한 줄 — 당첨(한 명) · 동점(재경기) · 그 등수를 아무도 안 고름(재경기)
+function outcomeText(d) {
+    var w = d.winners || [];
+    if (d.outcome === 'single') return '당첨: ' + w[0];
+    if (d.outcome === 'tie') return '동점! ' + w.join(', ') + ' — 단거리 재경기';
+    if (d.outcome === 'none') return '당첨자가 없어요';
+    return '';
+}
+// 결과 카드: 당첨 등수·이유, 당첨자, 동물 순위(번호·그림·이름·고른 사람 — 이제 공개)
 function showResultOverlay(data) {
     var box = document.getElementById('resultRankings');
     if (box) {
-        var html = '';
-        var win = data.selected ? resultPlayerFor(data.selected) : null;
-        if (data.selected) {
-            html += '<div class="deguri-result-selected">' + (win ? '<canvas class="deguri-result-sprite" width="112" height="112" data-creature="' + escapeHtml(win.creature) + '" aria-hidden="true"></canvas>' : '') +
-                '<div class="deguri-result-selected-name"><i class="mi mi-target"></i> 당첨자: <span title="' + escapeHtml(data.selected) + '">' + escapeHtml(resultShortName(data.selected)) + '</span> <small>(꼴등)</small></div></div>';
-        } else html += '<div class="deguri-result-selected">당첨자가 없습니다</div>';
         var rk = (data.rankings || []).slice().sort(function (a, b) { return a.rank - b.rank; });
+        var target = rk.filter(function (r) { return r.rank === data.targetRank; })[0];
+        var html = '<div class="deguri-result-selected">' + (target ? '<canvas class="deguri-result-sprite" width="112" height="112" data-creature="' + escapeHtml(target.creature) + '" aria-hidden="true"></canvas>' : '') +
+            '<div class="deguri-result-selected-name"><i class="mi mi-target"></i> ' + (data.targetRank ? data.targetRank + '등 당첨' : '') + '</div>' +
+            '<div class="derby-result-outcome">' + escapeHtml(outcomeText(data)) + '</div>' +
+            (data.reason ? '<div class="derby-result-reason">' + escapeHtml(data.reason) + '</div>' : '') + '</div>';
         if (rk.length) {
             html += '<ol class="deguri-result-ranks">' + rk.map(function (r) {
-                var isSelected = r.name === data.selected, isMe = r.name === currentUser, isLast = r.rank === rk.length;
-                var rb = resultPlayerFor(r.name);
-                return '<li class="' + (isSelected ? 'is-winner' : '') + (isMe ? ' is-me' : '') + '"><span class="rk">' + (isLast ? '꼴찌' : r.rank + '위') + '</span>' +
-                    plateHtml(rb) +
-                    (rb ? '<canvas class="deguri-result-icon" width="56" height="56" data-creature="' + escapeHtml(rb.creature) + '" aria-hidden="true"></canvas>' : '') +
-                    '<b title="' + escapeHtml(r.name) + '">' + escapeHtml(resultShortName(r.name)) + '</b>' + (isMe ? '<span class="me">(나)</span>' : '') +
-                    (isSelected ? '<i class="mi mi-target"></i>' : '') + '</li>';
+                var isTarget = r.rank === data.targetRank, pk = r.pickers || [], isMe = pk.indexOf(currentUser) >= 0;
+                return '<li class="' + (isTarget ? 'is-winner' : '') + (isMe ? ' is-me' : '') + '"><span class="rk">' + (r.rank === rk.length && rk.length > 1 ? '꼴찌' : r.rank + '등') + '</span>' +
+                    plateHtml(r.gate != null ? r.gate : r.idx) +
+                    '<canvas class="deguri-result-icon" width="56" height="56" data-creature="' + escapeHtml(r.creature) + '" aria-hidden="true"></canvas>' +
+                    '<b>' + escapeHtml(r.name) + '</b><span class="derby-result-pickers" title="' + escapeHtml(pk.join(', ')) + '">' + escapeHtml(pk.map(resultShortName).join(', ')) + '</span>' +
+                    (isTarget ? '<i class="mi mi-target"></i>' : '') + '</li>';
             }).join('') + '</ol>';
         }
+        var bench = (derbyState.reveal && derbyState.reveal.bench) || [];
+        if (bench.length) html += '<div class="derby-result-reason">안 고른 동물은 안 달렸어요: ' + bench.map(function (b) { return escapeHtml(b.owner); }).join(', ') + '</div>';
         box.innerHTML = html;
         box.querySelectorAll('canvas[data-creature]').forEach(function (cv) { drawCreatureIcon(cv, cv.getAttribute('data-creature'), 0); });
     }
@@ -506,7 +566,8 @@ function renderHistory(history) {
     var html = '';
     for (var i = history.length - 1; i >= 0; i--) {
         var h = history[i];
-        html += '<div class="derby-history-row"><span>' + h.round + '판</span><b><i class="mi mi-target"></i> ' + escapeHtml(h.selected || '-') + '</b></div>';
+        var txt = h.outcome === 'single' ? (h.winners || [])[0] : h.outcome === 'tie' ? '동점 ' + (h.winners || []).join(', ') : '당첨 없음';
+        html += '<div class="derby-history-row"><span>' + h.round + '판 · ' + (h.targetRank || '-') + '등</span><b><i class="mi mi-target"></i> ' + escapeHtml(txt || '-') + '</b></div>';
     }
     list.innerHTML = html;
 }
@@ -568,7 +629,7 @@ socket.on('roomJoined', function (data) {
     if (data.gameState && data.gameState.derby) {
         var dg = data.gameState.derby;
         derbyState.phase = dg.phase || 'idle';
-        derbyState.picks = dg.picks || {};
+        derbyState.picks = dg.picks || {};   // 서버가 내 것만 준다
         localHistory = dg.history || [];
         renderHistory(localHistory);
         renderPickStatus();
@@ -583,7 +644,7 @@ socket.on('roomJoined', function (data) {
         } else if (dg.phase === 'finished') {
             var lastEntry = localHistory.length ? localHistory[localHistory.length - 1] : null;
             setGameStatus('');
-            if (lastEntry && lastEntry.selected) showResultOverlay({ selected: lastEntry.selected, rankings: [] });
+            if (lastEntry && lastEntry.outcome) showResultOverlay({ targetRank: lastEntry.targetRank, winners: lastEntry.winners, outcome: lastEntry.outcome, rankings: [] });
             showAfterRace(true);
         }
     }
@@ -702,7 +763,7 @@ socket.on('updateUsers', function (data) {
         if (typeof RankingModule !== 'undefined') RankingModule.setHost(isHost);
         var hostControls = document.getElementById('hostControls');
         if (hostControls) hostControls.style.display = isHost ? 'block' : 'none';
-        if (derbyState.phase === 'finished') showAfterRace(true);
+        if (derbyState.phase === 'finished') showAfterRace(!derbyState.scheduledStartAt);
     }
     if (typeof ChatModule !== 'undefined' && ChatModule.updateConnectedUsers) ChatModule.updateConnectedUsers(userArray);
     renderUsersList(userArray);
@@ -715,7 +776,7 @@ socket.on('hostDelegated', function (data) {
     var hostControls = document.getElementById('hostControls');
     if (hostControls) hostControls.style.display = isHost ? 'block' : 'none';
     updateStartButton();
-    if (derbyState.phase === 'finished') showAfterRace(true);
+    if (derbyState.phase === 'finished') showAfterRace(!derbyState.scheduledStartAt);
     if (!wasHost && isHost) showCustomAlert('호스트 권한을 받았습니다!', 'success');
 });
 socket.on('roomDeleted', function (data) { showCustomAlert((data && data.message) || '방이 삭제되었습니다.', 'info'); leaveToLobby(1500); });
@@ -753,7 +814,14 @@ socket.on('derby:error', function (message) { showCustomAlert(typeof message ===
 function showsLineup() { return (derbyState.phase === 'idle' && !isDerbyActive) || !derbyState.reveal; }
 socket.on('derby:stateUpdated', function (data) {
     if (!data) return;
-    derbyState.picks = data.picks || {};
+    if (data.refresh) { if (derbyState.phase !== 'playing') socket.emit('derby:requestState'); return; }   // 누가 나갔다 — 내 몫을 다시 받는다
+    derbyState.picks = data.picks || {};          // 내 것만(비밀)
+    derbyState.pickedUsers = data.pickedUsers || [];
+    derbyState.votes = data.votes || {};
+    if (Array.isArray(data.lineup)) derbyState.lineup = data.lineup;
+    if (data.mode) derbyState.mode = data.mode;
+    derbyState.rematch = !!data.rematch;
+    if (data.scheduledStartAt) setSchedule(data.scheduledStartAt);
     if (typeof data.minPlayers === 'number') derbyState.minPlayers = data.minPlayers;
     var previewChanged = data.preview !== undefined;
     if (previewChanged) derbyState.preview = data.preview;
@@ -763,7 +831,6 @@ socket.on('derby:stateUpdated', function (data) {
     }
     renderPickStatus();
     updateStartButton();
-    if (!previewChanged && derbyState.phase !== 'playing') socket.emit('derby:requestState');   // 나간 사람 정리(picks 만) — 대기 줄을 다시 받는다
     if (previewChanged && showsLineup() && !replaying) showLineup();
 });
 // reveal → 4초 카운트다운 포함 재생. 결과 카드는 gameEnd(서버 타이머)에서
@@ -783,20 +850,52 @@ socket.on('derby:reveal', function (data) {
     updateStartButton();
     var dragHint = document.getElementById('dragHint');
     if (dragHint) dragHint.style.display = 'none';
-    setGameStatus('');
+    // 이번 판 규칙 한 줄(경마 룰렛 결과 자리): 당첨 등수와 이유. 모두 같아서 다시 나눴으면 그것도
+    var r = data.result || {};
+    var mine = (data.players || []).filter(function (p) { return (p.pickers || []).indexOf(currentUser) >= 0; })[0];
+    setGameStatus((data.mode === 'short' ? '단거리' : '장거리') + (r.rematch ? ' 재경기' : '') + ' · ' + (r.targetRank ? r.targetRank + '등 당첨' : '') + (r.reason ? ' — ' + r.reason : '') +
+        (r.redistributed ? ' · 모두 같은 동물이라 무작위로 다시 나눴어요' + (mine ? ' (내 동물: ' + (mine.gate + 1) + '번 ' + mine.owner + ')' : '') : ''), 'active', 'target');
+    if (r.redistributed) showRedistBanner(mine);
     withDerby3D(function (D) { D.setMe(currentUser); D.playReveal(data, startAt); });
     revealStage();
 });
+// 모두 같은 동물 → 무작위로 다시 나눔: 경주 화면 위에 잠깐 알린다(왜 내 동물이 바뀌었는지)
+var redistTimer = null;
+function showRedistBanner(mine) {
+    var el = document.getElementById('derbyRedistBanner');
+    if (!el) return;
+    el.innerHTML = '<b>모두 같은 동물을 골랐어요</b><span>무작위로 다시 나눴어요' + (mine ? ' — 내 동물: ' + (mine.gate + 1) + '번 ' + escapeHtml(mine.owner) : '') + '</span>';
+    el.classList.add('on');
+    clearTimeout(redistTimer);
+    redistTimer = setTimeout(function () { el.classList.remove('on'); }, REDIST_BANNER_MS);
+}
+// 재경기 자동 시작 카운트다운(socket/scheduled-start.js scheduledStartUpdated)
+var scheduleTimer = null;
+function setSchedule(at) {
+    derbyState.scheduledStartAt = at || null;
+    clearInterval(scheduleTimer); scheduleTimer = null;
+    // 재경기를 기다리는 동안엔 '경주 뒤' 줄을 접는다 — 폰 틀(js/mobile-game.js)이 그 줄을 보고 결과 화면으로 여겨 동물 고르기를 숨긴다
+    if (derbyState.phase === 'finished' && !isDerbyActive) showAfterRace(!at);
+    if (!at) { if (derbyState.phase !== 'playing') setGameStatus(''); return; }
+    var tick = function () {
+        var left = Math.ceil((derbyState.scheduledStartAt - Date.now()) / 1000);
+        if (left < 0 || derbyState.phase === 'playing') { clearInterval(scheduleTimer); scheduleTimer = null; return; }
+        setGameStatus('단거리 재경기 ' + left + '초 뒤 자동 시작 — 동물을 고르세요(안 고르면 자동)', 'active', 'clock');
+    };
+    tick();
+    scheduleTimer = setInterval(tick, SCHEDULE_TICK_MS);
+}
+socket.on('scheduledStartUpdated', function (data) { setSchedule(data && data.scheduledStartAt); });
 socket.on('derby:gameEnd', function (data) {
     derbyState.phase = 'finished';
     isDerbyActive = false;
     if (document.body) document.body.classList.remove('race-running');
-    localHistory.push({ round: data.round, selected: data.selected });
+    localHistory.push({ round: data.round, targetRank: data.targetRank, winners: data.winners, outcome: data.outcome });
     renderHistory(localHistory);
-    setGameStatus('');
+    if (!derbyState.scheduledStartAt) setGameStatus('');
     showResultOverlay(data);
     showStage(false);
-    showAfterRace(true);
+    showAfterRace(!derbyState.scheduledStartAt);
     renderPickStatus();
     updateStartButton();
 });
@@ -817,7 +916,6 @@ socket.on('derby:roundReset', function () {
     derbyState.phase = 'idle';
     derbyState.reveal = null;
     isDerbyActive = false;
-    readyUsers = [];
     if (document.body) document.body.classList.remove('race-running');
     withDerby3D(function (D) { D.stop(); });
     showStage(false);

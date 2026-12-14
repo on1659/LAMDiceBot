@@ -42,7 +42,10 @@ const V = {
     item: { reach: 0.6, wind: 0.55, fly: 0.45, roll: 1, turns: 2.5, trapLife: 9, boostT: 1.8 },
     spurt: 0.22, phase: [0.3, 0.68],
     skipFx: 1.5,          // 이보다 오래 지난 사건은 도장·번쩍임 없이 상태만(늦은 탭이 따라붙을 때)
-    castHold: 4.2         // 자막이 남는 초
+    castHold: 4.2,        // 자막이 남는 초
+    // 결승선 위 높은 대각선: 안쪽 잔디(바깥은 관중석 지붕)에서 결승선 앞뒤를 내려다본다. pos = [결승선에서 앞 m, 레인 m(음수 = 안쪽), 높이]
+    // shortM = 단거리는 선두가 결승 이만큼(m) 앞에서부터 이 화면, hold = 마지막 동물이 들어온 뒤 이 초만큼 그대로
+    finCam: { pos: [1, -10, 9], look: [1.5, 1, -1.2], fov: 46, shortM: 30, hold: 1.6 }
 };
 const CYCLE = ['side', 'front', 'side', 'high', 'side', 'back'];
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
@@ -61,9 +64,10 @@ let stage = null, stageNL = 0, paintSky = null, sun = null;
 let assets = null;
 const speciesFiles = new Map();
 let runners = [];
+let bench = [];              // 아무도 안 고른 동물(달리지 않음)
 let mode = 'empty';          // empty | lineup | show
 let SH = null;               // 지금 재생하는 판
-let me = '', finishCb = null, buildToken = 0;
+let me = '', myPick = '', finishCb = null, buildToken = 0;
 let lastNow = 0, clock = 0;
 const fpsLog = { frames: 0, since: 0, fps: 0 };
 const hud = {};
@@ -248,19 +252,21 @@ function numSprite(R, mine) {
     g.fillStyle = '#2a1f14'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
     g.fillStyle = PLATE_COLORS[R.colorIdx % 12]; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.fill();
     if (mine) { g.strokeStyle = '#e0a82e'; g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.stroke(); }
-    g.fillStyle = PLATE_INK[R.colorIdx % 12]; g.font = "bold 34px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(R.i + 1, 32, 35);
+    g.fillStyle = PLATE_INK[R.colorIdx % 12]; g.font = "bold 34px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(R.no, 32, 35);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex(c), depthTest: false, sizeAttenuation: false, transparent: true }));
     s.scale.set(0.032, 0.032, 1); s.renderOrder = 5; return s;
 }
+// 이름표 = 동물 이름 + 고른 사람(출발 뒤에만 공개된다 — 대기 줄엔 pickers 가 없다)
+function whoText(R) { return R.pickers && R.pickers.length ? R.pickers.join(', ') : ''; }
 function nameSprite(R) {
-    const c = document.createElement('canvas'); c.width = 320; c.height = 64; const g = c.getContext('2d');
-    g.font = "34px 'Black Han Sans',sans-serif"; const name = shortName(R.owner, 7), w = Math.min(316, 80 + g.measureText(name).width + 18);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
+    g.font = "34px 'Black Han Sans',sans-serif"; const who = whoText(R), name = shortName(R.owner, 7) + (who ? ' · ' + shortName(who, 14) : ''), w = Math.min(508, 80 + g.measureText(name).width + 18);
     g.fillStyle = '#2a1f14'; g.fillRect(20, 8, w - 20, 48); g.fillStyle = '#efe3c6'; g.fillRect(24, 12, w - 28, 40);
     g.fillStyle = '#2a1f14'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = PLATE_COLORS[R.colorIdx % 12]; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.fill();
-    g.font = "bold 34px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PLATE_INK[R.colorIdx % 12]; g.fillText(R.i + 1, 32, 35);
+    g.font = "bold 34px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PLATE_INK[R.colorIdx % 12]; g.fillText(R.no, 32, 35);
     g.fillStyle = '#2a1f14'; g.font = "34px 'Black Han Sans',sans-serif"; g.textAlign = 'left'; g.fillText(name, 70, 35);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex(c), depthTest: false, sizeAttenuation: false, opacity: 0, transparent: true }));
-    s.scale.set(0.25, 0.05, 1); s.center.set(32 / 320, 0.5); s.renderOrder = 5; return s;
+    s.scale.set(0.4, 0.05, 1); s.center.set(32 / 512, 0.5); s.renderOrder = 5; return s;
 }
 function makeStars() {
     const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe066, depthTest: false, side: THREE.DoubleSide });
@@ -278,7 +284,9 @@ function makeRunner(spec, file, gear, info) {
     piv.position.y = top * 0.45; g.add(piv); piv.add(actor.model); actor.model.position.y = -top * 0.45;   // 구를 때 몸 가운데를 축으로
     scene.add(g);
     const R = {
-        i: info.i, owner: info.owner, creature: spec.id, colorIdx: info.colorIdx, dim: !!info.dim,
+        // gate = 출발 칸(출전 번호 0부터), no = 번호판 숫자. 계산 순번 i 와 다를 수 있다(안 고른 동물은 달리지 않아 빠진다)
+        i: info.i, gate: info.gate != null ? info.gate : info.i, no: (info.gate != null ? info.gate : info.i) + 1, bench: !!info.bench,
+        owner: info.owner, creature: spec.id, colorIdx: info.colorIdx, dim: !!info.dim, pickers: info.pickers || null, pk: (info.pickers || []).join(','),
         spec, actor, g, piv, model: actor.model, top, pose: makeMotion(actor.model, spec.id, info.i),
         head: actor.model.getObjectByName('Head'), jets: [jet(), jet()], ghosts: [], face: ''
     };
@@ -297,22 +305,26 @@ function disposeRunner(R) {
 }
 function markMe() {
     for (const R of runners) {
-        const mine = !!me && R.owner === me;
+        // 내 동물: 출발 뒤엔 고른 사람 목록, 대기 줄엔 내가 고른 동물(서버가 나에게만 알려 준다), 사람 이름표 미리보기(개발 도구)는 주인 이름
+        const mine = R.pickers ? !!me && R.pickers.includes(me) : myPick ? R.creature === myPick : !!me && R.owner === me;
         if (R.mine !== mine) { R.mine = mine; R.g.remove(R.tag); R.tag.material.map.dispose(); R.tag = numSprite(R, mine); R.tag.position.y = R.top + 0.42; R.g.add(R.tag); }
         R.arrow.visible = mine;
     }
 }
 
-// list: [{i, owner, creature, colorIdx, dim}] — 같은 자리·같은 동물·같은 주인이면 그대로 둔다
-async function setRunners(list) {
+// list: [{i, gate, owner, creature, colorIdx, dim, pickers}] — 같은 자리·같은 동물·같은 주인이면 그대로 둔다.
+// benchList: 아무도 안 고른 동물 [{gate, owner, creature, colorIdx}] — 경주 내내 출발문에 앉아 있다(경마 unbetted_stop)
+async function setRunners(list, benchList = []) {
     const token = ++buildToken;
     const gear = await loadAssets();
-    await Promise.all([...new Set(list.map(p => p.creature))].map(loadSpecies));
+    await Promise.all([...new Set(list.concat(benchList).map(p => p.creature))].map(loadSpecies));
     if (token !== buildToken) return false;
-    const keep = new Map(runners.map(r => [r.i + '|' + r.creature + '|' + r.owner, r]));
-    const next = [];
-    for (const info of list) {
-        const key = info.i + '|' + info.creature + '|' + info.owner;
+    const keyOf = r => (r.bench ? 'b' : '') + r.i + '|' + r.gate + '|' + r.creature + '|' + r.owner;
+    const keep = new Map(runners.concat(bench).map(r => [keyOf(r), r]));
+    const next = [], nextBench = [];
+    for (const info of list.concat(benchList.map((b, k) => ({ ...b, i: 100 + k, bench: true })))) {
+        if (info.gate == null) info.gate = info.i;
+        const key = keyOf(info);
         let R = keep.get(key);
         if (R) keep.delete(key);
         else {
@@ -321,10 +333,13 @@ async function setRunners(list) {
             R.face = portrait(R);
         }
         R.dim = !!info.dim; R.mine = undefined;
-        next.push(R);
+        const pk = (info.pickers || []).join(',');
+        if (R.pk !== pk) { R.pk = pk; R.pickers = info.pickers || null; R.g.remove(R.name); R.name.material.map.dispose(); R.name = nameSprite(R); R.name.position.y = R.top + 0.42; R.g.add(R.name); }
+        R.g.visible = true;
+        (info.bench ? nextBench : next).push(R);
     }
     for (const R of keep.values()) disposeRunner(R);
-    runners = next;
+    runners = next; bench = nextBench;
     markMe();
     ensureStage(C.laneCount(runners.length));
     bakeCrowd();
@@ -439,7 +454,7 @@ function buildHud(root) {
         '<div class="drs-chips"></div><div class="drs-cast"><span class="ln"></span></div>' +
         '<div class="drs-stamp"></div><div class="drs-count"></div>' +
         '<div class="drs-intro"><div class="in"><span class="a"></span><span class="b"></span><span class="c"></span></div></div>' +
-        '<div class="drs-tags"></div>' +
+        '<div class="drs-tags"></div><div class="drs-places"></div>' +
         '<div class="drs-cut"><div class="dim"></div><div class="slab"></div><div class="streak"></div><div class="por"></div><div class="who"></div><div class="nm"></div></div>' +
         '<div class="drs-flash"></div><div class="drs-dip"></div>' +
         '<div class="drs-board"><div class="wrap"><div class="led"><h2></h2><span class="kak">확정</span><div class="rows"></div></div><div class="pay"><span class="res"></span></div></div></div>';
@@ -447,14 +462,14 @@ function buildHud(root) {
     const q = s => L.querySelector(s);
     Object.assign(hud, { root: L, rush: q('.drs-rush'), hush: q('.drs-hush'), lbx: q('.drs-lbx'), bar: q('.drs-bar'), rn: q('.drs-bar .rn'), trk: q('.trk'), left: q('.drs-bar .left'),
         band: q('.drs-band'), chips: q('.drs-chips'), cast: q('.drs-cast'), ln: q('.drs-cast .ln'), stamp: q('.drs-stamp'), count: q('.drs-count'), intro: q('.drs-intro'),
-        tags: q('.drs-tags'), cut: q('.drs-cut'), flash: q('.drs-flash'), dip: q('.drs-dip'), board: q('.drs-board'), rows: q('.drs-board .rows'), kak: q('.drs-board .kak'),
+        tags: q('.drs-tags'), places: q('.drs-places'), placeEl: [], cut: q('.drs-cut'), flash: q('.drs-flash'), dip: q('.drs-dip'), board: q('.drs-board'), rows: q('.drs-board .rows'), kak: q('.drs-board .kak'),
         pay: q('.drs-board .pay'), res: q('.drs-board .res'), bTitle: q('.drs-board h2'), chipEl: [], dotEl: [] });
 }
 const on = (e, v) => e.classList.toggle('on', !!v);
 function hudReset() {
     for (const k of ['rush', 'hush', 'lbx', 'bar', 'band', 'chips', 'cast', 'cut', 'board', 'pay', 'kak']) on(hud[k], false);
     hud.stamp.className = 'drs-stamp'; hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro';
-    hud.dip.style.transition = 'none'; hud.dip.style.opacity = 0; hud.flash.style.opacity = 0; hud.tags.innerHTML = ''; hud.tags.dataset.key = ''; hud.ln.innerHTML = '';
+    hud.dip.style.transition = 'none'; hud.dip.style.opacity = 0; hud.flash.style.opacity = 0; hud.tags.innerHTML = ''; hud.tags.dataset.key = ''; hud.ln.innerHTML = ''; hud.places.innerHTML = ''; hud.placeEl = [];
 }
 function hudBuildRace() {
     const N = runners.length;
@@ -465,9 +480,10 @@ function hudBuildRace() {
     hud.root.style.setProperty('--chip', hud.cw + 'cqw');
     runners.forEach(R => {
         const ink = PLATE_INK[R.colorIdx % 12], bg = PLATE_COLORS[R.colorIdx % 12];
-        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<div class="face" style="background-image:url(${R.face})"></div><span class="rk"></span><span class="plate no" style="background:${bg};color:${ink}">${R.i + 1}</span><div class="hp"><i></i></div><span class="st"></span>`);
+        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<div class="face" style="background-image:url(${R.face})"></div><span class="rk"></span><span class="plate no" style="background:${bg};color:${ink}">${R.no}</span><div class="hp"><i></i></div><span class="st"></span>`);
         hud.chips.append(c); hud.chipEl[R.i] = c;
-        const d = el('span', 'dot' + (R.mine ? ' me' : '')); d.style.background = bg; d.style.color = ink; d.textContent = R.i + 1; hud.trk.append(d); hud.dotEl[R.i] = d;
+        const pe = el('span', 'pl'); hud.places.append(pe); hud.placeEl[R.i] = pe;
+        const d = el('span', 'dot' + (R.mine ? ' me' : '')); d.style.background = bg; d.style.color = ink; d.textContent = R.no; hud.trk.append(d); hud.dotEl[R.i] = d;
     });
 }
 let castTimer = 0;
@@ -488,7 +504,7 @@ function flash(a = 0.7) { const f = hud.flash; f.style.transition = 'none'; f.st
 function cutin(i, name) {
     const R = SH.byIdx[i], c = hud.cut;
     c.querySelector('.slab').style.background = `linear-gradient(90deg,${PLATE_COLORS[R.colorIdx % 12]},#2a1f14)`;
-    c.querySelector('.por').style.backgroundImage = `url(${R.face})`; c.querySelector('.nm').textContent = name; c.querySelector('.who').textContent = shortName(R.owner, 10);
+    c.querySelector('.por').style.backgroundImage = `url(${R.face})`; c.querySelector('.nm').textContent = name; c.querySelector('.who').textContent = shortName(R.owner + (whoText(R) ? ' · ' + whoText(R) : ''), 18);
     c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); flash(0.5);
 }
 
@@ -513,8 +529,10 @@ function prepareShow(payload) {
         else if (e.k === 'boulder') boulder = { t0: t, d: e.d, y: e.y, vy: e.vy };
     });
     const place = []; tl.finishOrder.forEach((idx, k) => { place[idx] = k + 1; });
+    // 당첨 등수(서버 투표 룰렛). 결과가 없는 미리보기(개발 도구)는 꼴찌
+    const res = tl.result && tl.result.outcome ? tl.result : null, target = res ? res.targetRank || 0 : N;
     return {
-        tl, pl, N, course, L: tl.L, start: C.startOf(course), NL: tl.laneCount, place,
+        tl, pl, N, course, L: tl.L, start: C.startOf(course), NL: tl.laneCount, place, res, target,
         projs, traps, fires, winds, acts, boulder,
         ek: 0, phase: '', fin: 0, finCall: 0, lastPos: 0, sayFlip: 0, cutIdx: 0, cutShown: -1, cnt: -1, finished: new Array(N).fill(false),
         projM: new Map(), trapM: new Map(), rockM: null, selRing: null, boardShown: false, podT: 0, focusR: null, focusW: 0, startAt: 0, byIdx: [],
@@ -560,7 +578,9 @@ const CAM = { shot: 'lineup', who: -1, t: 0, pos: new THREE.Vector3(), look: new
 let camOff = null;
 function camShot(s, snap = false, who = -1) { CAM.shot = s; CAM.who = who; CAM.t = 0; if (snap) { CAM.cut = true; camOff = null; } }
 const at = (d, l, y) => { const o = C.path((SH ? SH.start : C.startOf(C.COURSES[0])) + d, l, P3); return new THREE.Vector3(o.x, y, o.z); };
-function sweepLane() { const I = TT.intro, u = clamp(((SH ? SH.D : 0) - I.card) / I.sweep); return -0.5 + ease3(u) * ((SH ? SH.N - 1 : 5) * LW + 1); }
+function sweepLane() { const I = SH ? SH.pl.intro : TT.intro;
+    if (!I.sweep) return 0;
+    const u = clamp(((SH ? SH.D : 0) - I.card) / I.sweep); return -0.5 + ease3(u) * ((SH ? SH.gMax : 5) * LW + 1); }
 function camWant() {
     let pos, look; CAM.fovOv = 0;
     const TW = stage.TW, NL = SH ? SH.NL : stageNL || 6, D = SH ? SH.D : 0;
@@ -568,14 +588,14 @@ function camWant() {
         const Lu = V.lineup, n = Math.max(1, runners.length), midL = (Math.max(n, 6) - 1) * LW / 2, span = (n - 1) * Lu.gap + 1.6, dist = Math.max(Lu.camD, span * 0.95 + 1.5);
         pos = at(Lu.d + dist, midL, Lu.camY + (dist - Lu.camD) * 0.12); look = at(Lu.d, midL, Lu.lookY); CAM.fovOv = Lu.fov;
     } else if (CAM.shot === 'gateWide') {
-        const u = Math.min(1, D / TT.intro.card), e = 1 - (1 - u) * (1 - u) * (1 - u);
+        const I0 = SH ? SH.pl.intro : TT.intro, u = I0.card ? Math.min(1, D / I0.card) : 1, e = 1 - (1 - u) * (1 - u) * (1 - u);
         pos = at(3.6 + (1 - e) * 9 + (NL - 6) * 0.5, TW - 0.7 + (1 - e) * 3, 1.25 + (1 - e) * 3.2); look = at(-0.4, TW / 2 - 1.8, 0.5);
     } else if (CAM.shot === 'sweep' || CAM.shot === 'rise' || CAM.shot === 'top') {
-        const I = TT.intro, [f, s, y, fv] = V.sweepCam, lf = sweepLane(), tp = at(V.top[0] + (NL - 6) * 0.9, TW / 2 - 1.6, V.top[1] + (NL - 6) * 0.6), tl = at(-0.9, TW / 2 - 1.6, 0.3);
+        const I = SH ? SH.pl.intro : TT.intro, [f, s, y, fv] = V.sweepCam, lf = sweepLane(), tp = at(V.top[0] + (NL - 6) * 0.9, TW / 2 - 1.6, V.top[1] + (NL - 6) * 0.6), tl = at(-0.9, TW / 2 - 1.6, 0.3);
         pos = at(f, lf + s, y); look = at(-0.55, lf, 0.9); CAM.fovOv = fv;
         if (CAM.shot !== 'sweep') { const u = CAM.shot === 'top' ? 1 : clamp((D - I.card - I.sweep) / I.rise), e = ease3(u); pos.lerp(tp, e); look.lerp(tl, e); CAM.fovOv = fv + (V.top[2] - fv) * e; }
     } else if (CAM.shot === 'podium') {
-        const c = V.podium.cam, z = V.podium.zoom, u = clamp((SH.podT - z[3]) / z[4]), e = ease3(u), d0 = C.FIN - SH.start + PODIUM.at, PL = stage.PODL, back = Math.max(0, SH.N - 6) * 0.35;
+        const c = V.podium.cam, z = V.podium.zoom, u = SH.pl.short ? 1 : clamp((SH.podT - z[3]) / z[4]), e = ease3(u), d0 = C.FIN - SH.start + PODIUM.at, PL = stage.PODL, back = Math.max(0, SH.N - 6) * 0.35;
         pos = at(d0 + z[0] + (c[0] + back - z[0]) * e, PL, PODIUM.h[0] + z[1] + (c[1] - PODIUM.h[0] - z[1]) * e); look = at(d0 - back * 0.3 * e, PL - c[2] * e, PODIUM.h[0] + z[2] + (0.35 - z[2]) * e); CAM.fovOv = c[3];
     } else if (CAM.shot === 'attack') {
         const [i, j] = CAM.pair, a = RS.run[i], b = RS.run[j], m = (a.d + b.d) / 2, l = (a.lane + b.lane) / 2, gp = Math.abs(a.d - b.d);
@@ -592,11 +612,9 @@ function camWant() {
         else if (CAM.shot === 'high') { pos = at(c - 9, -11, 8.5); look = at(c + 2, TW / 2 - 1, 0); }
         else if (CAM.shot === 'back') { pos = at(c - 9, TW / 2 + 1, 2.2); look = at(c + 4, TW / 2 - 1, 0.7); }
         else if (CAM.shot === 'finish') {
-            const ai = RS.order.find(i => !RS.run[i].fin), a = RS.run[ai != null ? ai : RS.order[0]], b = RS.order.map(i => RS.run[i]).find(r => r !== a && !r.fin), F = V.final;
-            let half = 1.4, td = a.d, tl = a.lane;
-            if (b && a.d - b.d < F.pack * PACE) { td = (a.d + b.d) / 2; tl = (a.lane + b.lane) / 2; half += Math.abs(a.lane - b.lane) / 2 + (a.d - b.d) * F.depthK; }
-            pos = at(SH.L + 3 * PACE, TW - 0.6, 1); look = at(td, tl, 0.5);
-            CAM.fovOv = Math.min(40, Math.max(14, 2 * Math.atan(half / Math.max(1, pos.distanceTo(look))) * 180 / Math.PI));
+            // 결승선 위 높은 대각선(2D 위에서 보기처럼): 결승선을 사이에 두고 들어오는 무리와 넘은 동물의 간격이 한눈에 보인다
+            const F = V.finCam;
+            pos = at(SH.L + F.pos[0], F.pos[1], F.pos[2]); look = at(SH.L + F.look[0], TW / 2 + F.look[1], F.look[2]); CAM.fovOv = F.fov;
         } else {   // follow
             const r = RS.run[CAM.who >= 0 ? CAM.who : RS.order[0]], jy = r.y;
             pos = at(r.d + 3, r.lane + 2.4, 1.45 + jy * 0.5); look = at(r.d - 0.2, r.lane, 0.12 + jy * 0.7);
@@ -626,17 +644,18 @@ function director(dt) {
     CAM.t += dt;
     const [, ld] = packD(), L = SH.L, fz = TT.finZone * PACE;
     if (SH.finished.every(Boolean)) {
+        if (CAM.shot === 'finish' && clock - (SH.allFinClock || 0) < V.finCam.hold) return;   // 마지막 'N등'까지 결승선 위에서 보여 준다
         const w = RS.order[0];
         if (RS.run[w].st === 'stop') { if (CAM.shot !== 'stopWide') camShot('stopWide', true); }
         else if (CAM.shot !== 'follow' || CAM.who !== w) camShot('follow', true, w);
         return;
     }
     if (CAM.shot === 'finish') return;
-    if (ld > L - fz * 0.55) { camShot('finish', true); return; }
+    if (ld > L - (SH.pl.short ? V.finCam.shortM : fz * 0.55)) { camShot('finish', true); return; }
     if ((CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') && CAM.t < V.follow) return;
     if (ld > L - fz * 2.2 && CAM.shot !== 'front') { camShot('front', true); return; }
     if (ld > L - fz * 2.2) return;
-    if (CAM.t > V.cut || (CAM.shot === 'top' && CAM.t > TT.intro.topHold) || CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') { SH.cutIdx = (SH.cutIdx + 1) % CYCLE.length; camShot(CYCLE[SH.cutIdx], true); }
+    if (CAM.t > V.cut || (CAM.shot === 'top' && CAM.t > SH.pl.intro.topHold) || CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') { SH.cutIdx = (SH.cutIdx + 1) % CYCLE.length; camShot(CYCLE[SH.cutIdx], true); }
 }
 
 // ─── 경주 중 사건을 화면으로(산삼 react·TALK) ─────────────────
@@ -649,11 +668,15 @@ const TALK = {
 };
 function react(e, loud) {
     const i = e.i;
-    if (e.k === 'finish') SH.finished[i] = true;
+    if (e.k === 'finish') {   // 결승선을 넘는 순간 머리 위에 'N등' — 당첨 등수는 빨갛게 '★당첨'
+        SH.finished[i] = true;
+        if (SH.finished.every(Boolean)) SH.allFinClock = clock;
+        const pe = hud.placeEl[i]; if (pe) { pe.textContent = e.place + '등' + (e.place === SH.target ? ' ★당첨' : ''); pe.className = 'pl on' + (e.place === SH.target ? ' sel' : ''); }
+    }
     if (e.k === 'skill' && e.big) SH.afterCut = i;
     if (!loud) return;
     const R = SH.byIdx[i];
-    if (e.k === 'skill') { say(`${nm(i)} 「${esc(e.name)}」!`); if (!e.big) { band(i, e.name); chipSt(i, '기술'); } return; }
+    if (e.k === 'skill') { say(`${nm(i)} 「${esc(e.name)}」!`); if (!e.big || SH.pl.short) { band(i, e.name); chipSt(i, '기술'); } return; }
     if (e.k === 'item') {
         say(e.kind === 'throw' ? `${nm(i)}, 등 뒤에서 솔방울을 꺼냅니다!` : e.kind === 'trap' ? `${nm(i)}, 주머니를 뒤적입니다…` : `${nm(i)}, 뭔가 꺼냅니다!`);
         camShot('reach', true, i); return;
@@ -672,9 +695,13 @@ function react(e, loud) {
         if (e.place === 1) {
             SH.fin = 2; on(hud.rush, false); flash(0.6); CAM.shake = 0.25;
             if (e.photo) { SH.photoShown = true; say('거의 동시에 들어왔습니다! 사진 판정입니다!'); stamp('사진 판정!', 'gold'); }
-            else { say(`${nm(i)} 1착으로 들어옵니다!`); stamp(R && R.mine ? '1착!' : '결승!', 'gold'); }
-        } else if (e.place === SH.N && SH.N > 1) { say(`마지막으로 ${nm(i)}… 꼴찌로 당첨입니다!`); chipSt(i, '꼴찌'); }
-        else if (e.place <= 3 && !SH.photoShown) say(`${e.place}착은 ${nm(i)}.`);
+            else { say(`${nm(i)} 1등으로 들어옵니다!`); stamp(R && R.mine ? '1등!' : '결승!', 'gold'); }
+        } else if (e.place <= 3 && !SH.photoShown && e.place !== SH.target) say(`${e.place}등은 ${nm(i)}.`);
+        if (e.place === SH.target && SH.N > 1) {   // 당첨 등수로 들어온 동물
+            const who = R && whoText(R);
+            if (e.place !== 1 || !e.photo) say(!who ? `${e.place}등 ${nm(i)}!` : R.pickers.length > 1 ? `${e.place}등 ${nm(i)}! ${esc(who)}님 동점입니다!` : `${e.place}등 ${nm(i)}! ${esc(who)}님 당첨입니다!`);
+            chipSt(i, '당첨');
+        }
         return;
     }
     const t = TALK[e.k]; if (!t) return;
@@ -698,8 +725,8 @@ function callPositions() {
         if (mine) {
             const k = o.indexOf(mine.i), mi = mine.i;
             line = k === 0 ? `${nm(mi)}가 앞에서 끌고 갑니다!` : k <= 2 ? pick([`${nm(mi)}는 앞쪽에서 기회를 노립니다.`, `${nm(mi)}, 선두가 눈앞입니다!`])
-                : k === SH.N - 1 ? `${nm(mi)}, 지금은 맨 뒤! 이대로면 당첨입니다!` : pick([`${nm(mi)}는 가운데서 힘을 아낍니다.`, `${nm(mi)}, 뒤에서 따라붙어야 합니다!`]);
-        } else if (SH.N > 2) line = `맨 뒤는 ${nm(o[SH.N - 1])}, 이대로면 당첨입니다!`;
+                : SH.target && k === SH.target - 1 ? `${nm(mi)}, 지금 ${SH.target}등! 이대로면 당첨입니다!` : pick([`${nm(mi)}는 가운데서 힘을 아낍니다.`, `${nm(mi)}, 뒤에서 따라붙어야 합니다!`]);
+        } else if (SH.N > 2 && SH.target) line = `지금 ${SH.target}등은 ${nm(o[SH.target - 1])}, 이대로면 당첨입니다!`;
     }
     say(line);
 }
@@ -761,20 +788,26 @@ function showTick(D, dt) {
 function enterIntro() {
     SH.phase = 'intro'; hudReset(); on(hud.lbx, true);
     const c = SH.course, it = hud.intro;
-    it.querySelector('.a').textContent = '데리스 경주'; it.querySelector('.b').textContent = c.name; it.querySelector('.c').textContent = `${Math.round(SH.L)}m · ${c.sky}`;
-    it.classList.remove('on'); if (SH.D < TT.intro.card) { void it.offsetWidth; it.classList.add('on'); }   // 늦게 들어오면 카드는 건너뛴다
+    it.querySelector('.a').textContent = '데리스 경주'; it.querySelector('.b').textContent = c.name; it.querySelector('.c').textContent = `${Math.round(SH.L)}m · ${c.sky}${SH.target ? ' · ' + SH.target + '등 당첨' : ''}`;
+    it.classList.remove('on'); if (SH.D < SH.pl.intro.card) { void it.offsetWidth; it.classList.add('on'); }   // 늦게 들어오면 카드는 건너뛴다
     stage.podium.visible = false; stage.gate.visible = true;
+    if (SH.pl.short) {   // 단거리·빠른 판: 카드·출발문 훑기 없이 위에서 바로 3·2·1. 이름표(동물·고른 사람)는 숫자 세는 동안만
+        camShot('top', true); on(hud.cast, true);
+        runners.forEach(R => { R.name.material.opacity = 1; R.tag.material.opacity = 0; });
+        say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : `단거리! ${SH.N}마리, 바로 출발합니다.`);
+        return;
+    }
     camShot('gateWide', true);
-    say(`${esc(c.name)}, ${SH.N}마리가 출발문에 들어섰습니다.`);
+    say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : `${esc(c.name)}, ${SH.N}마리가 출발문에 들어섰습니다.`);
 }
 function introTick(D, dt) {
     if (SH.phase !== 'intro') enterIntro();
-    const I = TT.intro, a = I.card, b = a + I.sweep, t0 = b + I.rise + I.hold;
+    const I = SH.pl.intro, a = I.card, b = a + I.sweep, t0 = b + I.rise + I.hold;
     if (D > a && CAM.shot === 'gateWide') { camShot('sweep', true); on(hud.cast, true); say('출발문 안에서 숨을 고릅니다.'); }
-    if (CAM.shot === 'sweep') { const lf = sweepLane(); runners.forEach(R => { const op = Math.max(0, 1 - Math.abs(R.i * LW - lf) / (LW * 0.7)); R.name.material.opacity = op; R.tag.material.opacity = 1 - op; }); }
+    if (CAM.shot === 'sweep') { const lf = sweepLane(); runners.forEach(R => { const op = Math.max(0, 1 - Math.abs(R.gate * LW - lf) / (LW * 0.7)); R.name.material.opacity = op; R.tag.material.opacity = 1 - op; }); }
     if (D > b && CAM.shot === 'sweep') { camShot('rise'); runners.forEach(R => { R.name.material.opacity = 0; R.tag.material.opacity = 1; }); on(hud.hush, true); say('준비를 마쳤습니다…'); }
     if (D >= t0) { const k = Math.floor((D - t0) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); CAM.shake = 0.08; } }
-    runners.forEach(R => { placeAt(R, -0.55, R.i * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
+    runners.forEach(R => { placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
     gateDoors(false, dt);
     if (crowd) crowd.excite = D > a ? 0 : 0.25;
     camera(dt, 0, null);
@@ -782,7 +815,7 @@ function introTick(D, dt) {
 function enterRace(loud) {
     SH.phase = 'race'; on(hud.hush, false); hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro';
     runners.forEach(R => { R.name.material.opacity = 0; R.tag.material.opacity = 1; });
-    hudBuildRace(); ['bar', 'chips', 'cast'].forEach(k => on(hud[k], true)); hud.rn.textContent = SH.course.name;
+    hudBuildRace(); ['bar', 'chips', 'cast'].forEach(k => on(hud[k], true)); hud.rn.textContent = SH.course.name + (SH.target ? ' · ' + SH.target + '등 당첨' : '');
     camShot('top', true);
     if (loud) {
         flash(0.5); CAM.shake = 0.3; stamp('출발!', 'gold'); say('출발했습니다!');
@@ -841,21 +874,34 @@ function raceTick(rd, dt) {
     const N = SH.N, cw = hud.cw;
     RS.run.forEach((r, i) => {
         hud.dotEl[i].style.left = clamp(r.d / L * 100, 0, 100) + '%';
-        const rk = o.indexOf(i), e = hud.chipEl[i], last = r.fin && SH.place[i] === N && N > 1;
+        const rk = o.indexOf(i), e = hud.chipEl[i], last = r.fin && SH.place[i] === SH.target && N > 1;
         e.style.left = `calc(50% - ${N * cw / 2}cqw + ${rk * cw}cqw)`;
-        e.querySelector('.rk').textContent = last ? '꼴찌' : rk + 1;
+        e.querySelector('.rk').textContent = r.fin && SH.place[i] === N && N > 1 ? '꼴찌' : rk + 1;
         e.classList.toggle('r1', rk === 0); e.classList.toggle('last', last);
         e.classList.toggle('out', r.st !== 'run' && r.st !== 'gate' && r.st !== 'out' && r.st !== 'stop');
         e.querySelector('.hp i').style.width = r.hp + '%';
     });
     if (crowd) crowd.excite = SH.fin ? 1 : 0.6;
     camera(dt, SH.focusW, SH.focusR);
+    placeTags();
     SH.blur = !CAM.cut && !F && dt > 0 && V.blur[CAM.shot] ? Math.pow(V.blur[CAM.shot], dt * 60) : 0;
+}
+// 들어온 동물 머리 위 순위 글자 자리
+function placeTags() {
+    cam.updateMatrixWorld();
+    runners.forEach(R => {
+        const e = hud.placeEl[R.i]; if (!e || !SH.finished[R.i]) return;
+        tv.copy(R.g.position); tv.y += R.top + 0.75; tv.project(cam);
+        const vis = tv.z < 1 && Math.abs(tv.x) < 1.1 && Math.abs(tv.y) < 1.1;
+        e.style.visibility = vis ? '' : 'hidden';
+        e.style.left = ((tv.x + 1) / 2 * 100) + '%'; e.style.top = ((1 - tv.y) / 2 * 100) + '%';
+    });
 }
 function raceHold(dt) {   // 어두워지는 동안: 마지막 자리 그대로
     runners.forEach(R => poseRunner(R, RS.run[R.i], RS.t, SH.D, 0));
     focusFx(null, 0);
     camera(dt, 0, null);
+    placeTags();
 }
 // 아이템 발동 멈춤 그림
 function focusFx(F, rd) {
@@ -950,6 +996,7 @@ function worldItems(rt, rd) {
 function enterPodium(skip) {
     SH.phase = 'podium'; clearItems(); clearFx();
     ['bar', 'chips', 'cast', 'lbx', 'rush', 'hush', 'band', 'cut'].forEach(k => on(hud[k], false));
+    hud.places.innerHTML = ''; hud.placeEl = [];
     hud.dip.style.transition = 'opacity .6s'; hud.dip.style.opacity = 0;
     stage.podium.visible = true; stage.gate.visible = false;
     focusFx(null, 0);
@@ -960,8 +1007,8 @@ function enterPodium(skip) {
         C.path(d, l, o); R.g.position.set(o.x, y, o.z); R.g.rotation.set(0, Math.atan2(o.tx, o.tz), 0); resetBody(R);
         R.podK = k;
     });
-    const sel = SH.byIdx[order[n - 1]];
-    SH.selRing.visible = n > 1; if (n > 1) SH.selRing.position.set(sel.g.position.x, 0.05, sel.g.position.z);
+    const sel = SH.target ? SH.byIdx[order[SH.target - 1]] : null;
+    SH.selRing.visible = !!sel && n > 1; if (sel && n > 1) SH.selRing.position.set(sel.g.position.x, 0.05, sel.g.position.z);
     camShot('podium', true);
     C.path(C.FIN + Pd.at, PL, o);
     SH.popAt = V.podium.zoom[3] + V.podium.zoom[4] * V.podium.popAt; SH.popped = skip;
@@ -974,24 +1021,24 @@ function podiumTick(t, dt) {
     runners.forEach(R => {
         const k = R.podK;
         if (k < 3) R.pose('win', t + k * 0.13, 0, 0);
-        else if (k === n - 1 && n > 1) { R.pose('rest', t, 0, 0); R.piv.rotation.x = 0.18; }
+        else if (k === SH.target - 1 && n > 1) { R.pose('rest', t, 0, 0); R.piv.rotation.x = 0.18; }
         else R.pose('idle', t + R.i * 0.4, 0, 0);
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
     });
     if (!SH.popped && t >= SH.popAt) { SH.popped = true; confetti(SH.popPos[0], SH.popPos[1].clone()); }
     SH.selRing.material.opacity = 0.65 + 0.35 * Math.sin(clock * 6);
-    if (!SH.boardShown && t >= TT.podium.board) showBoard(t - TT.podium.board);
+    if (!SH.boardShown && t >= SH.pl.pod.board) showBoard(t - SH.pl.pod.board);
     if (crowd) crowd.excite = 1;
     camera(dt, 0, null);
     if (!SH.done && t >= SH.pl.podiumS) { SH.done = true; if (finishCb) try { finishCb(); } catch (e) { console.error(e); } }
 }
 function showBoard(late) {
     SH.boardShown = true;
-    const P = TT.podium, order = SH.tl.finishOrder, n = order.length, rows = hud.rows;
+    const P = SH.pl.pod, order = SH.tl.finishOrder, n = order.length, rows = hud.rows, res = SH.res;
     hud.bTitle.textContent = `${SH.course.name} · ${Math.round(SH.L)}m`;
     rows.innerHTML = order.map((idx, k) => {
-        const R = SH.byIdx[idx], last = k === n - 1 && n > 1;
-        return `<div class="row${R.mine ? ' me' : ''}${last ? ' sel' : ''}"><span>${last ? '꼴찌' : (k + 1) + '착'}</span><span class="ic" style="background-image:url(${R.face})"></span><span class="nmv">${esc(shortName(R.owner, 8))}</span><span class="gp">${last ? '당첨' : (SH.tl.finT[idx] / 1000).toFixed(2) + '초'}</span></div>`;
+        const R = SH.byIdx[idx], last = k === n - 1 && n > 1, sel = k === SH.target - 1 && n > 1, who = whoText(R);
+        return `<div class="row${R.mine ? ' me' : ''}${sel ? ' sel' : ''}"><span>${last ? '꼴찌' : (k + 1) + '등'}</span><span class="ic" style="background-image:url(${R.face})"></span><span class="nmv">${esc(shortName(R.owner, 6))}${who ? ` <small>${esc(shortName(who, 14))}</small>` : ''}</span><span class="gp">${sel ? '당첨' : (SH.tl.finT[idx] / 1000).toFixed(2) + '초'}</span></div>`;
     }).join('');
     hud.root.style.setProperty('--rowA', V.podium.rowA);
     hud.root.style.setProperty('--rows', n);
@@ -1001,10 +1048,20 @@ function showBoard(late) {
     [...rows.querySelectorAll('.row')].forEach((e, k) => setTimeout(() => e.classList.add('on'), ms(W + P.pre + k * P.row)));
     setTimeout(() => { on(hud.kak, true); if (late < 1) flash(0.2); }, ms(W + P.pre + n * P.row));
     setTimeout(() => {
-        const sel = SH && SH.byIdx[order[n - 1]]; if (!sel) return;
-        hud.res.innerHTML = n > 1 ? `당첨 <b>${esc(shortName(sel.owner, 10))}</b>${sel.mine ? ' <span class="me">(나)</span>' : ''}` : '혼자 달렸어요';
+        if (!SH) return;
+        hud.res.innerHTML = resultLine(res, order, n);
         on(hud.pay, true);
     }, ms(W + P.pre + n * P.row + P.kak));
+}
+// 전광판 아래 한 줄: 당첨자(한 명) · 동점(재경기) · 고른 사람 없음 · 모두 같음. result 가 없으면(개발 미리보기) 꼴찌 주인
+function resultLine(res, order, n) {
+    if (n < 2) return '혼자 달렸어요';
+    const meTag = names => (me && names.includes(me) ? ' <span class="me">(나)</span>' : '');
+    if (!res) { const sel = SH.byIdx[order[n - 1]]; return `당첨 <b>${esc(shortName(sel.owner, 10))}</b>${sel.mine ? ' <span class="me">(나)</span>' : ''}`; }
+    const w = res.winners || [];
+    if (res.outcome === 'single') return `당첨 <b>${esc(shortName(w[0], 10))}</b>${meTag(w)}`;
+    if (res.outcome === 'tie') return `동점 <b>${esc(shortName(w.join(', '), 16))}</b>${meTag(w)} · 재경기`;
+    return `${res.targetRank}등은 고른 사람이 없어요 · 재경기`;
 }
 function clearItems() {
     if (!SH) return;
@@ -1021,6 +1078,15 @@ function endShow() {
     if (dark) dark.visible = aura.visible = false;
 }
 
+// 안 고른 동물: 제 출발 칸에 앉아 있기만(번호판만, 이름표·순위 없음). 단상에선 감춘다
+function benchTick() {
+    const show = SH && SH.phase !== 'podium';
+    for (const R of bench) {
+        R.g.visible = !!show; if (!show) continue;
+        placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('rest', clock + R.gate * 0.41, 0, 0);
+        R.name.material.opacity = 0; R.tag.material.opacity = 0.75; R.arrow.visible = false;
+    }
+}
 // 대기 화면: 출발문 앞에 한 줄로(1번이 왼쪽), 머리 위 번호·이름표. 내 동물은 발밑 금 고리
 let meRing = null;
 function lineupTick(dt) {
@@ -1045,7 +1111,7 @@ function lineupTags() {
     if (box.dataset.key !== key) {
         box.dataset.key = key;
         box.classList.toggle('many', runners.length > 6);
-        box.innerHTML = runners.map(R => `<div class="ptag${R.mine ? ' on' : ''}${R.dim ? ' dim' : ''}">${R.mine ? '<span class="mt">나</span>' : ''}<span class="nm"><span class="plate" style="background:${PLATE_COLORS[R.colorIdx % 12]};color:${PLATE_INK[R.colorIdx % 12]}">${R.i + 1}</span><span class="nmt">${esc(shortName(R.owner, 6))}</span></span></div>`).join('');
+        box.innerHTML = runners.map(R => `<div class="ptag${R.mine ? ' on' : ''}${R.dim ? ' dim' : ''}">${R.mine ? '<span class="mt">나</span>' : ''}<span class="nm"><span class="plate" style="background:${PLATE_COLORS[R.colorIdx % 12]};color:${PLATE_INK[R.colorIdx % 12]}">${R.no}</span><span class="nmt">${esc(shortName(R.owner, 6))}</span></span></div>`).join('');
     }
     cam.updateMatrixWorld();
     runners.forEach((R, k) => {
@@ -1068,10 +1134,11 @@ function frame(now) {
     if (mode === 'show' && SH) {
         const D = (now - SH.startAt) / 1000;
         if (D < 0) {
-            if (SH.phase !== 'pre') { SH.phase = 'pre'; hudReset(); camShot('gateWide', true); }
-            runners.forEach(R => { placeAt(R, -0.55, R.i * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
+            if (SH.phase !== 'pre') { SH.phase = 'pre'; hudReset(); camShot(SH.pl.short ? 'top' : 'gateWide', true); }
+            runners.forEach(R => { placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
             SH.D = 0; camera(dt, 0, null);
         } else showTick(D, dt);
+        benchTick();
         meRing.visible = false;
     } else if (mode === 'lineup') lineupTick(dt);
     else { meRing.visible = false; if (CAM.shot !== 'lineup') camShot('lineup'); camera(dt, 0, null); }
@@ -1137,9 +1204,11 @@ const Derby3D = {
     },
     // 경주 — startAtMs = 인트로 시작(performance.now 기준). 이미 지났으면 그 시각부터(늦은 탭·다시 보기)
     playReveal(payload, startAtMs) {
-        const list = (payload.players || []).map((p, k) => ({ i: p.idx != null ? p.idx : k, owner: p.owner || p.id, creature: p.creature, colorIdx: p.colorIdx != null ? p.colorIdx : k }));
+        const list = (payload.players || []).map((p, k) => ({ i: p.idx != null ? p.idx : k, gate: p.gate != null ? p.gate : (p.idx != null ? p.idx : k), owner: p.owner || p.id, creature: p.creature, colorIdx: p.colorIdx != null ? p.colorIdx : k, pickers: p.pickers || null }));
+        const benchList = (payload.bench || []).map(b => ({ gate: b.gate, owner: b.owner || b.id, creature: b.creature, colorIdx: b.colorIdx != null ? b.colorIdx : b.gate }));
         const show = prepareShow(payload);
-        return setRunners(list).then(ok => {
+        show.gMax = Math.max(0, ...list.map(p => p.gate));
+        return setRunners(list, benchList).then(ok => {
             if (!ok) return false;
             endShow();
             SH = show; SH.startAt = startAtMs;
@@ -1151,8 +1220,9 @@ const Derby3D = {
             return true;
         });
     },
-    stop() { endShow(); mode = runners.length ? 'lineup' : 'empty'; camShot('lineup', true); },
+    stop() { endShow(); bench.forEach(R => { R.g.visible = false; }); mode = runners.length ? 'lineup' : 'empty'; camShot('lineup', true); },
     setMe(name) { me = name || ''; markMe(); },
+    setMyPick(creature) { myPick = creature || ''; markMe(); },   // 대기 줄에서 내 동물 표시(고르기는 비밀이라 나만 안다)
     onFinish(cb) { finishCb = cb; },
     isRacing() { return mode === 'show' && !!SH && (performance.now() - SH.startAt) / 1000 < SH.pl.totalS; },
     totalMs(payload) { return TM.plan(payload).totalMs; },

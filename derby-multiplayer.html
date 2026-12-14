@@ -15,16 +15,16 @@
     </script>
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1608259764663412" crossorigin="anonymous"></script>
     <title>LAM 데리스</title>
-    <meta name="description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 제일 늦게 들어온 동물의 주인이 당첨(벌칙)!">
+    <meta name="description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 동물을 하나 고르고 몇 등이 당첨인지 투표해요. 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)!">
     <meta property="og:title" content="LAM 데리스">
-    <meta property="og:description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 제일 늦게 들어온 동물의 주인이 당첨(벌칙)!">
+    <meta property="og:description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 동물을 하나 고르고 몇 등이 당첨인지 투표해요. 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)!">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://lamdice.com/race">
     <meta property="og:site_name" content="LAMDice">
     <meta property="og:locale" content="ko_KR">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="LAM 데리스">
-    <meta name="twitter:description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 제일 늦게 들어온 동물의 주인이 당첨(벌칙)!">
+    <meta name="twitter:description" content="데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 동물을 하나 고르고 몇 등이 당첨인지 투표해요. 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)!">
     <link rel="canonical" href="https://lamdice.com/race">
 
     <!-- FOUC Prevention: resolve skin (light/dark) before first paint — must load before theme.css -->
@@ -42,7 +42,7 @@
     <link rel="stylesheet" href="/css/horse-race.css">
     <!-- 데구리 페이지 DOM id 를 그대로 써서 deguri.css 를 같이 쓰고, 다른 점만 derby.css 에 -->
     <link rel="stylesheet" href="/css/deguri.css?v=48">
-    <link rel="stylesheet" href="/css/derby.css?v=2">
+    <link rel="stylesheet" href="/css/derby.css?v=3">
     <!-- 경주 화면 글자(산삼 경주 대회와 같은 도장 글꼴·본문 글꼴) -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic:wght@800&display=swap">
     <style>
@@ -55,7 +55,7 @@
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "LAMDice 데리스",
-      "description": "데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 제일 늦게 들어온 동물의 주인이 당첨(벌칙)!",
+      "description": "데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 동물을 하나 고르고 몇 등이 당첨인지 투표해요. 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)!",
       "url": "https://lamdice.com/race",
       "applicationCategory": "GameApplication",
       "operatingSystem": "Web Browser",
@@ -79,7 +79,7 @@
         <div style="padding:40px; text-align:center; font-family:sans-serif;">
             <h1>LAMDice 데리스</h1>
             <p>이 게임은 JavaScript가 필요합니다.</p>
-            <p>데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 제일 늦게 들어온 동물의 주인이 당첨(벌칙)! 회원가입 없이 무료로 플레이할 수 있습니다.</p>
+            <p>데구리 동물들이 타원 주로를 달려요! 부스터로 치고 나가고 물풍선을 던지며 결승선까지. 동물을 하나 고르고 몇 등이 당첨인지 투표해요. 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)! 회원가입 없이 무료로 플레이할 수 있습니다.</p>
             <p><a href="/">홈으로 돌아가기</a> · <a href="/pages/game-guides.html">전체 게임 가이드</a></p>
         </div>
     </noscript>
@@ -153,6 +153,10 @@
 
             <!-- 호스트 컨트롤 -->
             <div class="host-controls" id="hostControls" style="display: none; margin-bottom: 20px;">
+                <div class="derby-mode-row" role="group" aria-label="경주 방식">
+                    <button type="button" class="derby-mode-btn" data-mode="long" onclick="setDerbyMode('long')">장거리</button>
+                    <button type="button" class="derby-mode-btn" data-mode="short" onclick="setDerbyMode('short')">단거리</button>
+                </div>
                 <div style="display: flex; gap: 10px; margin-bottom: 10px;">
                     <button class="start-button" id="startDeguriButton" onclick="startDerby()" disabled style="flex: 1;"><i class="mi mi-paw"></i> 경주 시작</button>
                     <button onclick="OrderModule.startOrder()" id="startOrderButton" style="flex: 1; background: linear-gradient(135deg, var(--btn-warning) 0%, var(--yellow-600) 100%); color: var(--horse-warning-btn-text); font-weight: 600; font-size: 16px; padding: 15px;">주문받기 시작</button>
@@ -222,28 +226,26 @@
             <!-- 게임 상태 표시 — 예외 안내(경주 중 재입장·중단 사유)만. 평소엔 접혀 있다(js/derby.js setGameStatus) -->
             <div class="game-status waiting" id="gameStatus" hidden></div>
 
-            <!-- 동물 선택 (대기 중) — 3D 모델 10종과 같은 id -->
+            <!-- 출전 동물 고르기 (대기 중) — 이번 판에 달리는 4~6마리(서버가 뽑는다). 고르기는 출발 전까지 비밀: 내 것만 보이고 남은 이름만 -->
             <section id="deguriPickSection">
                 <div class="deguri-pick-head">
                     <div class="deguri-pick-title"><i class="mi mi-paw"></i> 내 동물 고르기</div>
+                    <span id="derbyModeChip" class="derby-mode-chip">장거리</span>
                 </div>
-                <div id="deguriPicker" class="deguri-picker">
-                    <button type="button" class="deguri-creature-btn" data-creature="hedgehog" onclick="pickCreature('hedgehog')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>고슴도치</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="turtle" onclick="pickCreature('turtle')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>거북이</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="panda" onclick="pickCreature('panda')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>판다</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="hamster" onclick="pickCreature('hamster')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>햄스터</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="pufferfish" onclick="pickCreature('pufferfish')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>복어</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="raccoon" onclick="pickCreature('raccoon')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>너구리</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="rabbit" onclick="pickCreature('rabbit')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>토끼</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="ribbonpig" onclick="pickCreature('ribbonpig')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>돼지</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="cat" onclick="pickCreature('cat')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>고양이</span></button>
-                    <button type="button" class="deguri-creature-btn" data-creature="penguin" onclick="pickCreature('penguin')"><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>펭귄</span></button>
+                <div id="deguriPicker" class="deguri-picker"></div>
+                <div class="derby-vote">
+                    <div class="derby-vote-title"><i class="mi mi-target"></i> 몇 등이 당첨? <small>안 고르면 꼴등</small></div>
+                    <div id="derbyVoteRow" class="derby-vote-row"></div>
                 </div>
                 <div id="deguriPickStatus" class="deguri-pick-status"></div>
-                <!-- 준비했는데 동물 안 고른 사람 -->
-                <div id="notPickedSection" style="display: none; margin-top: 10px; padding: 10px; background: var(--yellow-50); border-radius: 8px;">
-                    <div style="font-weight: bold; color: var(--red-400); margin-bottom: 8px; font-size: 13px;"><i class="mi mi-hourglass"></i> 동물 안 고른 사람</div>
-                    <div id="notPickedList" style="display: flex; flex-wrap: wrap; gap: 5px;"></div>
+                <!-- 고른 사람(무엇을 골랐는지는 출발 때 공개) · 준비했는데 안 고른 사람 -->
+                <div id="pickedSection" class="derby-names" style="display: none;">
+                    <div class="derby-names-title is-done"><i class="mi mi-check"></i> 고른 사람</div>
+                    <div id="pickedList" class="derby-names-list"></div>
+                </div>
+                <div id="notPickedSection" class="derby-names" style="display: none;">
+                    <div class="derby-names-title"><i class="mi mi-hourglass"></i> 동물 안 고른 사람</div>
+                    <div id="notPickedList" class="derby-names-list"></div>
                 </div>
             </section>
             <!-- 경주 3D 화면 — 대기 중엔 출발문 앞에 선 동물, 경주는 산삼 경주 대회 연출 그대로(js/derby-3d.js). 데리스는 화면 자막 금지의 예외: 실황 자막·도장·컷인 이름이 있다 -->
@@ -253,6 +255,7 @@
                 </div>
                 <div id="deguriCanvasBox">
                     <div id="derbyView" class="derby-view"></div>
+                    <div id="derbyRedistBanner" class="derby-redist" aria-live="polite"></div>
                     <div id="deguriReplayBadge" style="display: none;"><i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요</div>
                     <button type="button" id="deguriFullscreenBtn" onclick="toggleDerbyFullscreen()" title="전체화면 끝내기" aria-label="전체화면 끝내기"><i class="mi mi-expand"></i></button>
                 </div>
@@ -331,10 +334,10 @@
     <script src="/assets/sounds/sound-manager.js"></script>
     <script src="/js/shared/tutorial-shared.js?v=5"></script>
     <script src="/js/shared/auth-token-shared.js"></script>
-    <script src="/js/derby-course.js?v=2"></script>
-    <script src="/js/derby-timing.js?v=1"></script>
-    <script src="/js/derby.js?v=2"></script>
-    <script type="module" src="/js/derby-3d.js?v=2"></script>
+    <script src="/js/derby-course.js?v=3"></script>
+    <script src="/js/derby-timing.js?v=2"></script>
+    <script src="/js/derby.js?v=3"></script>
+    <script type="module" src="/js/derby-3d.js?v=3"></script>
 
     <script>
         // ============================================
@@ -454,7 +457,7 @@
     <!-- SEO Content Section (hidden, crawlers only) -->
     <section style="max-width:800px; margin:40px auto; padding:20px 24px; background:rgba(var(--highlight-rgb),0.95); border-radius:12px; color:var(--text-primary); line-height:1.7; position:absolute; left:-9999px;">
         <h2 style="font-size:1.3em; margin-bottom:12px; color:var(--heading-brand);">LAMDice 데리스 게임 안내</h2>
-        <p>LAMDice 데리스는 친구들과 함께 즐기는 무료 온라인 게임입니다. 내 동물을 고르면 3·2·1 뒤 타원 주로를 한 바퀴 가까이 달립니다. 동물마다 다른 부스터로 치고 나가고, 앞서가는 동물에게 물풍선을 던져 잠깐 느리게 만들 수 있어요. 제일 늦게 결승선에 들어온 동물의 주인이 당첨(벌칙)입니다. 게임 결과는 서버에서 결정되므로 공정하며, 모든 기록이 투명하게 저장됩니다.</p>
+        <p>LAMDice 데리스는 친구들과 함께 즐기는 무료 온라인 게임입니다. 판마다 동물 4~6마리가 달리고, 각자 동물 하나를 고른 뒤 "몇 등이 당첨"인지 투표합니다(투표가 없으면 고른 동물 중 꼴등). 그 등수로 들어온 동물을 고른 사람이 당첨(벌칙)이고, 동점이면 단거리로 한 판 더 합니다. 방장은 장거리·단거리를 고를 수 있어요. 게임 결과는 서버에서 결정되므로 공정하며, 모든 기록이 투명하게 저장됩니다.</p>
         <div style="margin-top:16px; display:flex; flex-wrap:wrap; gap:10px;">
             <a href="/pages/fairness-rng.html" style="color:var(--link-brand); text-decoration:none; border-bottom:1px solid var(--link-brand-border);"><i class="mi mi-lock"></i> 공정성 원리</a>
             <a href="/pages/game-guides.html" style="color:var(--link-brand); text-decoration:none; border-bottom:1px solid var(--link-brand-border);"><i class="mi mi-book"></i> 전체 게임 가이드</a>

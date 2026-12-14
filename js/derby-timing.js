@@ -20,11 +20,20 @@
         hitStop: 0.45,
         finZone: 12, finSlow: 0.65, photoGap: 0.9, photoSlow: 0.28,
         pace: 2,
-        podium: { dip: 0.6, board: 6.4, judge: 1.8, pre: 0.25, row: 0.42, kak: 0.2, pay: 1.1, hold: 1.4 }
+        podium: { dip: 0.6, board: 6.4, judge: 1.8, pre: 0.25, row: 0.42, kak: 0.2, pay: 1.1, hold: 1.4 },
+        // 단거리(tl.mode === 'short'): 카드·출발문 훑기 없이 바로 3·2·1, 멈춤·느린 화면·컷인 없음, 단상 없이 전광판만 짧게
+        short: {
+            intro: { card: 0, sweep: 0, rise: 0, hold: 0.3, count: 0.85, topHold: 1.2 },
+            podium: { dip: 0.3, board: 0.5, judge: 0, pre: 0.2, row: 0.3, kak: 0.2, pay: 1.0, hold: 2.2 }
+        }
     };
     // 아이템 사건 → 멈춤 종류(산삼 react 의 focusOn)
     const FOCUS_OF = { boost: 'boost', throw: 'throw', trapSet: 'trap', leap: 'leap', dodge: 'dodge', hop: 'hop' };
-    const INTRO_S = T.intro.card + T.intro.sweep + T.intro.rise + T.intro.hold + T.intro.count * 3;
+    const introS = I => I.card + I.sweep + I.rise + I.hold + I.count * 3;
+    const INTRO_S = introS(T.intro);
+    const isShort = tl => tl.mode === 'short';
+    const introOf = tl => (isShort(tl) ? T.short.intro : T.intro);
+    const podiumOf = tl => (isShort(tl) ? T.short.podium : T.podium);
 
     // 프레임 보간: i 번 주자의 경주 시각 tS 자리 → out.d, out.lane, out.y (m)
     function posAt(tl, i, tS, out) {
@@ -46,14 +55,14 @@
         return [a, b];
     }
 
-    function podiumS(n, photo) {
-        const P = T.podium;
+    function podiumS(n, photo, P) {
+        P = P || T.podium;
         return P.board + (photo ? P.judge : 0) + P.pre + n * P.row + P.kak + P.pay + P.hold;
     }
 
     // 한 판 재생 계획. race[k] = 보이는 시간 k×H 초의 경주 시각(초). 사건마다 보이는 시각, 아이템 멈춤·컷인 구간도 같이 낸다
     function plan(tl) {
-        const ev = tl.events, L = tl.L, N = tl.frames[0].length / 3, end = tl.endT / 1000;
+        const ev = tl.events, L = tl.L, N = tl.frames[0].length / 3, end = tl.endT / 1000, short = isShort(tl);
         const firstT = tl.firstT / 1000;
         const race = [0], evDisp = new Array(ev.length), focus = [], cuts = [], buf = {};
         let disp = 0, rt = 0, stop = 0, slowT = 0, cutT = 0, fin = 0, k = 0, cur = null;
@@ -78,7 +87,7 @@
                 if (cur.t >= cur.dur && queue.length) startFocus(queue.shift());
                 else if (cur.t >= cur.dur + T.focusOut) cur = null;
             }
-            if (fin === 0 && rt < firstT) {
+            if (!short && fin === 0 && rt < firstT) {
                 const [a] = topTwo(tl, rt, buf);
                 if (a > L - T.finZone * T.pace) fin = 1;
             }
@@ -96,7 +105,8 @@
                 const et = ev[k].t / 1000;
                 if (et > rt) rt = et;
                 evDisp[k] = disp;
-                apply(ev[k]); k++;
+                if (!short) apply(ev[k]);   // 단거리: 멈춤·느린 화면·컷인 없이 그대로 달린다
+                k++;
                 if (stop > 0) { to = rt; break; }
             }
             rt = to;
@@ -104,9 +114,10 @@
         }
         while (k < ev.length) evDisp[k++] = disp;   // 끝 뒤 사건(없어야 정상)
         const raceS = disp;
-        const pod = podiumS(N, !!tl.photo);
-        const totalS = INTRO_S + raceS + T.podium.dip + pod;
-        return { H, race, evDisp, focus, cuts, introS: INTRO_S, raceS, dipS: T.podium.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
+        const I = introOf(tl), P = podiumOf(tl), inS = introS(I);
+        const pod = podiumS(N, !!tl.photo, P);
+        const totalS = inS + raceS + P.dip + pod;
+        return { H, short, intro: I, pod: P, race, evDisp, focus, cuts, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
     }
     // 보이는 경주 시각(초, 0 = 출발) → 경주 시각
     function raceAt(pl, s) {

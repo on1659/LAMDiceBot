@@ -12,11 +12,16 @@
     const MAX_PLAYERS = 12;
 
     // 산삼 COURSES 그대로(이름·길이·하늘·진흙·체력 소모 배율·속도 배율·하늘색 두 칸)
+    // chaos = 돌발 사건 기본 수(산삼 TUNE.chaos[코스]). 0~2 = 장거리(산삼 그대로), 3~5 = 단거리(같은 풍경, 짧은 거리·사건 적게)
     const COURSES = [
-        { name: '솔바람 주로', len: 120, sky: '맑음', mud: 0, drain: 1, v: 1, tint: [0x9fd0f0, 0xfff0d0] },
-        { name: '푸른 능선 주로', len: 170, sky: '흐림', mud: 0, drain: 1.08, v: 1, tint: [0xb8c6cc, 0xe6e2d6] },
-        { name: '노을 숲 주로', len: 145, sky: '노을 · 진흙', mud: 1, drain: 1.12, v: 0.955, tint: [0xf0a070, 0x5a4a7a] }
+        { name: '솔바람 주로', len: 120, sky: '맑음', mud: 0, drain: 1, v: 1, chaos: 1, tint: [0x9fd0f0, 0xfff0d0] },
+        { name: '푸른 능선 주로', len: 170, sky: '흐림', mud: 0, drain: 1.08, v: 1, chaos: 2, tint: [0xb8c6cc, 0xe6e2d6] },
+        { name: '노을 숲 주로', len: 145, sky: '노을 · 진흙', mud: 1, drain: 1.12, v: 0.955, chaos: 3, tint: [0xf0a070, 0x5a4a7a] },
+        { name: '솔바람 단거리', len: 60, sky: '맑음', mud: 0, drain: 1, v: 1, chaos: 0, short: 1, tint: [0x9fd0f0, 0xfff0d0] },
+        { name: '푸른 능선 단거리', len: 66, sky: '흐림', mud: 0, drain: 1.08, v: 1, chaos: 1, short: 1, tint: [0xb8c6cc, 0xe6e2d6] },
+        { name: '노을 숲 단거리', len: 58, sky: '노을 · 진흙', mud: 1, drain: 1.12, v: 0.955, chaos: 1, short: 1, tint: [0xf0a070, 0x5a4a7a] }
     ];
+    const COURSE_SETS = { long: [0, 1, 2], short: [3, 4, 5] };   // 경주 방식별 코스 번호
 
     // 레인 수 = max(6, 인원). 흙 주로 폭 = 레인 × 폭 + 2.4 (산삼 TW)
     function laneCount(n) { return Math.max(MIN_LANES, Math.min(MAX_PLAYERS, n | 0)); }
@@ -42,7 +47,7 @@
         return (u >= S && u < S + Math.PI * RA) || u >= 2 * S + Math.PI * RA;
     }
 
-    const api = { PACE, S, RA, P, FIN, LANE_W, MIN_LANES, MAX_PLAYERS, COURSES, laneCount, trackW, raceLen, startOf, path, isCurve };
+    const api = { PACE, S, RA, P, FIN, LANE_W, MIN_LANES, MAX_PLAYERS, COURSES, COURSE_SETS, laneCount, trackW, raceLen, startOf, path, isCurve };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DerbyCourse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

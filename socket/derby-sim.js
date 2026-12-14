@@ -19,6 +19,17 @@ const MAX_SIM_S = 240;            // 안전 상한
 const MAX_PLAYERS = C.MAX_PLAYERS;
 const SEED_SALT = 0x2c1b3c6d;     // 경기 rng = mulberry32(seed ^ SEED_SALT)
 const STAT_JITTER = 5;            // 판마다 능력치 ± 흔들기
+// ─── 눈으로 믿을 수 있는 결승(사용자 2026-12-14): 이웃한 두 동물은 결승선을 이만큼 이상 떨어져 넘는다 ───
+const FINISH_GAP_MIN = 0.35;      // 초 — 어떤 등수든 당첨이 될 수 있어 모든 이웃 쌍에 적용
+const FINAL_ZONE = { long: 0.15, short: 0.3 };   // 마지막 이 비율 구간에서만 간격 보정(속도 조금·결승 앞 넘어지기). 단거리는 무리가 뭉쳐 들어와 구간을 길게
+const ITEM_STOP = 0.95;           // 새 아이템은 경주 거리 이 비율까지만 꺼낸다(경마 기믹 progressTriggerRange [0.10, 0.95] 와 같은 끝)
+const CHAOS_END = 0.95;           // 돌발 사건도 이 비율 앞에서만 시작한다
+const GAP_FIX = {
+    margin: 0.06,                 // 목표 간격 = FINISH_GAP_MIN + 이만큼(다시 계산하면 조금 흔들려서)
+    mulMin: 0.82, mulMax: 1.1,    // 마지막 구간 속도 배율 한도 — 넘게 늦춰야 하면 넘어지기로
+    tripBefore: 7,                // m — 결승선 이만큼 앞에서 넘어진다
+    maxIter: 12                   // 다시 계산 횟수 상한
+};
 
 // ─── 산삼 TUNE (경주 계산에 쓰는 값만, 수치 그대로) ───
 const PACE = C.PACE;
@@ -32,7 +43,6 @@ const TUNE = {
     wobble: 0.03, cond: 0.03, duelGap: 1.1, duelMul: 0.0009,
     laneW: C.LANE_W, laneV: 1, block: 1.5,
     skillWit: [0.5, 0.004],
-    chaos: [1, 2, 3],
     loss: { trip: 2, stumble: 0.9, knock: 2.7, taunt: 2.1, dizzy: 1.15 },
     react: { trip: { km: 0, ramp: 0.5 }, stumble: { km: 0.45, ramp: 0.3 }, dizzy: { km: 0, ramp: 0.6 }, taunt: { km: 0, ramp: 1 }, limp: { ramp: 0.55 }, knock: { carry: 0.5, ramp: 0.5 }, tumble: { in: 0.12 } },
     chaos_f: [0.14, 0.8], chaos_to: 0.93,
@@ -47,7 +57,7 @@ const TUNE = {
     },
     rock: { r: 0.35, body: 0.3, vy: 1.6, gap: 5, see: 0.14, hop: 3.2 },
     tauntGap: 2.7, tauntP: 0.35,
-    endWait: 5,
+    short: { stopWait: 1.2, stopCap: 5 },   // 단거리: 결승 뒤 멈춤을 짧게(빨리 끝낸다)
     cool: 0.6,
     runout: 0.55,
     lateP: 0.06,
@@ -93,11 +103,14 @@ function pickItems(rng) {
     return Array.from({ length: n }, one);
 }
 
-function makeRace(N, seed) {
+// adj = 결승 간격 보정 { mul[i] 마지막 구간 속도 배율, trip[i] 넘어질 거리(m) | null } — simulate 가 정한다
+// gates[i] = i 번 주자의 출발 칸(레인 번호). 아무도 안 고른 동물은 달리지 않아서(경마 unbetted_stop) 주자 목록에 없고 그 칸은 빈다
+function makeRace(N, seed, mode, adj, gates) {
     const rng = mulberry32((seed ^ SEED_SALT) >>> 0);
-    const courseIdx = Math.floor(rng() * C.COURSES.length);
+    const set = C.COURSE_SETS[mode === 'short' ? 'short' : 'long'];
+    const courseIdx = set[Math.floor(rng() * set.length)];
     const course = C.COURSES[courseIdx];
-    const L = C.raceLen(course), NL = C.laneCount(N);
+    const L = C.raceLen(course), NL = Math.max(C.laneCount(N), Math.max(...gates) + 1);
     const roster = [];
     for (let i = 0; i < N; i++) {
         const pf = PROFILES[Math.floor(rng() * PROFILES.length)];
@@ -105,12 +118,12 @@ function makeRace(N, seed) {
     }
     const R = {
         t: 0, L, NL, course, courseIdx, rng, out: [], fin: 0, lead: -1, sched: [], boulder: null, proj: [], traps: [], trapId: 0,
-        firstT: null, allFinT: null, stillT: null, photo: false,
+        firstT: null, allFinT: null, stillT: null, photo: false, plain: !!course.short, adj, zone: course.short ? FINAL_ZONE.short : FINAL_ZONE.long, crossT: new Array(N).fill(null),
         run: roster.map((p, i) => {
             const hp = TUNE.hp0 + p.st[1] * TUNE.hpk;
             return {
                 i, p, d: -0.55, delay: rng() < TUNE.lateP * (1.4 - p.st[3] / 100) ? 0.3 + rng() * 0.5 : 0, whimAt: 0.2 + rng() * 0.6, cond: 1 + (rng() * 2 - 1) * TUNE.cond,
-                v: 0, lane: i * TUNE.laneW, laneT: i * TUNE.laneW, hp, hpMax: hp, st: 'gate', stT: 0, stMax: 0, jH: 0, boost: [], used: {}, fin: null, place: 0,
+                v: 0, lane: gates[i] * TUNE.laneW, laneT: gates[i] * TUNE.laneW, hp, hpMax: hp, st: 'gate', stT: 0, stMax: 0, jH: 0, boost: [], used: {}, fin: null, place: 0,
                 tired: false, wob: 1, wobT: 0, taunted: false, items: pickItems(rng), itCool: 0, act: null, fire: 0, base: 0, stRate: 0, wasBlocked: false,
                 out: false, ov: 0, stopT: null
             };
@@ -120,9 +133,11 @@ function makeRace(N, seed) {
     R.rank = r => R.order.indexOf(r.i);
     R.near = (r, g) => R.run.some(o => o !== r && Math.abs(o.d - r.d) < g);
     R.gapToLead = r => R.run[R.order[0]].d - r.d;
-    const n = TUNE.chaos[courseIdx] + (rng() < 0.5 ? 1 : 0) - (rng() < 0.25 ? 1 : 0);
-    for (let k = 0; k < n; k++) R.sched.push({ f: TUNE.chaos_f[0] + rng() * TUNE.chaos_f[1], k: CHAOS_KINDS[Math.floor(rng() * CHAOS_KINDS.length)] });
+    const n = course.chaos + (rng() < 0.5 ? 1 : 0) - (rng() < 0.25 ? 1 : 0);
+    for (let k = 0; k < n; k++) R.sched.push({ f: TUNE.chaos_f[0] + rng() * (CHAOS_END - TUNE.chaos_f[0]), k: CHAOS_KINDS[Math.floor(rng() * CHAOS_KINDS.length)] });
     R.sched.sort((a, b) => a.f - b.f);
+    // 단거리: 그냥 달리기 — 아이템·돌발 사건·기술·약 올리기 없음(빠르기·체력·작전 차이만). 뽑기는 위에서 똑같이 해 둬서 나머지 난수 순서는 같다
+    if (R.plain) { R.sched.length = 0; for (const r of R.run) r.items = []; }
     return R;
 }
 
@@ -148,7 +163,7 @@ function useItem(R, r, dt, ph) {
         if (A.t >= T.reach + T.wind + 0.35) r.act = null;
         return;
     }
-    if (!r.items.length || r.st !== 'run' || r.fin != null || r.d < L * T.from || r.d > L * T.to) return;
+    if (!r.items.length || r.st !== 'run' || r.fin != null || r.d < L * T.from || r.d > L * Math.min(T.to, ITEM_STOP)) return;
     r.itCool -= dt; if (r.itCool > 0) return;
     const k = r.items[0]; let j = -1, ok = false;
     if (k === 'throw') {
@@ -282,11 +297,18 @@ function stepRace(R, dt) {
         if (r.d > L * (1 - TUNE.spurt)) tgt *= TUNE.spurtMul + p.st[2] * TUNE.gutsSpurt;
         r.wobT -= dt; if (r.wobT <= 0) { r.wobT = 0.8 + rng(); r.wob = 1 + (rng() * 2 - 1) * TUNE.wobble; }
         tgt *= r.wob;
+        // 결승 간격 보정: 마지막 구간에서만 속도를 조금(서로 벌어지게), 그래도 붙으면 결승선 앞에서 넘어진다
+        if (r.fin == null && r.d > L * (1 - R.zone)) {
+            tgt *= R.adj.mul[r.i];
+            if (R.adj.trip[r.i] != null && !r.endTrip && r.st === 'run' && r.d >= R.adj.trip[r.i]) {
+                r.endTrip = true; setSt(R, r, 'trip', TUNE.loss.trip); emit(R, { k: 'trip', i: r.i, end: 1 });
+            }
+        }
         if (r.hp <= 0) { tgt *= TUNE.tired + p.st[2] * TUNE.gutsTired; if (!r.tired && r.fin == null) { r.tired = true; if (R.rank(r) < 3) emit(R, { k: 'tired', i: r.i }); } }
         if (r.d > L * (1 - TUNE.spurt)) { for (const o of R.run) if (o !== r && Math.abs(o.d - r.d) < TUNE.duelGap * PACE && o.fin == null && r.fin == null) { tgt *= 1 + p.st[2] * TUNE.duelMul; break; } }
         // 기술
         const s = p.skill;
-        if (s && !r.used[s.id] && r.fin == null && r.st === 'run' && SKILLS[s.id].when(r, R)) {
+        if (s && !R.plain && !r.used[s.id] && r.fin == null && r.st === 'run' && SKILLS[s.id].when(r, R)) {
             r.used[s.id] = 1;
             if (rng() < TUNE.skillWit[0] + p.st[3] * TUNE.skillWit[1]) {
                 const Sk = SKILLS[s.id];
@@ -298,7 +320,7 @@ function stepRace(R, dt) {
         r.boost = r.boost.filter(b => b.t > 0);
         useItem(R, r, dt, ph); if (r.act) tgt *= 0.97;
         // 건방진 놈은 크게 앞서면 멈춰 놀린다
-        if (p.cocky && !r.taunted && r.st === 'run' && r.fin == null && ph === 2 && R.rank(r) === 0) {
+        if (p.cocky && !R.plain && !r.taunted && r.st === 'run' && r.fin == null && ph === 2 && R.rank(r) === 0) {
             const sec = R.run[R.order[1]];
             if (sec && r.d - sec.d > TUNE.tauntGap * PACE && rng() < TUNE.tauntP * dt) { r.taunted = true; setSt(R, r, 'taunt', TUNE.loss.taunt); emit(R, { k: 'taunt', i: r.i }); }
         }
@@ -332,7 +354,7 @@ function stepRace(R, dt) {
         if (r.fin == null) {
             const x = Math.max(0, r.v) / base;
             r.hp -= TUNE.drain * R.course.drain * x * x * x * dt;
-            if (r.d >= L) crossed.push({ r, ft: R.t - dt * (r.d - L) / Math.max(r.d - d0, 1e-6) });
+            if (r.d >= L && d0 < L) crossed.push({ r, ft: R.t - dt * (r.d - L) / Math.max(r.d - d0, 1e-6) });
         }
         // 늦게 매겨진 주자는 달리기로 돌아오면 멈추는 움직임으로 넘긴다
         if (r.fin != null && !r.out && (r.st === 'run' || r.st === 'limp')) startOut(R, r);
@@ -352,13 +374,7 @@ function stepRace(R, dt) {
     }
     rockStep(R, dt); itemStep(R, dt);
     if (R.fin && R.firstT == null) R.firstT = R.t;
-    if (R.firstT != null && R.fin < R.run.length && R.t - R.firstT > TUNE.endWait) {   // 늦은 주자는 남은 거리로 들어올 때를 셈한다(순위는 지금 거리순)
-        R.run.filter(r => r.fin == null).sort((a, b) => b.d - a.d || a.i - b.i).forEach(r => {
-            r.fin = R.t + (L - r.d) / Math.max(r.v, 3 * PACE); R.fin++; r.place = R.fin;
-            emit(R, { k: 'finish', i: r.i, place: r.place, late: 1 });
-            if (r.st === 'run' || r.st === 'limp') startOut(R, r);
-        });
-    }
+    // (산삼의 endWait 늦은 주자 채우기는 뺐다 — 순위는 눈에 보이는 결승선 통과 순서 그대로여야 한다)
     if (R.fin === R.run.length && R.allFinT == null) R.allFinT = R.t;
     if (R.stillT == null && R.run.every(r => r.stopT != null)) R.stillT = R.t;
 }
@@ -367,14 +383,17 @@ const ST_CODE = Object.fromEntries(TM.ST.map((s, k) => [s, k]));
 
 /**
  * 한 판 전체 계산.
- * @param players 참가자 배열 — 길이만 쓴다(동물·이름은 결과에 영향 없음)
+ * @param players 달리는 동물 배열(누가 고른 동물만) — 길이와 출발 칸(gate)만 쓴다(동물 종류·고른 사람은 결과에 영향 없음)
  * @param seed    서버 시드(정수)
+ * @param mode    'long'(장거리, 기본) | 'short'(단거리 — 짧은 코스·사건 적게·끝을 빨리)
  * @returns 타임라인 — frames[k] = [d×100, lane×100, y×100] × 인원(100ms), states[i] = [[ms, 상태 번호]…], hp[i] = 500ms 마다 0~100,
  *          events = [{t(ms), k, i, j…}], finishOrder, finT(ms), firstT/allFinT/endT(ms), course(코스 번호), L, laneCount, photo
  */
-function simulate(players, seed) {
-    const N = Math.max(1, Math.min(MAX_PLAYERS, players.length));
-    const R = makeRace(N, seed);
+// 한 번 계산(보정 adj 고정)
+function runOnce(N, seed, mode, adj, gates) {
+    const short = mode === 'short';
+    const R = makeRace(N, seed, mode, adj, gates);
+    const stopWait = short ? TUNE.short.stopWait : TUNE.stop.wait, stopCap = short ? TUNE.short.stopCap : TUNE.stop.cap;
     const frames = [], states = R.run.map(() => []), hp = R.run.map(() => []), events = [];
     const lastSt = R.run.map(() => -1);
     let step = 0, endT = Infinity;
@@ -397,8 +416,8 @@ function simulate(players, seed) {
         for (const e of R.out) events.push(e);
         R.out.length = 0;
         if (R.allFinT != null && endT === Infinity) {
-            if (R.stillT != null) endT = Math.min(R.stillT + TUNE.stop.wait, R.allFinT + TUNE.stop.cap);
-            else if (R.t >= R.allFinT + TUNE.stop.cap) endT = R.t;
+            if (R.stillT != null) endT = Math.min(R.stillT + stopWait, R.allFinT + stopCap);
+            else if (R.t >= R.allFinT + stopCap) endT = R.t;
         }
         record();
     }
@@ -408,7 +427,7 @@ function simulate(players, seed) {
     const finishOrder = R.run.slice().sort((a, b) => a.place - b.place).map(r => r.i);
     const simMs = (frames.length - 1) * SAMPLE_MS;
     return {
-        v: 2,
+        v: 2, mode: short ? 'short' : 'long',
         course: R.courseIdx, L: R.L, laneCount: R.NL,
         simMs, sampleMs: SAMPLE_MS, hpMs: HP_EVERY_MS,
         frames, states, hp, events, finishOrder,
@@ -418,13 +437,66 @@ function simulate(players, seed) {
     };
 }
 
-// 꼴등 = 당첨. rankings = 결승 순서(1..N)
-function rankPlayers(players, finishOrder) {
-    const rankings = finishOrder.map((idx, k) => ({ name: players[idx].owner, rank: k + 1 }));
-    return { selected: rankings.length ? rankings[rankings.length - 1].name : null, rankings };
+// 결승 간격: 순위대로 이웃한 두 동물의 결승선 통과 시각 차(초) 중 가장 작은 쌍
+function tightest(tl) {
+    let best = null;
+    for (let k = 1; k < tl.finishOrder.length; k++) {
+        const a = tl.finishOrder[k - 1], b = tl.finishOrder[k], g = (tl.finT[b] - tl.finT[a]) / 1000;
+        if (!best || g < best.g) best = { a, b, g };
+    }
+    return best;
+}
+
+/**
+ * 한 판 전체 계산 — 계산 → 이웃 결승 간격 확인 → 보정 → 다시 계산(서버에서만, 같은 시드 = 같은 결과).
+ * 보정: 지금 순서를 그대로 두고 "앞 동물 + 최소 간격"보다 이른 동물의 목표 시각을 뒤로 미룬 뒤(전체 평균 이동의 절반만큼 당겨 앞쪽은 조금 빨라진다),
+ * 마지막 구간 속도 배율로 그 차이를 맞춘다. 배율 한도를 넘게 늦춰야 하면 그 동물 또는 바로 앞 동물(시드로 고름)이 결승선 앞에서 넘어진다.
+ * fix = { speed: 속도 보정을 쓴 판 1/0, trip: 넘어진 동물 수, iter: 다시 계산 수, gap: 최소 간격(초) }
+ */
+function simulate(players, seed, mode) {
+    const N = Math.max(1, Math.min(MAX_PLAYERS, players.length));
+    const gates = Array.from({ length: N }, (_, i) => (players[i] && Number.isInteger(players[i].gate) ? players[i].gate : i));   // 출발 칸(없으면 순번)
+    const adj = { mul: new Array(N).fill(1), trip: new Array(N).fill(null) };
+    const pick = mulberry32((seed ^ 0x51f15e) >>> 0);   // 누가 넘어질지 — 시드에서
+    const fix = { speed: 0, trip: 0, iter: 0, gap: 0 };
+    const zone = mode === 'short' ? FINAL_ZONE.short : FINAL_ZONE.long;
+    const want = FINISH_GAP_MIN + GAP_FIX.margin;
+    let tl = runOnce(N, seed, mode, adj, gates);
+    for (; fix.iter < GAP_FIX.maxIter; fix.iter++) {
+        const t = tightest(tl);
+        if (!t || t.g >= FINISH_GAP_MIN) break;
+        const ord = tl.finishOrder, f = ord.map(i => tl.finT[i] / 1000), fp = f.slice();
+        for (let k = 1; k < N; k++) fp[k] = Math.max(f[k], fp[k - 1] + want);
+        let shift = 0;
+        for (let k = 0; k < N; k++) shift += fp[k] - f[k];
+        shift = shift / N / 2;
+        for (let k = 0; k < N; k++) {
+            const i = ord[k], d = fp[k] - shift - f[k];
+            if (Math.abs(d) < 0.01) continue;
+            const tz = f[k] * zone;                          // 마지막 구간에 드는 시간(대략)
+            const m = adj.mul[i] * tz / (tz + d);
+            if (m >= GAP_FIX.mulMin) { adj.mul[i] = Math.min(GAP_FIX.mulMax, m); continue; }
+            adj.mul[i] = GAP_FIX.mulMin;
+            const j = k > 0 && adj.trip[ord[k - 1]] == null && pick() < 0.5 ? ord[k - 1] : i;
+            if (adj.trip[j] == null) adj.trip[j] = tl.L - GAP_FIX.tripBefore;
+            if (j !== i) adj.mul[j] = 1;
+        }
+        tl = runOnce(N, seed, mode, adj, gates);
+    }
+    const t = tightest(tl);
+    fix.gap = t ? Math.round(t.g * 1000) / 1000 : 0;
+    fix.speed = adj.mul.some(m => m !== 1) ? 1 : 0;
+    fix.trip = adj.trip.filter(x => x != null).length;
+    tl.fix = fix;
+    return tl;
+}
+
+// 동물 순위표 — rankings[k] = { idx, creature, rank(1..N) }. 당첨 등수·당첨자는 socket/derby.js 가 정한다(투표 룰렛)
+function rankRunners(players, finishOrder) {
+    return finishOrder.map((idx, k) => ({ idx, creature: players[idx] && players[idx].creature, rank: k + 1 }));
 }
 
 module.exports = {
-    mulberry32, simulate, rankPlayers,
-    constants: { MAX_PLAYERS, SAMPLE_MS, PACE }
+    mulberry32, simulate, rankRunners, tightest,
+    constants: { MAX_PLAYERS, SAMPLE_MS, PACE, FINISH_GAP_MIN, FINAL_ZONE, ITEM_STOP, CHAOS_END }
 };
