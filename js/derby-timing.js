@@ -9,27 +9,31 @@
     const ST = ['gate', 'run', 'trip', 'stumble', 'dizzy', 'taunt', 'knock', 'tumble', 'limp', 'jump', 'leap', 'out', 'stop'];
     const H = 1 / 60;   // 훑는 잔걸음(산삼 화면 한 장)
 
-    // 산삼 TUNE 의 화면 시간 값 그대로
+    // 산삼 TUNE 의 화면 시간 값(경주 안 멈춤·느린 화면은 그대로). 인트로·단상은 데리스 연출(2026-12-14 사용자 승인)
     const T = {
-        intro: { card: 2.6, sweep: 3.6, rise: 1.6, hold: 0.3, count: 0.85, topHold: 1.2 },
-        focus: { boost: 0.75, throw: 0.5, trap: 0.3, leap: 0.35, dodge: 0.7, hop: 0.25 },
+        // 장거리 인트로: 출발문 정면 넓게 + 제목 카드 → 칸마다 고른 사람 이름 → 뒤에서 엉덩이·꼬리 → 정면 + 하늘에 3·2·1 → 잠깐 멈춤 → 출발(문·막 터짐)
+        intro: { card: 1.2, names: 1.3, rear: 1.0, hold: 0.35, count: 0.85, pause: 0.3, nameGap: 0.15 },
+        focus: { boost: 0.75, throw: 0.5, leap: 0.35, dodge: 0.7 },
         focusOut: 0.45,
         cutin: 1.45, cutSlow: 0.12,
         slow: 0.35, reachSlow: { throw: 0.9, other: 0.5 },
         hitItemStop: 0.12, hitItemSlow: 0.6,
         hitStop: 0.45,
-        finZone: 12, finSlow: 0.65, photoGap: 0.9, photoSlow: 0.28,
+        // 결승 앞 느린 화면은 '당첨 등수 자리'를 기준으로: 그 자리 동물이 결승 finZone×pace 앞에 오면 .65배, 당첨 등수가 들어오는 순간 멈춤.
+        // 사진 판정 = 당첨 등수와 이웃 등수가 photoClose 초 안에 들어올 때(결승 3×pace 앞부터 .28배)
+        finZone: 12, finSlow: 0.65, photoClose: 0.4, photoSlow: 0.28,
         pace: 2,
-        podium: { dip: 0.6, board: 6.4, judge: 1.8, pre: 0.25, row: 0.42, kak: 0.2, pay: 1.1, hold: 1.4 },
-        // 단거리(tl.mode === 'short'): 카드·출발문 훑기 없이 바로 3·2·1, 멈춤·느린 화면·컷인 없음, 단상 없이 전광판만 짧게
+        // 단상: 들어와서 넓게 → 전광판(단상과 다른 자리)에 줄이 차례로 → 확정 도장 → 당첨 동물 조명(hero) → 잠깐
+        podium: { dip: 0.6, board: 3.0, judge: 1.8, pre: 0.2, row: 0.25, kak: 0.35, hero: 2.4, hold: 1.2 },
+        // 단거리(tl.mode === 'short'): 카드·뒷모습 없이 정면 + 이름 + 3·2·1, 멈춤·느린 화면·컷인 없음, 전광판·조명 짧게
         short: {
-            intro: { card: 0, sweep: 0, rise: 0, hold: 0.3, count: 0.85, topHold: 1.2 },
-            podium: { dip: 0.3, board: 0.5, judge: 0, pre: 0.2, row: 0.3, kak: 0.2, pay: 1.0, hold: 2.2 }
+            intro: { card: 0, names: 0.8, rear: 0, hold: 0.1, count: 0.85, pause: 0.25, nameGap: 0.15 },
+            podium: { dip: 0.3, board: 0.6, judge: 0, pre: 0.15, row: 0.2, kak: 0.3, hero: 1.8, hold: 1.0 }
         }
     };
     // 아이템 사건 → 멈춤 종류(산삼 react 의 focusOn)
-    const FOCUS_OF = { boost: 'boost', throw: 'throw', trapSet: 'trap', leap: 'leap', dodge: 'dodge', hop: 'hop' };
-    const introS = I => I.card + I.sweep + I.rise + I.hold + I.count * 3;
+    const FOCUS_OF = { boost: 'boost', throw: 'throw', leap: 'leap', dodge: 'dodge' };   // 밤송이(trapSet·hop)는 2026-12-14 뺐다
+    const introS = I => I.card + I.names + I.rear + I.hold + I.count * 3 + I.pause;
     const INTRO_S = introS(T.intro);
     const isShort = tl => tl.mode === 'short';
     const introOf = tl => (isShort(tl) ? T.short.intro : T.intro);
@@ -47,23 +51,41 @@
         out.y = (a[o + 2] + (b[o + 2] - a[o + 2]) * u) / 100;
         return out;
     }
-    // 앞 두 주자의 거리(결승 전)
-    function topTwo(tl, tS, buf) {
-        const N = tl.frames[0].length / 3;
-        let a = -1e9, b = -1e9;
-        for (let i = 0; i < N; i++) { const d = posAt(tl, i, tS, buf).d; if (d > a) { b = a; a = d; } else if (d > b) b = d; }
-        return [a, b];
+    // 당첨 등수 자리(K = 0부터) 동물의 거리: 들어온 동물은 들어온 순서대로 앞, 나머지는 거리 순(화면 순위 칩과 같은 순서)
+    function slotD(tl, tS, K, place, buf) {
+        const N = tl.frames[0].length / 3, ms = tS * 1000, key = buf.key || (buf.key = []), dd = buf.dd || (buf.dd = []);
+        for (let i = 0; i < N; i++) { const d = posAt(tl, i, tS, buf).d; dd[i] = d; key[i] = tl.finT[i] <= ms ? 1e6 - place[i] : d; }
+        // K 번째로 큰 key 의 주자(N ≤ 12 라 단순 선택)
+        let best = -1;
+        for (let r = 0; r <= K; r++) {
+            best = -1;
+            for (let i = 0; i < N; i++) if (key[i] > -1e9 && (best < 0 || key[i] > key[best])) best = i;
+            if (r < K) key[best] = -2e9;
+        }
+        return dd[best];
+    }
+    // 당첨 등수: 서버가 판정해 result 에 넣는다(재생 계획도 서버와 같은 값으로). 없으면(개발 미리보기) 꼴찌
+    function targetOf(tl) {
+        const N = tl.frames[0].length / 3, r = tl.result && tl.result.targetRank;
+        return r >= 1 && r <= N ? r : N;
     }
 
     function podiumS(n, photo, P) {
         P = P || T.podium;
-        return P.board + (photo ? P.judge : 0) + P.pre + n * P.row + P.kak + P.pay + P.hold;
+        return P.board + (photo ? P.judge : 0) + P.pre + n * P.row + P.kak + P.hero + P.hold;
     }
 
     // 한 판 재생 계획. race[k] = 보이는 시간 k×H 초의 경주 시각(초). 사건마다 보이는 시각, 아이템 멈춤·컷인 구간도 같이 낸다
     function plan(tl) {
         const ev = tl.events, L = tl.L, N = tl.frames[0].length / 3, end = tl.endT / 1000, short = isShort(tl);
-        const firstT = tl.firstT / 1000;
+        const target = targetOf(tl), K = target - 1, fo = tl.finishOrder, place = [];
+        fo.forEach((idx, k) => { place[idx] = k + 1; });
+        const tgtT = tl.finT[fo[K]] / 1000;
+        // 사진 판정: 당첨 등수와 앞뒤 등수의 결승 간격(서버가 0.35초 이상을 보장한다)
+        let gap = Infinity;
+        if (K > 0) gap = Math.min(gap, (tl.finT[fo[K]] - tl.finT[fo[K - 1]]) / 1000);
+        if (K < N - 1) gap = Math.min(gap, (tl.finT[fo[K + 1]] - tl.finT[fo[K]]) / 1000);
+        const photo = !short && N > 1 && gap < T.photoClose;
         const race = [0], evDisp = new Array(ev.length), focus = [], cuts = [], buf = {};
         let disp = 0, rt = 0, stop = 0, slowT = 0, cutT = 0, fin = 0, k = 0, cur = null;
         const queue = [];
@@ -74,7 +96,7 @@
             if (e.k === 'skill' && e.big) { cutT = T.cutin; cuts.push({ i: e.i, at: disp, name: e.name }); }
             else if (e.k === 'item') slowT = e.kind === 'throw' ? T.reachSlow.throw : T.reachSlow.other;
             else if (e.k === 'hitItem') { stop = T.hitItemStop; slowT = T.hitItemSlow; }
-            else if (e.k === 'finish' && e.place === 1) { fin = 2; stop = T.hitStop; }
+            else if (e.k === 'finish' && e.place === target) { fin = 2; stop = T.hitStop; }
         };
         let guard = 0;
         while (rt < end && guard++ < 200000) {
@@ -87,14 +109,9 @@
                 if (cur.t >= cur.dur && queue.length) startFocus(queue.shift());
                 else if (cur.t >= cur.dur + T.focusOut) cur = null;
             }
-            if (!short && fin === 0 && rt < firstT) {
-                const [a] = topTwo(tl, rt, buf);
-                if (a > L - T.finZone * T.pace) fin = 1;
-            }
+            if (!short && fin === 0 && rt < tgtT && slotD(tl, rt, K, place, buf) > L - T.finZone * T.pace) fin = 1;
             if (fin === 1) {
-                const [a, b] = topTwo(tl, rt, buf);
-                const photo = a > L - 3 * T.pace && a - b < T.photoGap * T.pace;
-                const s = photo ? T.photoSlow : T.finSlow;
+                const s = photo && slotD(tl, rt, K, place, buf) > L - 3 * T.pace ? T.photoSlow : T.finSlow;
                 if (s < scale) scale = s;
             }
             disp += H;
@@ -115,9 +132,9 @@
         while (k < ev.length) evDisp[k++] = disp;   // 끝 뒤 사건(없어야 정상)
         const raceS = disp;
         const I = introOf(tl), P = podiumOf(tl), inS = introS(I);
-        const pod = podiumS(N, !!tl.photo, P);
+        const pod = podiumS(N, photo, P);
         const totalS = inS + raceS + P.dip + pod;
-        return { H, short, intro: I, pod: P, race, evDisp, focus, cuts, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
+        return { H, short, intro: I, pod: P, target, photo, tgtT, race, evDisp, focus, cuts, introS: inS, raceS, dipS: P.dip, podiumS: pod, totalS, totalMs: Math.round(totalS * 1000) };
     }
     // 보이는 경주 시각(초, 0 = 출발) → 경주 시각
     function raceAt(pl, s) {
@@ -128,7 +145,7 @@
         return pl.race[k] + (pl.race[k + 1] - pl.race[k]) * u;
     }
 
-    const api = { SAMPLE_MS, ST, T, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS };
+    const api = { SAMPLE_MS, ST, T, INTRO_S, FOCUS_OF, posAt, plan, raceAt, podiumS, targetOf };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.DerbyTiming = api;
 })(typeof window !== 'undefined' ? window : globalThis);

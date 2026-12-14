@@ -186,16 +186,12 @@ export function disposeTree(root) {
     });
 }
 
-// 아이템 모양(로우폴리): 솔방울·밤송이·고추
+// 아이템 모양(로우폴리): 솔방울·고추
 export function itemMesh(k) {
     const g = new THREE.Group(), lam = c => new THREE.MeshLambertMaterial({ color: c });
     if (k === 'throw') {
         const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075, 0), lam(0xc07a32)); b.scale.set(1, 1.4, 1); g.add(b);
         for (let i = 0; i < 6; i++) { const sc = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.05, 4), lam(0x6b4220)); const a = i / 6 * Math.PI * 2; sc.position.set(Math.cos(a) * 0.06, (i % 2 ? 0.03 : -0.03), Math.sin(a) * 0.06); sc.lookAt(sc.position.clone().multiplyScalar(3)); sc.rotateX(Math.PI / 2); g.add(sc); }
-    } else if (k === 'trap') {
-        g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), lam(0x7aa23a)));
-        const v = new THREE.IcosahedronGeometry(0.075, 0).attributes.position, up = new THREE.Vector3(0, 1, 0);
-        for (let i = 0; i < v.count; i += 3) { const p = new THREE.Vector3(v.getX(i), v.getY(i), v.getZ(i)).normalize(); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.07, 4), lam(0x9cc25a)); sp.position.copy(p).multiplyScalar(0.08); sp.quaternion.setFromUnitVectors(up, p); g.add(sp); }
     } else {
         const b = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.17, 6), lam(0xd8281c)); b.rotation.x = Math.PI; g.add(b);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.025, 6), lam(0x3f8a2a)); cap.position.y = 0.09; g.add(cap);

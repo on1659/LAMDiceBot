@@ -1,6 +1,6 @@
 // 데리스 결정론·길이·결승 간격·규칙 회귀 테스트 (docs/goal/deguri-race-3d.md Tests)
 //  1) 같은 시드 두 번 → 타임라인 JSON 바이트 동일 (N=4,5,6 × 장거리·단거리) / 동물 종류를 바꿔도 같은 결과 / 재생 계획도 동일
-//  2) 100시드 × N=2~6(달리는 = 고른 동물 수) × 장거리·단거리: 전원 결승·순위 중복 없음, 이웃 결승 간격 ≥ FINISH_GAP_MIN, 레인 범위, 프레임 수,
+//  2) 100시드 × N=2~6(달리는 = 고른 동물 수) × 장거리·단거리: 전원 결승·순위 중복 없음, 밤송이 사건 없음·바위는 큰 것(r≥0.8), 이웃 결승 간격 ≥ FINISH_GAP_MIN, 레인 범위, 프레임 수,
 //     단거리 = 아이템·돌발 사건 0(결승 앞 넘어지기 end:1 만), 장거리 = 새 아이템·돌발 사건은 95% 앞에서만 시작
 //     길이 보고: 경주 재생(raceS)·전체 재생 / 보정 통계(속도만·넘어지기·최소 간격)
 //  3) 규칙(socket/derby.js rules): 투표 룰렛·무효 표·꼴등 기본, 당첨 판정(한 명·동점·아무도 안 고름), 모두 같은 동물 → 무작위 재분배(서로 다른 2마리 이상)
@@ -15,7 +15,8 @@ const GAP = sim.constants.FINISH_GAP_MIN;
 const players = (n, creature) => Array.from({ length: n }, (_, i) => ({ idx: i, owner: 'p' + (i + 1), creature: creature || 'hamster' }));
 let fails = 0;
 const check = (label, fn) => { try { fn(); } catch (e) { fails++; console.log(`[${label}] FAIL: ${e.message}`); } };
-const ITEM_KINDS = ['item', 'throw', 'trapSet', 'boost', 'leap', 'hitItem', 'dodge', 'miss', 'hop', 'trapHit'];
+const ITEM_KINDS = ['item', 'throw', 'boost', 'leap', 'hitItem', 'dodge', 'miss'];
+const GONE_KINDS = ['trapSet', 'trapHit', 'hop'];   // 밤송이는 2026-12-14 뺐다(사건이 나오면 안 된다)
 const CHAOS_KINDS = ['trip', 'stumble', 'dizzy', 'boulder', 'knock', 'jump', 'taunt', 'skill'];
 
 // 1) 결정론
@@ -65,6 +66,8 @@ for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // �
             const last = r.frames[r.frames.length - 1];
             for (let i = 0; i < n; i++) assert.ok(last[i * 3] / 100 >= L, '끝 프레임에 결승 못 한 동물 ' + i);
             assert.ok(pl.evDisp.every((d, k) => k === 0 || d >= pl.evDisp[k - 1]), '사건 보이는 시각이 거꾸로');
+            assert.ok(!r.events.some(e => GONE_KINDS.includes(e.k) || (e.k === 'item' && e.kind === 'trap')), '밤송이 사건이 남아 있다');
+            r.events.filter(e => e.k === 'boulder').forEach(e => assert.ok(e.r >= 0.8, '바위 반지름 ' + e.r));
             if (mode === 'short') {
                 const bad = r.events.filter(e => ITEM_KINDS.includes(e.k) || (CHAOS_KINDS.includes(e.k) && !(e.k === 'trip' && e.end)));
                 assert.strictEqual(bad.length, 0, '단거리 아이템·돌발 ' + bad.map(e => e.k).join(','));

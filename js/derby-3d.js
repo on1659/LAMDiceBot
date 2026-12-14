@@ -13,7 +13,7 @@ import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createCharacter } from '/tools/deguri3d/crew/viewer/character.js';
 import { makeMotion, STRIDE } from '/tools/deguri3d/race/motion.js';
-import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from '/js/derby-3d-world.js?v=2';
+import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from '/js/derby-3d-world.js?v=3';
 
 const C = window.DerbyCourse, TM = window.DerbyTiming;
 const CREW = '/tools/deguri3d/crew/';
@@ -26,26 +26,36 @@ const PACE = C.PACE, LW = C.LANE_W, ST = TM.ST, TT = TM.T;
 // 산삼 TUNE 의 화면 값(그대로). 경주 시간 값은 js/derby-timing.js, 계산 값은 socket/derby-sim.js
 const V = {
     lineup: { d: 1.6, gap: 1, camD: 6.2, camY: 1.35, lookY: 0.35, fov: 36, ring: [0.42, 0.52] },
-    sweepCam: [2.6, 0.15, 1.05, 34], top: [9, 7.5, 40],
+    // 출발 전(인트로): 동물은 출발문 칸 안(stallD)에서 꼼지락, 막은 문 바로 앞. front = 출발문 정면 넓게(칸 전체가 들어오게 거리를 맞춘다, 위쪽은 하늘 — 3·2·1 자리),
+    // rear = 칸 뒤에서 낮게(엉덩이·꼬리), burst = 출발 직후 낮은 정면 비스듬히(side 도, 무리가 다 들어오게), pack = 그 뒤 잠깐 위에서 무리
+    gate: { stallD: -0.5, front: { y: 0.95, lookD: -0.6, lookY: 1.3, fov: 38, pad: 0.7, cardBack: 4 }, rear: { y: 0.62, lookD: -0.3, lookY: 0.5, fov: 44, pad: 0.3 }, nameY: 0.62 },
+    burst: { ahead: 5.5, side: 20, y: 0.5, lookY: 0.5, fov: 42, pad: 1, hold: 1.8, pack: 2.4 },
+    // 막: 출발 막은 문 앞 startD m, 높이 h. 결승 막은 평소 엷게(faint), 당첨 자리 동물이 결승 nearM m 앞에 오면 진하게
+    mem: { startD: 0.3, h: 1.5, faint: 0.3, nearM: 50 },
     pop: { n: 90, v: [4, 8], life: 2.6, fall: 3.2 },
     focus: { dark: 0.72, push: 0.85, ring: 0.85, cam: [1.5, -2.5, 1.6],
-        group: { throw: 'attack', trap: 'attack', boost: 'self', leap: 'self', dodge: 'guard', hop: 'guard' },
+        group: { throw: 'attack', boost: 'self', leap: 'self', dodge: 'guard' },
         hue: { attack: [-0.05, 0.1], self: [0.12, 0.36], guard: [0.5, 0.8] },
         rush: { dark: 0.998, n: 44, w: 0.3, len: 0.55, spd: 3.2, ang: 0, a: 0.85, run: 2.6 } },
     dodge: { off: 0.45, lean: 0.4, hop: 0.06, dip: 0.12, t: 0.55 },
     ghost: { n: 6, gap: 0.07, life: 0.4, a: 0.6 },
     wind: { rate: 20, len: [1, 2], life: 0.22, h: [0.45, 1.1], side: 0.5, follow: 0.85 },
-    rock: 0.35,
+    // 바위: 반지름은 서버 값(boulder 사건 r, 없으면 r). shot = 바위가 나오면 바위와 앞 무리를 같이 담는 화면(안쪽 잔디 위 높이), 바위가 주로를 다 건너거나 hold 초까지
+    rock: { r: 0.9, puff: 0.6, hold: 4.5 },
     cut: 7, follow: 2.3, blur: { side: 0.4 }, callTo: 0.95, callEvery: 4.2,
     final: { span: 7, aheadK: 0.3, backK: 0.5, fovK: 0.6, pack: 7, depthK: 0.12 },
-    podium: { cam: [6.6, 1.85, 0, 34], rest: [1.6, 0.9], zoom: [2.7, 1.45, 0.5, 1.6, 4.2], rowA: 0.4, popAt: 0.55 },
-    item: { reach: 0.6, wind: 0.55, fly: 0.45, roll: 1, turns: 2.5, trapLife: 9, boostT: 1.8 },
+    // 단상: zoom = [앞 m, 높이, 바라보는 높이, 시작 초, 걸리는 초]. spot = 단 아래 당첨 자리(단 앞 m). board = 전광판이 나오면 단상을 옆(PC)·아래(폰)로 미는 비율
+    // hero = 확정 뒤 당첨 동물 가까이: [앞 m, 높이, 바라보는 높이(몸 비율), 다가가는 초], dark = 나머지 어둡게
+    podium: { cam: [6.6, 1.85, 0, 34], rest: [1.6, 0.9], zoom: [2.7, 1.45, 0.5, 0.2, 2.4], rowA: 0.5, popAt: 0.55, spot: 1.5, board: { pc: [0.24, 0], phone: [0, -0.22] }, hero: [3.6, 1.2, 0.5, 0.9], dark: 0.62 },
+    heads: { life: 1.1 },   // 머리 위 아이템·기술 그림 배지 초
+    // 솔방울: projS = 크기(동물 몸에 맞춰), arc = 포물선 높이 m, after = 빗나감·피함 뒤 더 날아가는 초(빗나가면 땅에 튀고, 피하면 휙 지나간다)
+    item: { reach: 0.6, wind: 0.55, fly: 0.45, roll: 1, turns: 2.5, boostT: 1.8, projS: 3.4, arc: 1.1, after: 0.7 },
     spurt: 0.22, phase: [0.3, 0.68],
     skipFx: 1.5,          // 이보다 오래 지난 사건은 도장·번쩍임 없이 상태만(늦은 탭이 따라붙을 때)
     castHold: 4.2,        // 자막이 남는 초
-    // 결승선 위 높은 대각선: 안쪽 잔디(바깥은 관중석 지붕)에서 결승선 앞뒤를 내려다본다. pos = [결승선에서 앞 m, 레인 m(음수 = 안쪽), 높이]
+    // 결승선 앞쪽 높은 대각선: 안쪽 잔디(바깥은 관중석 지붕)에서 결승선과 그 위 막을 비스듬히 내려다본다(막이 옆으로 납작해지지 않게). pos = [결승선에서 앞 m, 레인 m(음수 = 안쪽), 높이]
     // shortM = 단거리는 선두가 결승 이만큼(m) 앞에서부터 이 화면, hold = 마지막 동물이 들어온 뒤 이 초만큼 그대로
-    finCam: { pos: [1, -10, 9], look: [1.5, 1, -1.2], fov: 46, shortM: 30, hold: 1.6 }
+    finCam: { pos: [7, -7, 5.5], look: [-2, 1.5, -0.9], fov: 44, shortM: 30, hold: 1.6 }
 };
 const CYCLE = ['side', 'front', 'side', 'high', 'side', 'back'];
 const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth <= 760;
@@ -218,6 +228,109 @@ function clearFx() {
     for (const m of CONF) { scene.remove(m); m.material.dispose(); } CONF.length = 0;
 }
 
+// ─── 비눗방울 막(출발선·결승선) ──────────────────────────────
+// 주로를 가로질러 선 얇은 막 한 장(그림 한 번). 무지갯빛 얇은 막 + 둥근 테두리 + 닿은 자리 물결·작은 방울 — 그림 파일 없이 셰이더로.
+// hit(world, 세기) = 몸이 닿은 자리(막 앞으로 살짝 부풀었다 물결). pop = 0→1 터짐(출발). vis = 막 진하기(테두리는 늘 보인다)
+const MEM_HITS = 6;
+const MEM_VS = `uniform vec4 hits[${MEM_HITS}];uniform float time,W;varying vec2 vP;varying vec3 vV,vN;
+void main(){vec3 p=position;vP=vec2(p.x+W*.5,p.y);float b=0.;
+for(int k=0;k<${MEM_HITS};k++){vec4 h=hits[k];float g=time-h.z;if(g<0.||g>2.)continue;float r=length(vP-h.xy);
+ b+=h.w*(.2*exp(-r*r*4.)*exp(-g*6.)+.035*sin(r*10.-g*16.)*exp(-g*2.5)*exp(-r*.9));}
+p.z+=b;vec4 w=modelMatrix*vec4(p,1.);vV=cameraPosition-w.xyz;vN=normalize(mat3(modelMatrix)*vec3(0.,0.,1.));gl_Position=projectionMatrix*viewMatrix*w;}`;
+const MEM_FS = `uniform vec4 hits[${MEM_HITS}];uniform float time,W,H,vis,pop;varying vec2 vP;varying vec3 vV,vN;
+vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);}
+float hs(float x){return fract(sin(x*127.1)*43758.5453);}
+void main(){vec2 c=vP-vec2(W,H)*.5;float R=min(.45,H*.3);vec2 q=abs(c)-vec2(W,H)*.5+R;float sd=length(max(q,0.))+min(max(q.x,q.y),0.)-R;
+if(sd>0.)discard;
+if(pop>0.&&hs(floor(vP.x*5.)+floor(vP.y*5.)*31.)<pop*1.5)discard;
+float ndv=abs(dot(normalize(vN),normalize(vV))),fr=pow(1.-ndv,2.);
+float sw=sin(vP.x*1.3+sin(vP.y*2.1+time*.6)*1.4+time*.35)*.5+sin(vP.y*3.2-vP.x*.7+time*.5)*.3;
+vec3 film=mix(vec3(1.),hue(fract(.55+sw*.3+vP.y*.09+fr*.7+time*.03)),.6);
+float rim=smoothstep(-.12,-.02,sd),line=1.-smoothstep(0.,.03,abs(sd+.05));
+float st=smoothstep(.93,1.,sin(vP.x*.33+vP.y*.95-time*.25)*.5+.5);
+float rip=0.;
+for(int k=0;k<${MEM_HITS};k++){vec4 h=hits[k];float g=time-h.z;if(g<0.||g>1.8)continue;float r=length(vP-h.xy),f=1.-g/1.8;
+ rip+=h.w*f*(exp(-pow((r-g*2.2)*8.,2.))+.6*exp(-pow((r-g*1.2)*10.,2.)));
+ for(int j=0;j<6;j++){float fj=float(j)+h.z*7.;vec2 b=h.xy+vec2((hs(fj)-.5)*1.6*g,g*(.35+hs(fj+3.)*.7));float br=.025+.03*hs(fj+5.);rip+=h.w*f*(1.-smoothstep(0.,.012,abs(length(vP-b)-br)));}}
+float a=vis*(.08+fr*.35+st*.14)+rim*.4*max(vis,.55)+line*.8*max(vis,.6)+min(rip,1.2)*.85;
+vec3 col=film*(.9+st*.4)+vec3(line*.35)+vec3(1.,.96,.82)*min(rip,1.);
+gl_FragColor=vec4(col,clamp(a*(1.-pop),0.,1.));}`;
+function makeMembrane() {
+    const u = { hits: { value: Array.from({ length: MEM_HITS }, () => new THREE.Vector4(0, 0, -99, 0)) }, time: { value: 0 }, W: { value: 1 }, H: { value: V.mem.h }, vis: { value: 1 }, pop: { value: 0 } };
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: u, vertexShader: MEM_VS, fragmentShader: MEM_FS, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    m.frustumCulled = false; m.renderOrder = 4; m.visible = false; m.userData = { u, k: 0, W: 0 }; scene.add(m);
+    return m;
+}
+// 막을 주로 u 자리에 가로로 세운다(난간 안쪽 끝에서 바깥 끝까지). 너비가 바뀌면 판을 다시 만든다
+function placeMembrane(m, u) {
+    const l0 = -1, l1 = stage.TW + 0.05, W = l1 - l0, o = C.path(u, (l0 + l1) / 2, P4);
+    if (m.userData.W !== W) { m.geometry.dispose(); const g = new THREE.PlaneGeometry(W, V.mem.h, 40, 10); g.translate(0, V.mem.h / 2, 0); m.geometry = g; m.userData.W = W; m.userData.u.W.value = W; }
+    m.position.set(o.x, 0, o.z); m.rotation.set(0, Math.atan2(o.tx, o.tz), 0); m.updateMatrixWorld(true);
+    m.userData.u.pop.value = 0; m.userData.u.hits.value.forEach(h => h.set(0, 0, -99, 0));
+}
+function memHit(m, world, s, t) {
+    const p = m.worldToLocal(tv2.copy(world)), d = m.userData;
+    d.u.hits.value[d.k].set(p.x + d.W / 2, clamp(p.y, 0.15, V.mem.h - 0.1), t, s); d.k = (d.k + 1) % MEM_HITS;
+}
+// 작은 비눗방울 낱알(점 하나 그림 — 테두리만 무지갯빛인 동그라미). 막이 터질 때·몸이 뚫고 지날 때
+const BUB_N = 160;
+const BUB = { pts: null, pos: null, aux: null, v: [], life: new Float32Array(BUB_N), age: new Float32Array(BUB_N), live: 0, k: 0 };
+function buildBubbles() {
+    const g = new THREE.BufferGeometry();
+    BUB.pos = new Float32Array(BUB_N * 3); BUB.aux = new Float32Array(BUB_N * 3);   // aux = 크기, 남은 비율, 빛깔
+    g.setAttribute('position', new THREE.BufferAttribute(BUB.pos, 3)); g.setAttribute('aux', new THREE.BufferAttribute(BUB.aux, 3));
+    for (let k = 0; k < BUB_N; k++) BUB.v.push(new THREE.Vector3());
+    BUB.pts = new THREE.Points(g, new THREE.ShaderMaterial({
+        uniforms: { scale: { value: 400 } }, transparent: true, depthWrite: false,
+        vertexShader: 'attribute vec3 aux;uniform float scale;varying vec3 vA;void main(){vA=aux;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aux.y>0.?aux.x*scale/-mv.z:0.;gl_Position=projectionMatrix*mv;}',
+        fragmentShader: 'varying vec3 vA;vec3 hue(float h){return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.);}void main(){vec2 c=gl_PointCoord-.5;float d=length(c)*2.;if(d>1.)discard;float ring=smoothstep(.62,.9,d)*(1.-smoothstep(.92,1.,d)),spot=1.-smoothstep(0.,.18,length(c-vec2(-.17,-.17)));vec3 col=mix(vec3(1.),hue(fract(vA.z+d*.5)),.55);gl_FragColor=vec4(col,(ring*.85+spot*.9+.06)*min(1.,vA.y*2.5));}'
+    }));
+    BUB.pts.frustumCulled = false; BUB.pts.renderOrder = 11; BUB.pts.visible = false; scene.add(BUB.pts);
+}
+// at 근처에 n 알: v = 기본 속도(바깥으로 spread 만큼 흩어진다)
+function bubbles(at, n, v, spread, size = 0.12) {
+    for (let q = 0; q < n; q++) {
+        const k = BUB.k; BUB.k = (BUB.k + 1) % BUB_N;
+        BUB.pos[k * 3] = at.x + (R01() - 0.5) * spread * 0.6; BUB.pos[k * 3 + 1] = Math.max(0.1, at.y + (R01() - 0.5) * spread * 0.6); BUB.pos[k * 3 + 2] = at.z + (R01() - 0.5) * spread * 0.6;
+        BUB.v[k].set(v.x + (R01() - 0.5) * spread * 2, v.y + 0.3 + R01() * 0.8, v.z + (R01() - 0.5) * spread * 2);
+        BUB.life[k] = 0.7 + R01() * 0.7; BUB.age[k] = 0; BUB.aux[k * 3] = size * (0.5 + R01()); BUB.aux[k * 3 + 1] = 1; BUB.aux[k * 3 + 2] = R01();
+    }
+    BUB.live = BUB_N;
+}
+function bubbleTick(dt) {
+    if (!BUB.live) return;
+    let any = 0;
+    for (let k = 0; k < BUB_N; k++) {
+        if (BUB.aux[k * 3 + 1] <= 0) continue;
+        BUB.age[k] += dt; const f = 1 - BUB.age[k] / BUB.life[k];
+        if (f <= 0) { BUB.aux[k * 3 + 1] = 0; continue; }
+        any++; const v = BUB.v[k]; v.multiplyScalar(Math.max(0, 1 - 2.2 * dt)); v.y += 0.25 * dt;
+        BUB.pos[k * 3] += v.x * dt; BUB.pos[k * 3 + 1] += v.y * dt; BUB.pos[k * 3 + 2] += v.z * dt; BUB.aux[k * 3 + 1] = f;
+    }
+    BUB.live = any; BUB.pts.visible = any > 0;
+    BUB.pts.geometry.attributes.position.needsUpdate = true; BUB.pts.geometry.attributes.aux.needsUpdate = true;
+    BUB.pts.material.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+}
+function clearBubbles() { BUB.aux.fill(0); BUB.live = 0; if (BUB.pts) { BUB.pts.visible = false; BUB.pts.renderOrder = 11; } }
+let memStart = null, memFin = null;
+// 막이 터진다: 판이 구멍 나며 사라지고, 막 자리 곳곳에서 방울이 앞으로 튄다
+function popMembrane(m, loud) {
+    m.userData.popAt = clock;
+    if (!loud) { m.visible = false; return; }
+    const W = m.userData.W, o = {};
+    for (let k = 0; k < 9; k++) {
+        const l = -1 + W * (k + 0.5) / 9; C.path(SH.start + V.mem.startD, l, o);
+        bubbles(tv.set(o.x, 0.3 + (k % 3) * 0.45, o.z), 7, tv2.set(o.tx * 2.2, 0.2, o.tz * 2.2), 0.9, 0.16);
+    }
+}
+function membraneTick(dt) {
+    for (const m of [memStart, memFin]) {
+        if (!m || !m.visible) continue;
+        const u = m.userData.u; u.time.value = clock;
+        if (m.userData.popAt != null) { const k = (clock - m.userData.popAt) / 0.28; u.pop.value = Math.min(1, k); if (k >= 1) { m.visible = false; m.userData.popAt = null; } }
+    }
+}
+
 // 아이템 발동 멈춤: 판 전체를 어둡게, 쓴 동물만 어둠 위에 밝게, 발밑에 무지개빛 팔각 무늬(산삼 그대로)
 let dark = null, aura = null;
 function buildFocusFx() {
@@ -256,18 +369,10 @@ function numSprite(R, mine) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex(c), depthTest: false, sizeAttenuation: false, transparent: true }));
     s.scale.set(0.032, 0.032, 1); s.renderOrder = 5; return s;
 }
-// 이름표 = 동물 이름 + 고른 사람(출발 뒤에만 공개된다 — 대기 줄엔 pickers 가 없다)
+// 고른 사람(출발 뒤에만 공개된다 — 대기 줄엔 pickers 가 없다)
 function whoText(R) { return R.pickers && R.pickers.length ? R.pickers.join(', ') : ''; }
-function nameSprite(R) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 64; const g = c.getContext('2d');
-    g.font = "34px 'Black Han Sans',sans-serif"; const who = whoText(R), name = shortName(R.owner, 7) + (who ? ' · ' + shortName(who, 14) : ''), w = Math.min(508, 80 + g.measureText(name).width + 18);
-    g.fillStyle = '#2a1f14'; g.fillRect(20, 8, w - 20, 48); g.fillStyle = '#efe3c6'; g.fillRect(24, 12, w - 28, 40);
-    g.fillStyle = '#2a1f14'; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.fillStyle = PLATE_COLORS[R.colorIdx % 12]; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.fill();
-    g.font = "bold 34px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = PLATE_INK[R.colorIdx % 12]; g.fillText(R.no, 32, 35);
-    g.fillStyle = '#2a1f14'; g.font = "34px 'Black Han Sans',sans-serif"; g.textAlign = 'left'; g.fillText(name, 70, 35);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteTex(c), depthTest: false, sizeAttenuation: false, opacity: 0, transparent: true }));
-    s.scale.set(0.4, 0.05, 1); s.center.set(32 / 512, 0.5); s.renderOrder = 5; return s;
-}
+// 출발문 이름: 한 명 = 이름, 여럿 = '민수 외 2명'(긴 이름은 줄인다)
+function whoShort(R) { const p = R.pickers || []; return !p.length ? '' : p.length > 1 ? shortName(p[0], 5) + ' 외 ' + (p.length - 1) + '명' : shortName(p[0], 7); }
 function makeStars() {
     const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: 0xffe066, depthTest: false, side: THREE.DoubleSide });
     for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(FXG.star, m); s.scale.setScalar(0.09); s.userData.a = k / 4 * TAU; s.renderOrder = 6; g.add(s); }
@@ -288,10 +393,9 @@ function makeRunner(spec, file, gear, info) {
         i: info.i, gate: info.gate != null ? info.gate : info.i, no: (info.gate != null ? info.gate : info.i) + 1, bench: !!info.bench,
         owner: info.owner, creature: spec.id, colorIdx: info.colorIdx, dim: !!info.dim, pickers: info.pickers || null, pk: (info.pickers || []).join(','),
         spec, actor, g, piv, model: actor.model, top, pose: makeMotion(actor.model, spec.id, info.i),
-        head: actor.model.getObjectByName('Head'), jets: [jet(), jet()], ghosts: [], face: ''
+        head: actor.model.getObjectByName('Head'), tail: actor.model.getObjectByName('Tail'), jets: [jet(), jet()], ghosts: [], face: ''
     };
     R.tag = numSprite(R, false); R.tag.position.y = top + 0.42; g.add(R.tag);
-    R.name = nameSprite(R); R.name.position.y = top + 0.42; g.add(R.name);
     R.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xe0a82e })); R.arrow.rotation.x = Math.PI; R.arrow.position.y = top + 0.9; g.add(R.arrow);
     R.stars = makeStars(); R.stars.position.y = top + 0.15; g.add(R.stars);
     return R;
@@ -334,7 +438,7 @@ async function setRunners(list, benchList = []) {
         }
         R.dim = !!info.dim; R.mine = undefined;
         const pk = (info.pickers || []).join(',');
-        if (R.pk !== pk) { R.pk = pk; R.pickers = info.pickers || null; R.g.remove(R.name); R.name.material.map.dispose(); R.name = nameSprite(R); R.name.position.y = R.top + 0.42; R.g.add(R.name); }
+        if (R.pk !== pk) { R.pk = pk; R.pickers = info.pickers || null; }
         R.g.visible = true;
         (info.bench ? nextBench : next).push(R);
     }
@@ -377,6 +481,25 @@ function portrait(R) {
     gr.addColorStop(0, col === '#23272f' ? '#6a6a72' : col); gr.addColorStop(1, '#2a1f14'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
     g.drawImage(fg, 0, 0);
     return c.toDataURL('image/png');
+}
+
+// 머리 위 배지 그림: 경주에 나오는 물건(솔방울·고추)과 기술 별을 한 번씩 찍어 둔다
+const ICON = {};
+let iScene = null;
+function iconOf(kind) {
+    if (ICON[kind] !== undefined) return ICON[kind];
+    if (!renderer) return '';
+    if (!pRT) pRT = new THREE.WebGLRenderTarget(256, 256, { colorSpace: THREE.SRGBColorSpace });
+    if (!iScene) { iScene = new THREE.Scene(); iScene.add(new THREE.HemisphereLight(0xfff2d8, 0x6a5a40, 2.6)); const l = new THREE.DirectionalLight(0xffffff, 2); l.position.set(1, 2, 3); iScene.add(l); }
+    const obj = kind === 'skill' ? new THREE.Mesh(FXG.star, new THREE.MeshBasicMaterial({ color: 0xffd24a, side: THREE.DoubleSide })) : itemMesh(kind);
+    if (kind === 'skill') obj.scale.setScalar(0.1); else obj.rotation.set(0.35, 0.6, kind === 'boost' ? 0.7 : 0);
+    iScene.add(obj);
+    pCam.position.set(0, 0, 0.62); pCam.lookAt(0, 0, 0);
+    renderer.setRenderTarget(pRT); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(iScene, pCam);
+    const c = grabPixels(pRT, 256, 256); renderer.setRenderTarget(null);
+    iScene.remove(obj); if (kind === 'skill') obj.material.dispose(); else disposeTree(obj);
+    const s = document.createElement('canvas'); s.width = s.height = 96; s.getContext('2d').drawImage(c, 0, 0, 96, 96);
+    return (ICON[kind] = s.toDataURL('image/png'));
 }
 
 // 관중: 달리는 동물 종류를 'win' 자세 두 장면으로 찍은 낱장(한 장에 모음). 낱장은 늘 카메라 쪽으로 서고 두 장면을 번갈아 보인다
@@ -450,27 +573,32 @@ function buildHud(root) {
     const L = el('div', 'drs');
     L.innerHTML = '<div class="drs-rush"></div><div class="drs-hush"></div><div class="drs-lbx"></div>' +
         '<div class="drs-bar"><span class="rn"></span><div class="trk"><span class="fin"></span></div><span class="left"></span></div>' +
-        '<div class="drs-band"><span class="f"></span><span class="t"></span></div>' +
+        '<div class="drs-my"></div>' +
         '<div class="drs-chips"></div><div class="drs-cast"><span class="ln"></span></div>' +
+        '<div class="drs-gnames"></div><div class="drs-heads"></div>' +
         '<div class="drs-stamp"></div><div class="drs-count"></div>' +
         '<div class="drs-intro"><div class="in"><span class="a"></span><span class="b"></span><span class="c"></span></div></div>' +
         '<div class="drs-tags"></div><div class="drs-places"></div>' +
         '<div class="drs-cut"><div class="dim"></div><div class="slab"></div><div class="streak"></div><div class="por"></div><div class="who"></div><div class="nm"></div></div>' +
         '<div class="drs-flash"></div><div class="drs-dip"></div>' +
-        '<div class="drs-board"><div class="wrap"><div class="led"><h2></h2><span class="kak">확정</span><div class="rows"></div></div><div class="pay"><span class="res"></span></div></div></div>';
+        '<div class="drs-board"><div class="led"><h2></h2><span class="kak">확정</span><div class="rows"></div></div></div><div class="drs-pay"><span class="res"></span></div>';
     root.appendChild(L);
     const q = s => L.querySelector(s);
     Object.assign(hud, { root: L, rush: q('.drs-rush'), hush: q('.drs-hush'), lbx: q('.drs-lbx'), bar: q('.drs-bar'), rn: q('.drs-bar .rn'), trk: q('.trk'), left: q('.drs-bar .left'),
-        band: q('.drs-band'), chips: q('.drs-chips'), cast: q('.drs-cast'), ln: q('.drs-cast .ln'), stamp: q('.drs-stamp'), count: q('.drs-count'), intro: q('.drs-intro'),
+        my: q('.drs-my'), chips: q('.drs-chips'), cast: q('.drs-cast'), ln: q('.drs-cast .ln'), stamp: q('.drs-stamp'), count: q('.drs-count'), intro: q('.drs-intro'),
+        gnames: q('.drs-gnames'), heads: q('.drs-heads'), headEl: [],
         tags: q('.drs-tags'), places: q('.drs-places'), placeEl: [], cut: q('.drs-cut'), flash: q('.drs-flash'), dip: q('.drs-dip'), board: q('.drs-board'), rows: q('.drs-board .rows'), kak: q('.drs-board .kak'),
-        pay: q('.drs-board .pay'), res: q('.drs-board .res'), bTitle: q('.drs-board h2'), chipEl: [], dotEl: [] });
+        pay: q('.drs-pay'), res: q('.drs-pay .res'), bTitle: q('.drs-board h2'), chipEl: [], dotEl: [] });
 }
 const on = (e, v) => e.classList.toggle('on', !!v);
 function hudReset() {
-    for (const k of ['rush', 'hush', 'lbx', 'bar', 'band', 'chips', 'cast', 'cut', 'board', 'pay', 'kak']) on(hud[k], false);
-    hud.stamp.className = 'drs-stamp'; hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro';
+    for (const k of ['rush', 'hush', 'lbx', 'bar', 'my', 'chips', 'cast', 'cut', 'board', 'pay', 'kak', 'gnames']) on(hud[k], false);
+    hud.stamp.className = 'drs-stamp'; hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro'; hud.board.classList.remove('hero');
     hud.dip.style.transition = 'none'; hud.dip.style.opacity = 0; hud.flash.style.opacity = 0; hud.tags.innerHTML = ''; hud.tags.dataset.key = ''; hud.ln.innerHTML = ''; hud.places.innerHTML = ''; hud.placeEl = [];
+    hud.gnames.innerHTML = ''; hud.heads.innerHTML = ''; hud.headEl = []; hud.my.innerHTML = ''; hud.my.dataset.key = '';
 }
+// 순위 칩: 당첨 등수 칸은 테두리와 '당첨' 딱지가 늘 그 자리에 있다 — 동물이 그 칸으로 들어오고 나가는 게 보인다
+function chipX(rk) { return `calc(50% - ${SH.N * hud.cw / 2}cqw + ${rk * hud.cw}cqw)`; }
 function hudBuildRace() {
     const N = runners.length;
     hud.chips.innerHTML = ''; hud.trk.querySelectorAll('.dot,.ph,.sp').forEach(e => e.remove()); hud.chipEl = []; hud.dotEl = [];
@@ -478,11 +606,13 @@ function hudBuildRace() {
     const sp = el('span', 'sp'); sp.style.width = V.spurt * 100 + '%'; hud.trk.append(sp);
     hud.cw = Math.min(8.8, 94 / Math.max(1, N));
     hud.root.style.setProperty('--chip', hud.cw + 'cqw');
+    if (N > 1) { const slot = el('div', 'slot', `<span class="tg">${SH.target === N ? '꼴찌' : SH.target + '등'} 당첨</span>`); slot.style.left = chipX(SH.target - 1); hud.chips.append(slot); }
     runners.forEach(R => {
         const ink = PLATE_INK[R.colorIdx % 12], bg = PLATE_COLORS[R.colorIdx % 12];
-        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<div class="face" style="background-image:url(${R.face})"></div><span class="rk"></span><span class="plate no" style="background:${bg};color:${ink}">${R.no}</span><div class="hp"><i></i></div><span class="st"></span>`);
+        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<div class="face" style="background-image:url(${R.face})"></div><span class="rk"></span><span class="plate no" style="background:${bg};color:${ink}">${R.no}</span><div class="hp"><i></i></div>`);
         hud.chips.append(c); hud.chipEl[R.i] = c;
         const pe = el('span', 'pl'); hud.places.append(pe); hud.placeEl[R.i] = pe;
+        const he = el('span', 'hb'); hud.heads.append(he); hud.headEl[R.i] = he;
         const d = el('span', 'dot' + (R.mine ? ' me' : '')); d.style.background = bg; d.style.color = ink; d.textContent = R.no; hud.trk.append(d); hud.dotEl[R.i] = d;
     });
 }
@@ -492,14 +622,15 @@ function say(html) {
     clearTimeout(castTimer); castTimer = setTimeout(() => b.classList.add('old'), V.castHold * 1000);
 }
 function nm(i) { const R = SH.byIdx[i]; if (!R) return ''; const n = esc(shortName(R.owner, 8)); return R.mine ? `<span class="me">${n}</span>` : `<b>${n}</b>`; }
-let bandT = 0;
-function band(i, txt) {
-    const R = SH.byIdx[i], b = hud.band; b.style.background = PLATE_COLORS[R.colorIdx % 12];
-    b.querySelector('.f').style.backgroundImage = `url(${R.face})`; b.querySelector('.t').textContent = txt;
-    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); bandT = 1.8;
+// 머리 위 작은 배지(1초 남짓): 아이템·기술은 그림, 나머지는 짧은 글. cls = attack | self | guard (색)
+function headBadge(i, kind, txt, cls) {
+    const e = hud.headEl[i]; if (!e) return;
+    const ic = kind ? iconOf(kind) : '';
+    e.innerHTML = (ic ? `<i style="background-image:url(${ic})"></i>` : '') + (txt ? `<span>${esc(txt)}</span>` : '');
+    e.className = 'hb ' + (cls || 'self'); void e.offsetWidth; e.classList.add('on');
+    e._until = clock + V.heads.life;
 }
 function stamp(t, cls = '') { const s = hud.stamp; s.className = 'drs-stamp'; void s.offsetWidth; s.textContent = t; s.className = 'drs-stamp on ' + cls; }
-function chipSt(i, t) { const e = hud.chipEl[i] && hud.chipEl[i].querySelector('.st'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 1600); }
 function flash(a = 0.7) { const f = hud.flash; f.style.transition = 'none'; f.style.opacity = a; requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); }
 function cutin(i, name) {
     const R = SH.byIdx[i], c = hud.cut;
@@ -509,34 +640,31 @@ function cutin(i, name) {
 }
 
 // ─── 재생 ─────────────────────────────────────────────
-// 판 하나: 타임라인 + 재생 계획 + 사건 묶음(던지기·밤송이·불꽃·바위) + 진행 표시 상태
+// 판 하나: 타임라인 + 재생 계획 + 사건 묶음(던지기·불꽃·바위) + 진행 표시 상태
 function prepareShow(payload) {
     const tl = payload, pl = TM.plan(tl), N = tl.frames[0].length / 3, course = C.COURSES[tl.course], ev = tl.events;
     const evAt = (pred, from) => { for (let k = from; k < ev.length; k++) if (pred(ev[k])) return k; return -1; };
-    const projs = [], traps = [], fires = [], winds = [], acts = [];
+    const projs = [], fires = [], winds = [], acts = [];
     let boulder = null;
     ev.forEach((e, k) => {
         const t = e.t / 1000;
         if (e.k === 'throw') {
             const land = evAt(x => (x.k === 'hitItem' && x.i === e.i && x.j === e.j) || (x.k === 'dodge' && x.i === e.j && x.j === e.i) || (x.k === 'miss' && x.i === e.i && x.j === e.j), k + 1);
             projs.push({ from: e.i, j: e.j, t0: t, t1: land >= 0 ? ev[land].t / 1000 : t + V.item.fly, res: land >= 0 ? ev[land].k : 'miss', landD: land >= 0 ? pl.evDisp[land] : 0 });
-        } else if (e.k === 'trapSet') {
-            const gone = evAt(x => (x.k === 'hop' || x.k === 'trapHit') && x.id === e.id, k + 1);
-            traps.push({ owner: e.i, d: e.d, lane: e.lane, t0: t, t1: gone >= 0 ? ev[gone].t / 1000 : t + V.item.trapLife });
         } else if (e.k === 'boost') fires.push({ i: e.i, t0: t, t1: t + V.item.boostT });
         else if (e.k === 'skill') winds.push({ i: e.i, t0: t, t1: t + (e.dur || 3) });
         else if (e.k === 'item') acts.push({ i: e.i, kind: e.kind, t0: t, t1: t + V.item.reach + (e.kind === 'throw' ? V.item.wind : 0.15) });
-        else if (e.k === 'boulder') boulder = { t0: t, d: e.d, y: e.y, vy: e.vy };
+        else if (e.k === 'boulder') boulder = { t0: t, d: e.d, y: e.y, vy: e.vy, r: e.r || V.rock.r };
     });
     const place = []; tl.finishOrder.forEach((idx, k) => { place[idx] = k + 1; });
-    // 당첨 등수(서버 투표 룰렛). 결과가 없는 미리보기(개발 도구)는 꼴찌
-    const res = tl.result && tl.result.outcome ? tl.result : null, target = res ? res.targetRank || 0 : N;
+    // 당첨 등수(서버 투표 룰렛) — 재생 계획과 같은 값(js/derby-timing.js targetOf). 결과가 없는 미리보기(개발 도구)는 꼴찌
+    const res = tl.result && tl.result.outcome ? tl.result : null, target = pl.target;
     return {
         tl, pl, N, course, L: tl.L, start: C.startOf(course), NL: tl.laneCount, place, res, target,
-        projs, traps, fires, winds, acts, boulder,
-        ek: 0, phase: '', fin: 0, finCall: 0, lastPos: 0, sayFlip: 0, cutIdx: 0, cutShown: -1, cnt: -1, finished: new Array(N).fill(false),
-        projM: new Map(), trapM: new Map(), rockM: null, selRing: null, boardShown: false, podT: 0, focusR: null, focusW: 0, startAt: 0, byIdx: [],
-        photoShown: false, done: false, D: 0, blur: 0, afterCut: null, dgAt: -1
+        projs, fires, winds, acts, boulder,
+        ek: 0, phase: '', fin: 0, finCall: 0, lastPos: 0, sayFlip: 0, cutIdx: 0, cutShown: -1, cnt: -1, finished: new Array(N).fill(false), touched: new Array(N).fill(false),
+        projM: new Map(), rockM: null, rockOn: false, spot: null, boardShown: false, podT: 0, focusR: null, focusW: 0, startAt: 0, byIdx: [],
+        photoShown: false, done: false, D: 0, blur: 0, afterCut: null, dgAt: -1, burstDone: false, heroOn: false
     };
 }
 const P3 = {}, P4 = {}, tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
@@ -571,6 +699,20 @@ function packD() {
     let sd = 0, sl = 0, n = 0; for (const r of RS.run) if (r.d > ld - 7 * PACE) { sd += r.d; sl += r.lane; n++; }
     return [sd / n, ld, sl / n];
 }
+// 당첨 등수 다툼: 지금 순서에서 당첨 칸과 그 앞뒤(3등 당첨 → 2~4위, 꼴찌 당첨 → 마지막 두 마리, 1등 당첨 → 1·2위)
+function tgtGroup() {
+    const o = RS.order, N = SH.N, K = SH.target - 1;
+    if (N < 2) return o.slice(0, 1);
+    const a = K >= N - 1 ? N - 2 : Math.max(0, K - 1), b = K >= N - 1 ? N - 1 : K + 1;
+    return o.slice(a, b + 1);
+}
+// 다툼 무리 중 아직 안 들어온 동물의 [앞 거리, 뒤 거리, 레인 평균] (다 들어왔으면 당첨 칸 동물)
+function tgtSpan() {
+    let hi = -1e9, lo = 1e9, sl = 0, n = 0;
+    for (const i of tgtGroup()) { const r = RS.run[i]; if (r.fin) continue; hi = Math.max(hi, r.d); lo = Math.min(lo, r.d); sl += r.lane; n++; }
+    if (!n) { const r = RS.run[RS.order[SH.target - 1]]; return [r.d, r.d, r.lane]; }
+    return [hi, lo, sl / n];
+}
 function groupSpan(n) { const ds = RS.run.filter(r => !r.fin).map(r => r.d).sort((a, b) => b - a); return ds.length < 2 ? 0 : Math.min(V.final.span * PACE, ds[0] - ds[Math.min(n, ds.length) - 1]); }
 
 // ─── 카메라(산삼 camWant·director 그대로) ─────────────────────
@@ -578,25 +720,45 @@ const CAM = { shot: 'lineup', who: -1, t: 0, pos: new THREE.Vector3(), look: new
 let camOff = null;
 function camShot(s, snap = false, who = -1) { CAM.shot = s; CAM.who = who; CAM.t = 0; if (snap) { CAM.cut = true; camOff = null; } }
 const at = (d, l, y) => { const o = C.path((SH ? SH.start : C.startOf(C.COURSES[0])) + d, l, P3); return new THREE.Vector3(o.x, y, o.z); };
-function sweepLane() { const I = SH ? SH.pl.intro : TT.intro;
-    if (!I.sweep) return 0;
-    const u = clamp(((SH ? SH.D : 0) - I.card) / I.sweep); return -0.5 + ease3(u) * ((SH ? SH.gMax : 5) * LW + 1); }
+// 가로 w m 가 화면 폭에 들어오는 거리(camera() 의 폰 화각 보정과 같은 계산)
+function fitDist(w, fov) {
+    const k = Math.pow(Math.max(1, 1.6 / cam.aspect), 0.6), tV = Math.min(Math.tan(40 * Math.PI / 180), Math.tan(fov * Math.PI / 360) * k);
+    return w / 2 / (tV * cam.aspect);
+}
+// 출발문: 쓰는 칸 범위(달리는 동물 + 쉬는 동물)
+function stallSpan() { let lo = 1e9, hi = -1e9; for (const R of runners.concat(bench)) { lo = Math.min(lo, R.gate); hi = Math.max(hi, R.gate); } return lo > hi ? [0, 5] : [lo, hi]; }
 function camWant() {
     let pos, look; CAM.fovOv = 0;
     const TW = stage.TW, NL = SH ? SH.NL : stageNL || 6, D = SH ? SH.D : 0;
     if (CAM.shot === 'lineup') {
         const Lu = V.lineup, n = Math.max(1, runners.length), midL = (Math.max(n, 6) - 1) * LW / 2, span = (n - 1) * Lu.gap + 1.6, dist = Math.max(Lu.camD, span * 0.95 + 1.5);
         pos = at(Lu.d + dist, midL, Lu.camY + (dist - Lu.camD) * 0.12); look = at(Lu.d, midL, Lu.lookY); CAM.fovOv = Lu.fov;
-    } else if (CAM.shot === 'gateWide') {
-        const I0 = SH ? SH.pl.intro : TT.intro, u = I0.card ? Math.min(1, D / I0.card) : 1, e = 1 - (1 - u) * (1 - u) * (1 - u);
-        pos = at(3.6 + (1 - e) * 9 + (NL - 6) * 0.5, TW - 0.7 + (1 - e) * 3, 1.25 + (1 - e) * 3.2); look = at(-0.4, TW / 2 - 1.8, 0.5);
-    } else if (CAM.shot === 'sweep' || CAM.shot === 'rise' || CAM.shot === 'top') {
-        const I = SH ? SH.pl.intro : TT.intro, [f, s, y, fv] = V.sweepCam, lf = sweepLane(), tp = at(V.top[0] + (NL - 6) * 0.9, TW / 2 - 1.6, V.top[1] + (NL - 6) * 0.6), tl = at(-0.9, TW / 2 - 1.6, 0.3);
-        pos = at(f, lf + s, y); look = at(-0.55, lf, 0.9); CAM.fovOv = fv;
-        if (CAM.shot !== 'sweep') { const u = CAM.shot === 'top' ? 1 : clamp((D - I.card - I.sweep) / I.rise), e = ease3(u); pos.lerp(tp, e); look.lerp(tl, e); CAM.fovOv = fv + (V.top[2] - fv) * e; }
+    } else if (CAM.shot === 'gateFront') {
+        // 출발문 정면 넓게: 칸 전체가 폭에 들어오고 위쪽은 하늘(3·2·1 자리). 카드 동안 살짝 다가온다
+        const G = V.gate, F = G.front, mid = (NL - 1) * LW / 2, I = SH ? SH.pl.intro : TT.intro, u = I.card ? clamp(D / I.card) : 1, e = 1 - (1 - u) * (1 - u) * (1 - u);
+        const dist = fitDist(NL * LW + 2 * F.pad, F.fov) + (1 - e) * F.cardBack;
+        pos = at(G.stallD + dist, mid, F.y + (1 - e) * 0.6); look = at(F.lookD, mid, F.lookY); CAM.fovOv = F.fov;
+    } else if (CAM.shot === 'gateRear') {
+        // 칸 뒤에서 낮게: 엉덩이·꼬리(고른 동물 칸만 들어오게)
+        const G = V.gate, F = G.rear, [g0, g1] = stallSpan(), mid = (g0 + g1) / 2 * LW, dist = fitDist((g1 - g0 + 1) * LW + 2 * F.pad, F.fov);
+        pos = at(G.stallD - dist, mid, F.y); look = at(G.stallD + 1.2, mid, F.lookY); CAM.fovOv = F.fov;
+    } else if (CAM.shot === 'burst') {
+        // 문이 열린 직후: 낮은 정면을 side 도 비스듬히, 무리 전체가 폭에 들어오게. 앞장선 동물과 같이 움직인다
+        const B = V.burst, [, ld, lc] = packD(), a = B.side * Math.PI / 180;
+        let l0 = 1e9, l1 = -1e9; for (const r of RS.run) { l0 = Math.min(l0, r.lane); l1 = Math.max(l1, r.lane); }
+        const dist = Math.max(B.ahead, fitDist(l1 - l0 + B.pad, B.fov));
+        pos = at(ld + dist * Math.cos(a), lc + dist * Math.sin(a), B.y); look = at(ld - 0.8, (l0 + l1) / 2, B.lookY); CAM.fovOv = B.fov;
+    } else if (CAM.shot === 'rock' && SH && SH.boulder) {
+        // 바위와 앞 무리를 한 화면에: 바위가 오는 안쪽 잔디 위에서 비스듬히 내려다본다
+        const Bq = SH.boulder, [, ld] = packD(), y = Bq.y + Bq.vy * Math.max(0, RS.t - Bq.t0), lo = Math.min(ld - 4, Bq.d), hi = Math.max(ld, Bq.d) + 2, mid = (lo + hi) / 2, sp = hi - lo;
+        pos = at(mid - sp * 0.55 - 3, Math.min(-3, y) - 4 - sp * 0.25, 3.2 + sp * 0.3); look = at(mid + 1, Math.max(0, Math.min(TW - 1, (y + TW / 2) / 2)), 0.5); CAM.fovOv = 46;
     } else if (CAM.shot === 'podium') {
         const c = V.podium.cam, z = V.podium.zoom, u = SH.pl.short ? 1 : clamp((SH.podT - z[3]) / z[4]), e = ease3(u), d0 = C.FIN - SH.start + PODIUM.at, PL = stage.PODL, back = Math.max(0, SH.N - 6) * 0.35;
         pos = at(d0 + z[0] + (c[0] + back - z[0]) * e, PL, PODIUM.h[0] + z[1] + (c[1] - PODIUM.h[0] - z[1]) * e); look = at(d0 - back * 0.3 * e, PL - c[2] * e, PODIUM.h[0] + z[2] + (0.35 - z[2]) * e); CAM.fovOv = c[3];
+        if (SH.heroW > 0) {   // 확정 뒤: 당첨 동물 앞으로 다가간다
+            const H = V.podium.hero, R = SH.hero, p = R.g.position, o = C.path(C.FIN + PODIUM.at, PL, P4), h = ease3(SH.heroW);
+            pos.lerp(tv2.set(p.x + o.tx * H[0], p.y + H[1], p.z + o.tz * H[0]), h); look.lerp(tv2.set(p.x, p.y + R.top * H[2], p.z), h);
+        }
     } else if (CAM.shot === 'attack') {
         const [i, j] = CAM.pair, a = RS.run[i], b = RS.run[j], m = (a.d + b.d) / 2, l = (a.lane + b.lane) / 2, gp = Math.abs(a.d - b.d);
         pos = at(m + 1.2 - Math.min(1.2, gp * 0.25), Math.max(a.lane, b.lane) + 3.4 + gp * 0.45, 1.1 + gp * 0.06); look = at(m, l, 0.55);
@@ -608,7 +770,10 @@ function camWant() {
     } else {
         const [c0, ld, lc] = packD(); if (camOff == null) camOff = c0 - ld; const c = ld + camOff;
         if (CAM.shot === 'side') { pos = at(c + 0.3, TW + 3.5, 1.7); look = at(c + 0.3, lc, 0.45); }
-        else if (CAM.shot === 'front') { const F = V.final, sp = groupSpan(3); pos = at(ld + 7.5 + sp * F.aheadK, TW / 2 - 0.8, 1.15); look = at(ld - 5 - sp * F.backK, 1.6, 0.55); CAM.fovOv = 32 + sp * F.fovK; }
+        else if (CAM.shot === 'front') {   // 마지막 직선: 1등이 아니라 당첨 등수 다툼 무리를 정면에서
+            const F = V.final, [hi, lo, gl] = tgtSpan(), sp = Math.min(F.span * PACE, hi - lo);
+            pos = at(hi + 7.5 + sp * F.aheadK, TW / 2 - 0.8, 1.15); look = at(hi - 5 - sp * F.backK, (gl + 1.6) / 2, 0.55); CAM.fovOv = 32 + sp * F.fovK;
+        }
         else if (CAM.shot === 'high') { pos = at(c - 9, -11, 8.5); look = at(c + 2, TW / 2 - 1, 0); }
         else if (CAM.shot === 'back') { pos = at(c - 9, TW / 2 + 1, 2.2); look = at(c + 4, TW / 2 - 1, 0.7); }
         else if (CAM.shot === 'finish') {
@@ -632,6 +797,10 @@ function camera(dt, focusW, focusR) {
         CAM.look.lerp(tv.copy(g.position).setY(0.6), focusW);
     }
     cam.position.copy(CAM.pos); cam.lookAt(CAM.look);
+    // 단상 + 전광판: 단상 그림을 전광판 반대쪽(PC 왼쪽·폰 아래)으로 민다. 당첨 조명 때는 다시 가운데
+    const bw = SH && SH.phase === 'podium' ? (SH.boardW || 0) * (1 - ease3(SH.heroW || 0)) : 0;
+    if (bw > 0) { const w = container.clientWidth, h = container.clientHeight, [ox, oy] = cam.aspect < 1.1 ? V.podium.board.phone : V.podium.board.pc; cam.setViewOffset(w, h, w * ox * bw, h * oy * bw, w, h); }
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     let fov = CAM.fovOv || { reach: 30, follow: 34, front: 32, finish: 26, attack: 36, side: 18 }[CAM.shot] || 40;
     if (focusR) fov += (30 - fov) * focusW;
     const k = Math.pow(Math.max(1, 1.6 / cam.aspect), 0.6);   // 폰 세로 칸: 가로로 담는 폭을 산삼(16:9)에 가깝게
@@ -642,7 +811,7 @@ function camera(dt, focusW, focusR) {
 }
 function director(dt) {
     CAM.t += dt;
-    const [, ld] = packD(), L = SH.L, fz = TT.finZone * PACE;
+    const L = SH.L, fz = TT.finZone * PACE;
     if (SH.finished.every(Boolean)) {
         if (CAM.shot === 'finish' && clock - (SH.allFinClock || 0) < V.finCam.hold) return;   // 마지막 'N등'까지 결승선 위에서 보여 준다
         const w = RS.order[0];
@@ -651,11 +820,16 @@ function director(dt) {
         return;
     }
     if (CAM.shot === 'finish') return;
-    if (ld > L - (SH.pl.short ? V.finCam.shortM : fz * 0.55)) { camShot('finish', true); return; }
+    // 결승 화면·마지막 직선 정면은 1등이 아니라 당첨 등수 다툼 무리가 가까워질 때
+    const [gd] = tgtSpan();
+    if (gd > L - (SH.pl.short ? V.finCam.shortM : fz * 0.55)) { camShot('finish', true); return; }
+    if (CAM.shot === 'burst') { if (CAM.t > V.burst.hold) camShot('high', true); return; }
+    if (CAM.shot === 'rock') { if ((SH.rockOn || CAM.t < 0.3) && CAM.t < V.rock.hold) return; camShot(CYCLE[SH.cutIdx], true); return; }   // 출발 → 잠깐 위에서 무리 → 보통 순서
+    if (CAM.shot === 'high' && !SH.burstDone) { if (CAM.t > V.burst.pack) { SH.burstDone = true; camShot(CYCLE[SH.cutIdx], true); } return; }
     if ((CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') && CAM.t < V.follow) return;
-    if (ld > L - fz * 2.2 && CAM.shot !== 'front') { camShot('front', true); return; }
-    if (ld > L - fz * 2.2) return;
-    if (CAM.t > V.cut || (CAM.shot === 'top' && CAM.t > SH.pl.intro.topHold) || CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') { SH.cutIdx = (SH.cutIdx + 1) % CYCLE.length; camShot(CYCLE[SH.cutIdx], true); }
+    if (gd > L - fz * 2.2 && CAM.shot !== 'front') { camShot('front', true); return; }
+    if (gd > L - fz * 2.2) return;
+    if (CAM.t > V.cut || CAM.shot === 'follow' || CAM.shot === 'attack' || CAM.shot === 'reach') { SH.cutIdx = (SH.cutIdx + 1) % CYCLE.length; camShot(CYCLE[SH.cutIdx], true); }
 }
 
 // ─── 경주 중 사건을 화면으로(산삼 react·TALK) ─────────────────
@@ -663,51 +837,61 @@ const TALK = {
     trip: i => [`앗, ${nm(i)} 넘어졌습니다!`, '꽈당!'], stumble: i => [`${nm(i)} 휘청! 발이 꼬였습니다.`, '휘청!'], dizzy: i => [`${nm(i)} 어지러운지 비틀비틀 맴돕니다!`, '빙글빙글'],
     knock: i => [`바위에 ${nm(i)} 나가떨어집니다!`, '쾅!'], jump: i => [`${nm(i)} 바위를 훌쩍 뛰어넘습니다!`, '훌쩍!'], boulder: () => ['안쪽에서 바위가 굴러 나옵니다!', '바위다!'],
     taunt: i => [`${nm(i)} 멈춰 서서 뒤를 보고 약을 올립니다! 이래도 되나요?`, '약 올리기'], tired: i => [`${nm(i)} 다리가 무거워졌습니다.`, null],
-    hop: i => [`${nm(i)}, 밤송이를 폴짝 넘습니다!`, '폴짝!'], trapSet: i => [`${nm(i)}, 뒤에 밤송이를 떨궜습니다!`, '밤송이!'], trapHit: i => [`${nm(i)}, 밤송이를 밟았습니다! 아야야!`, '아야!'],
     boost: i => [`${nm(i)}, 고추 한 입! 발에서 불꽃이 튑니다!`, '불꽃 질주!'], leap: i => [`${nm(i)}, 훌쩍 날아올라 앞을 넘어갑니다!`, '훌쩍!']
+};
+// 머리 위 배지: 아이템은 그 물건 그림, 기술은 별 + 기술 이름, 나머지는 짧은 글. 색 = 공격(빨강)·자기(금)·막기(청록)
+const BADGE = {
+    trip: ['', '꽈당', 'attack'], stumble: ['', '휘청', 'attack'], dizzy: ['', '빙글', 'attack'], knock: ['', '쾅', 'attack'], jump: ['', '훌쩍', 'self'],
+    taunt: ['', '메롱', 'self'], boost: ['boost', '', 'self'], leap: ['', '훌쩍', 'self']
 };
 function react(e, loud) {
     const i = e.i;
-    if (e.k === 'finish') {   // 결승선을 넘는 순간 머리 위에 'N등' — 당첨 등수는 빨갛게 '★당첨'
+    if (e.k === 'finish') {   // 결승선을 넘는 순간 머리 위에 'N등' — 당첨 등수는 빨갛게 'N등 ★당첨'
         SH.finished[i] = true;
         if (SH.finished.every(Boolean)) SH.allFinClock = clock;
         const pe = hud.placeEl[i]; if (pe) { pe.textContent = e.place + '등' + (e.place === SH.target ? ' ★당첨' : ''); pe.className = 'pl on' + (e.place === SH.target ? ' sel' : ''); }
+        if (e.place === SH.target) { SH.fin = 2; on(hud.rush, false); }   // 느린 화면·멈춤도 당첨 등수에서 끝난다(js/derby-timing.js)
     }
     if (e.k === 'skill' && e.big) SH.afterCut = i;
     if (!loud) return;
     const R = SH.byIdx[i];
-    if (e.k === 'skill') { say(`${nm(i)} 「${esc(e.name)}」!`); if (!e.big || SH.pl.short) { band(i, e.name); chipSt(i, '기술'); } return; }
+    if (e.k === 'skill') { say(`${nm(i)} 「${esc(e.name)}」!`); if (!e.big || SH.pl.short) headBadge(i, 'skill', shortName(e.name, 6), 'self'); return; }
     if (e.k === 'item') {
-        say(e.kind === 'throw' ? `${nm(i)}, 등 뒤에서 솔방울을 꺼냅니다!` : e.kind === 'trap' ? `${nm(i)}, 주머니를 뒤적입니다…` : `${nm(i)}, 뭔가 꺼냅니다!`);
+        say(e.kind === 'throw' ? `${nm(i)}, 등 뒤에서 솔방울을 꺼냅니다!` : `${nm(i)}, 뭔가 꺼냅니다!`);
+        headBadge(i, e.kind, '', e.kind === 'boost' ? 'self' : 'attack');
         camShot('reach', true, i); return;
     }
-    if (e.k === 'throw') { camShot('attack', true, i); CAM.pair = [i, e.j]; stamp('휙!', 'red'); say(`솔방울을 던졌습니다! ${nm(e.j)}를 노립니다!`); return; }
-    if (e.k === 'hitItem') {
-        const v = SH.byIdx[e.j]; tv.copy(v.g.position); tv.y = 0.55; HF.hit(tv.clone(), 1.6); HF.dust(v.g.position, 1); CAM.shake = 0.3; flash(0.35);
-        camShot('follow', true, e.j); stamp('데굴데굴!', 'red'); chipSt(e.j, '데굴'); say(`${nm(e.j)}, 솔방울에 맞고 데굴데굴 굴러갑니다!`); return;
+    if (e.k === 'throw') {   // 던지는 순간 손 쪽이 번쩍
+        camShot('attack', true, i); CAM.pair = [i, e.j]; stamp('휙!', 'red'); say(`솔방울을 던졌습니다! ${nm(e.j)}를 노립니다!`);
+        const p = R.g.position, yaw = R.g.rotation.y; tv.set(p.x + Math.sin(yaw) * 0.35, R.top * 0.85, p.z + Math.cos(yaw) * 0.35); HF.glow(tv.clone(), 0.8, HC.gold); HF.hit(tv.clone(), 0.7);
+        return;
     }
-    if (e.k === 'dodge') { stamp('피했다!', 'gold'); chipSt(i, '피함'); say(`${nm(i)}, 휙 피합니다!`); return; }
+    if (e.k === 'hitItem') {
+        const v = SH.byIdx[e.j]; tv.copy(v.g.position); tv.y = v.top * 0.6; HF.hit(tv.clone(), 2.4); HF.glow(tv.clone(), 1, HC.orange); HF.dust(v.g.position, 1.3); CAM.shake = 0.35; flash(0.35);
+        camShot('follow', true, e.j); stamp('데굴데굴!', 'red'); headBadge(e.j, 'throw', '데굴', 'attack'); say(`${nm(e.j)}, 솔방울에 맞고 데굴데굴 굴러갑니다!`); return;
+    }
+    if (e.k === 'dodge') { stamp('피했다!', 'gold'); headBadge(i, '', '피함', 'guard'); say(`${nm(i)}, 휙 피합니다!`); return; }
     if (e.k === 'miss') { say('솔방울이 빗나갑니다.'); return; }
-    if (e.k === 'trapHit') HF.hit(feetAt(R, 1, tv).clone(), 1.1);
-    if (e.k === 'late') { say(`${nm(i)} 출발이 늦었습니다!`); stamp('늦은 출발', 'red'); chipSt(i, '늦음'); return; }
-    if (e.k === 'lead') { say(`선두가 바뀝니다! ${nm(i)} 앞으로!`); chipSt(i, '선두'); if (R && R.mine) stamp('선두!', 'gold'); return; }
+    if (e.k === 'late') { say(`${nm(i)} 출발이 늦었습니다!`); stamp('늦은 출발', 'red'); headBadge(i, '', '늦음', 'attack'); return; }
+    if (e.k === 'lead') { say(`선두가 바뀝니다! ${nm(i)} 앞으로!`); if (R && R.mine) stamp('선두!', 'gold'); return; }
     if (e.k === 'finish') {
-        if (e.place === 1) {
-            SH.fin = 2; on(hud.rush, false); flash(0.6); CAM.shake = 0.25;
-            if (e.photo) { SH.photoShown = true; say('거의 동시에 들어왔습니다! 사진 판정입니다!'); stamp('사진 판정!', 'gold'); }
-            else { say(`${nm(i)} 1등으로 들어옵니다!`); stamp(R && R.mine ? '1등!' : '결승!', 'gold'); }
-        } else if (e.place <= 3 && !SH.photoShown && e.place !== SH.target) say(`${e.place}등은 ${nm(i)}.`);
-        if (e.place === SH.target && SH.N > 1) {   // 당첨 등수로 들어온 동물
+        const T = SH.target, tg = e.place === T && SH.N > 1;
+        if (e.place === 1 && !tg) { say(`${nm(i)} 1등으로 들어옵니다!`); flash(0.3); }
+        else if (e.place <= 3 && !tg) say(`${e.place}등은 ${nm(i)}.`);
+        if (tg) {   // 당첨 등수로 들어온 동물: 번쩍 + 금빛 터짐 + 큰 도장(사진 판정이면 그 도장)
             const who = R && whoText(R);
-            if (e.place !== 1 || !e.photo) say(!who ? `${e.place}등 ${nm(i)}!` : R.pickers.length > 1 ? `${e.place}등 ${nm(i)}! ${esc(who)}님 동점입니다!` : `${e.place}등 ${nm(i)}! ${esc(who)}님 당첨입니다!`);
-            chipSt(i, '당첨');
+            flash(0.55); CAM.shake = 0.25;
+            if (SH.pl.photo) { SH.photoShown = true; stamp('사진 판정!', 'gold'); }
+            else stamp(`${e.place}등 ★당첨`, 'sel');
+            say(!who ? `${e.place}등 ${nm(i)}!` : R.pickers.length > 1 ? `${e.place}등 ${nm(i)}! ${esc(who)}님 동점입니다!` : `${e.place}등 ${nm(i)}! ${esc(who)}님 당첨입니다!`);
         }
         return;
     }
     const t = TALK[e.k]; if (!t) return;
     const [line, st] = t(i, e.j); say(line);
-    if (st) { stamp(st, ['jump', 'hop', 'boost', 'leap'].includes(e.k) ? 'gold' : 'red'); if (i != null) chipSt(i, st.replace('!', '')); }
-    if (e.k === 'boulder') camShot('high', true);
+    if (st) stamp(st, ['jump', 'boost', 'leap'].includes(e.k) ? 'gold' : 'red');
+    const b = BADGE[e.k]; if (b && i != null) headBadge(i, b[0], b[1], b[2]);
+    if (e.k === 'boulder') camShot('rock', true);   // 자막·도장과 같은 순간 바위가 보이는 화면으로
     else if (e.k !== 'tired') camShot('follow', true, i);
     if (e.k === 'knock' || e.k === 'trip') puff(R.g.position.x, R.g.position.z, 8, 0xc9a37a, 1.4);
     if (e.k === 'leap') HF.dust(R.g.position, 1.1);
@@ -743,7 +927,6 @@ function poseRunner(R, r, rt, D, rush) {
     const runPose = (k = 1) => R.pose('run', rt, (r.d + (rush || 0)) * STRIDE, intensity * k, load * k);
     if (st === 'gate') R.pose('ready', clock + R.i * 0.37, 0, 0);
     else if (st === 'run' || st === 'jump' || st === 'leap') runPose();
-    else if (st === 'limp') { runPose(0.5); R.piv.rotation.z = Math.sin(r.d * 3.1) * 0.12; R.piv.position.y -= Math.abs(Math.sin(r.d * 3.1)) * 0.06; }
     else if (st === 'trip') {   // 앞으로 넘어졌다 일어난다
         const fall = ease3(clamp(el0 / 0.22)), up = ease3(clamp((u - 0.72) / 0.28));
         R.pose('rest', rt, 0, 0); R.piv.rotation.x = 1.35 * fall * (1 - up); R.piv.position.y -= R.top * 0.3 * fall * (1 - up);
@@ -787,42 +970,98 @@ function showTick(D, dt) {
 }
 function enterIntro() {
     SH.phase = 'intro'; hudReset(); on(hud.lbx, true);
-    const c = SH.course, it = hud.intro;
-    it.querySelector('.a').textContent = '데리스 경주'; it.querySelector('.b').textContent = c.name; it.querySelector('.c').textContent = `${Math.round(SH.L)}m · ${c.sky}${SH.target ? ' · ' + SH.target + '등 당첨' : ''}`;
-    it.classList.remove('on'); if (SH.D < SH.pl.intro.card) { void it.offsetWidth; it.classList.add('on'); }   // 늦게 들어오면 카드는 건너뛴다
+    const c = SH.course, it = hud.intro, I = SH.pl.intro;
+    it.querySelector('.a').textContent = '데리스 경주'; it.querySelector('.b').textContent = c.name; it.querySelector('.c').textContent = `${Math.round(SH.L)}m · ${c.sky} · ${tgtWord()} 당첨`;
+    it.style.animationDuration = I.card + 's'; it.style.animationDelay = -SH.D + 's';
+    it.classList.remove('on'); if (I.card && SH.D < I.card) { void it.offsetWidth; it.classList.add('on'); }   // 늦게 들어오면 카드는 건너뛴다
     stage.podium.visible = false; stage.gate.visible = true;
-    if (SH.pl.short) {   // 단거리·빠른 판: 카드·출발문 훑기 없이 위에서 바로 3·2·1. 이름표(동물·고른 사람)는 숫자 세는 동안만
-        camShot('top', true); on(hud.cast, true);
-        runners.forEach(R => { R.name.material.opacity = 1; R.tag.material.opacity = 0; });
-        say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : `단거리! ${SH.N}마리, 바로 출발합니다.`);
-        return;
+    camShot('gateFront', true); on(hud.cast, true);
+    runners.forEach(R => { R.tag.material.opacity = 1; });
+    say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : SH.pl.short ? `단거리! ${SH.N}마리, 바로 출발합니다.` : `${esc(c.name)}, ${SH.N}마리가 출발문에 들어섰습니다.`);
+}
+function tgtWord() { return SH.target === SH.N && SH.N > 1 ? '꼴찌' : SH.target + '등'; }
+// 출발문 칸마다 고른 사람 이름(왼쪽부터 차례로 톡톡). 안 고른 동물 칸엔 없다
+function gateNames(pop, late) {
+    const box = hud.gnames;
+    if (!box.children.length) {
+        cam.updateMatrixWorld();
+        const xs = runners.map(R => { tv.copy(R.g.position); tv.y = R.top + V.gate.nameY; tv.project(cam); return [tv.x, R]; }).sort((a, b) => a[0] - b[0]);
+        xs.forEach(([, R], k) => {
+            const e = el('span', 'gn' + (R.mine ? ' me' : ''), `<i class="plate" style="background:${PLATE_COLORS[R.colorIdx % 12]};color:${PLATE_INK[R.colorIdx % 12]}">${R.no}</i><b></b>`);
+            e.querySelector('b').textContent = whoShort(R); e.dataset.i = R.i;
+            e.style.animationDelay = (late ? 0 : k * SH.pl.intro.nameGap) + 's';
+            box.append(e);
+        });
     }
-    camShot('gateWide', true);
-    say(SH.res && SH.res.redistributed ? '모두 같은 동물이라 무작위로 다시 나눴어요!' : `${esc(c.name)}, ${SH.N}마리가 출발문에 들어섰습니다.`);
+    box.classList.toggle('pop', !!pop); box.classList.toggle('zig', cam.aspect < 1.1);   // 폰: 이웃 이름이 겹치지 않게 한 칸씩 위아래로
+    on(box, true);
+    cam.updateMatrixWorld();
+    for (const e of box.children) {
+        const R = SH.byIdx[e.dataset.i]; tv.copy(R.g.position); tv.y = R.top + V.gate.nameY; tv.project(cam);
+        e.style.left = ((tv.x + 1) / 2 * 100) + '%'; e.style.top = ((1 - tv.y) / 2 * 100) + '%';
+    }
+}
+// 출발문 안: 꼼지락(앞뒤로 들썩), 가끔 코가 막에 닿아 작은 물결. wig = 엉덩이·꼬리 흔들기 세기(뒷모습에서 크게)
+function gatePose(R, wig) {
+    const ph = clock * 2.1 + R.i * 1.9, lean = Math.pow(Math.max(0, Math.sin(ph)), 3);
+    placeAt(R, V.gate.stallD + lean * 0.07, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0);
+    R.piv.rotation.z = Math.sin(clock * 9 + R.i * 1.3) * 0.05 * wig; R.piv.rotation.y = Math.sin(clock * 4.6 + R.i) * 0.09 * wig;
+    if (R.tail) { R.tail.rotation.z += Math.sin(clock * 15 + R.i * 2.1) * 0.55 * wig; R.tail.rotation.y += Math.sin(clock * 11 + R.i) * 0.35 * wig; }
+    const up = lean > 0.9;
+    if (up && !R.poked && memStart.visible) { tv.copy(R.g.position); tv.y = R.top * 0.6; memHit(memStart, tv, 0.35, clock); }
+    R.poked = up;
 }
 function introTick(D, dt) {
     if (SH.phase !== 'intro') enterIntro();
-    const I = SH.pl.intro, a = I.card, b = a + I.sweep, t0 = b + I.rise + I.hold;
-    if (D > a && CAM.shot === 'gateWide') { camShot('sweep', true); on(hud.cast, true); say('출발문 안에서 숨을 고릅니다.'); }
-    if (CAM.shot === 'sweep') { const lf = sweepLane(); runners.forEach(R => { const op = Math.max(0, 1 - Math.abs(R.gate * LW - lf) / (LW * 0.7)); R.name.material.opacity = op; R.tag.material.opacity = 1 - op; }); }
-    if (D > b && CAM.shot === 'sweep') { camShot('rise'); runners.forEach(R => { R.name.material.opacity = 0; R.tag.material.opacity = 1; }); on(hud.hush, true); say('준비를 마쳤습니다…'); }
-    if (D >= t0) { const k = Math.floor((D - t0) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); CAM.shake = 0.08; } }
-    runners.forEach(R => { placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
+    const I = SH.pl.intro, tN = I.card, tR = tN + I.names, tF = tR + I.rear, tC = tF + I.hold;
+    const want = D >= tR && D < tF ? 'gateRear' : 'gateFront';
+    if (CAM.shot !== want) {
+        camShot(want, true);
+        if (want === 'gateRear') say('꼬리가 들썩들썩… 출발을 기다립니다.');
+        else { on(hud.hush, true); say('준비를 마쳤습니다…'); }
+    }
+    if (D >= tC) { const k = Math.floor((D - tC) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); CAM.shake = 0.08; } }
+    runners.forEach(R => gatePose(R, want === 'gateRear' ? 1 : 0.35));
     gateDoors(false, dt);
-    if (crowd) crowd.excite = D > a ? 0 : 0.25;
+    if (crowd) crowd.excite = D > tN ? 0 : 0.25;
     camera(dt, 0, null);
+    runners.forEach(R => { R.tag.material.opacity = want === 'gateRear' ? 0.4 : 1; });
+    if (D >= tN && want === 'gateFront') gateNames(D < tR, D - tN > 1.2); else on(hud.gnames, false);
 }
 function enterRace(loud) {
-    SH.phase = 'race'; on(hud.hush, false); hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro';
-    runners.forEach(R => { R.name.material.opacity = 0; R.tag.material.opacity = 1; });
-    hudBuildRace(); ['bar', 'chips', 'cast'].forEach(k => on(hud[k], true)); hud.rn.textContent = SH.course.name + (SH.target ? ' · ' + SH.target + '등 당첨' : '');
-    camShot('top', true);
+    SH.phase = 'race'; on(hud.hush, false); hud.count.className = 'drs-count'; hud.intro.className = 'drs-intro'; on(hud.gnames, false);
+    runners.forEach(R => { R.tag.material.opacity = 1; });
+    hudBuildRace(); ['bar', 'chips', 'cast', 'my'].forEach(k => on(hud[k], true)); hud.rn.textContent = SH.course.name;
+    popMembrane(memStart, loud);
     if (loud) {
+        camShot('burst', true);
         flash(0.5); CAM.shake = 0.3; stamp('출발!', 'gold'); say('출발했습니다!');
         setTimeout(() => { if (SH && !SH.fin) on(hud.lbx, false); }, 450);
         const o = {}, o2 = {};
         for (const l of [-1.4, stage.TW + 0.6]) { C.path(SH.start - 0.6, l, o); C.path(SH.start - 0.6, l < 0 ? l + 1 : l - 1, o2); confetti(new THREE.Vector3(o.x, 1.9, o.z), new THREE.Vector3((o2.x - o.x) * 0.55 + o.tx * 0.35, 1, (o2.z - o.z) * 0.55 + o.tz * 0.35)); }
-    } else on(hud.lbx, false);
+    } else { on(hud.lbx, false); SH.burstDone = true; camShot(CYCLE[0], true); }
+}
+// 내 배지(왼쪽 위, 작게): 고른 사람 = '목표 3등 · 지금 2위'(들어오면 'N등 확정'), 구경하는 사람 = '당첨 3등'
+function myBadge() {
+    const mine = runners.find(R => R.mine), T = SH.target, tw = tgtWord();
+    let key, html, hit = false;
+    if (mine) {
+        const fin = SH.finished[mine.i], rk = fin ? SH.place[mine.i] : RS.order.indexOf(mine.i) + 1; hit = rk === T;
+        key = mine.i + '|' + rk + '|' + fin;
+        html = `<i class="plate" style="background:${PLATE_COLORS[mine.colorIdx % 12]};color:${PLATE_INK[mine.colorIdx % 12]}">${mine.no}</i><span>목표 ${tw}</span><em>·</em><span class="now">${fin ? rk + '등 확정' : '지금 ' + rk + '위'}</span>`;
+    } else { key = 's' + T; html = `<span>당첨 ${tw}</span>`; }
+    if (hud.my.dataset.key === key) return;
+    hud.my.dataset.key = key; hud.my.innerHTML = html; hud.my.classList.toggle('hit', hit);
+}
+// 결승 막: 코끝이 막에 닿는 순간 그 자리에 물결·방울·반짝(당첨 등수는 크게, 금빛 터짐)
+function finTouch(R, loud) {
+    SH.touched[R.i] = true;
+    if (!loud) return;
+    const tg = SH.place[R.i] === SH.target && SH.N > 1, p = R.g.position, o = C.path(SH.start + SH.L, 0, P4);
+    tv.set(p.x, R.top * 0.55, p.z); memHit(memFin, tv, tg ? 1.7 : 1, clock);
+    bubbles(tv, tg ? 26 : 9, tv2.set(o.tx * 1.6, 0.1, o.tz * 1.6), tg ? 0.9 : 0.5, tg ? 0.15 : 0.11);
+    HF.glow(tv.clone(), tg ? 0.9 : 0.5, tg ? HC.gold : HC.cream);
+    if (tg) HF.hit(tv.clone(), 2.2);
 }
 // 경주 — rd = 출발부터 보이는 초
 function raceTick(rd, dt) {
@@ -844,10 +1083,15 @@ function raceTick(rd, dt) {
         SH.byIdx[F.i].dg = { at: F.at + V.dodge.t * 0.1, side: a && RS.run[F.i].lane < a.lane ? -1 : 1 };
     }
     // 결승 앞
-    const [, ld] = packD(), o = RS.order, a = RS.run[o[0]], b = RS.run[o[1]];
+    const [, ld] = packD(), o = RS.order, K = SH.target - 1, slot = RS.run[o[K]];
     if (rd - SH.lastPos > V.callEvery && ld < L * V.callTo && !SH.fin && rd > 1.5) { SH.lastPos = rd; callPositions(); }
     if (!SH.finCall && ld > L - C.S * 0.75 && !C.isCurve(SH.start + ld)) { SH.finCall = 1; say('마지막 직선! 여기서부터 승부입니다!'); stamp('마지막 직선', 'gold'); }
-    if (!SH.fin && ld > L - TT.finZone * PACE) { SH.fin = 1; on(hud.lbx, true); on(hud.rush, true); if (b) say(a.d - b.d < 1.2 * PACE ? `${nm(o[0])}와 ${nm(o[1])} 나란히! 누가 먼저냐!` : `${nm(o[0])} 그대로 들어오나!`); }
+    // 결승 앞 긴장(느린 화면과 같은 때 — js/derby-timing.js): 당첨 칸 동물이 결승 앞에 오면. 1등이 아니라 당첨 등수 다툼을 부른다
+    if (!SH.fin && !slot.fin && slot.d > L - TT.finZone * PACE) {
+        SH.fin = 1; on(hud.lbx, true); on(hud.rush, true);
+        const g = tgtGroup().filter(i => !RS.run[i].fin), tw = tgtWord();
+        say(g.length > 1 ? `${tw} 자리를 두고 ${nm(g[0])}와 ${nm(g[1])}! 누가 ${tw}이냐!` : `${nm(o[K])}, 이대로 ${tw}인가!`);
+    }
     director(dt);
     if (stage.gate.visible && RS.run.every(r => r.d > 6)) stage.gate.visible = false;
     gateDoors(true, dt);
@@ -858,7 +1102,7 @@ function raceTick(rd, dt) {
         const r = RS.run[R.i];
         const o2 = poseRunner(R, r, rt, rd, F && F.i === R.i ? rush : 0);
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
-        if ((r.st === 'run' || r.st === 'out' || r.st === 'limp') && r.v > 1 && moved) {
+        if ((r.st === 'run' || r.st === 'out') && r.v > 1 && moved) {
             R.pf = (R.pf || 0) + dt * r.v;
             if (R.pf > 0.75 * PACE) { R.pf = 0; const bk = -r.v * 0.35; puff(R.g.position.x, R.g.position.z, 1, SH.course.mud ? 0x6a4a30 : 0xd8b892, SH.course.mud ? 0.9 : 0.6, o2.tx * bk, o2.tz * bk); }
         }
@@ -866,18 +1110,23 @@ function raceTick(rd, dt) {
         const windy = fire || SH.winds.some(w => w.i === R.i && rt >= w.t0 && rt < w.t1) || (r.d > L * (1 - V.spurt) && !r.fin);
         if (windy && (r.st === 'run' || r.st === 'leap') && moved) { R.wf = (R.wf || 0) + dt * V.wind.rate; while (R.wf > 1) { R.wf--; HF.wind(R.g.position, o2.tx, o2.tz, r.v); } }
         fireFx(R, fire, o2, dt, moved || (F && F.i === R.i));
+        if (!SH.touched[R.i] && r.d + R.top * 0.32 >= L) finTouch(R, r.d < L + 1.5 && rd - (SH.lastRd || 0) < V.skipFx);
     });
-    worldItems(rt, rd);
+    SH.lastRd = rd;
+    // 결승 막: 평소 엷게, 당첨 다툼이 가까워지면 진하게
+    { const u = memFin.userData.u, want = SH.fin || tgtSpan()[0] > L - V.mem.nearM ? 1 : V.mem.faint; u.vis.value += (want - u.vis.value) * Math.min(1, dt * 3); }
+    worldItems(rt, rd, dt);
     focusFx(F, rd);
     // HUD
     hud.left.innerHTML = ld < L ? `${Math.max(0, Math.ceil(L - ld))}<small>m</small>` : '결승';
-    const N = SH.N, cw = hud.cw;
+    const N = SH.N;
+    myBadge();
     RS.run.forEach((r, i) => {
         hud.dotEl[i].style.left = clamp(r.d / L * 100, 0, 100) + '%';
         const rk = o.indexOf(i), e = hud.chipEl[i], last = r.fin && SH.place[i] === SH.target && N > 1;
-        e.style.left = `calc(50% - ${N * cw / 2}cqw + ${rk * cw}cqw)`;
+        e.style.left = chipX(rk);
         e.querySelector('.rk').textContent = r.fin && SH.place[i] === N && N > 1 ? '꼴찌' : rk + 1;
-        e.classList.toggle('r1', rk === 0); e.classList.toggle('last', last);
+        e.classList.toggle('r1', rk === 0); e.classList.toggle('last', last); e.classList.toggle('tg', rk === K && N > 1);
         e.classList.toggle('out', r.st !== 'run' && r.st !== 'gate' && r.st !== 'out' && r.st !== 'stop');
         e.querySelector('.hp i').style.width = r.hp + '%';
     });
@@ -886,15 +1135,19 @@ function raceTick(rd, dt) {
     placeTags();
     SH.blur = !CAM.cut && !F && dt > 0 && V.blur[CAM.shot] ? Math.pow(V.blur[CAM.shot], dt * 60) : 0;
 }
-// 들어온 동물 머리 위 순위 글자 자리
+// 머리 위 글자 자리: 들어온 동물의 순위('N등'), 아이템·기술 배지(1초 남짓 — 번호판 위)
 function placeTags() {
     cam.updateMatrixWorld();
-    runners.forEach(R => {
-        const e = hud.placeEl[R.i]; if (!e || !SH.finished[R.i]) return;
-        tv.copy(R.g.position); tv.y += R.top + 0.75; tv.project(cam);
-        const vis = tv.z < 1 && Math.abs(tv.x) < 1.1 && Math.abs(tv.y) < 1.1;
-        e.style.visibility = vis ? '' : 'hidden';
+    const put = (e, R, y) => {
+        tv.copy(R.g.position); tv.y += y; tv.project(cam);
+        e.style.visibility = tv.z < 1 && Math.abs(tv.x) < 1.1 && Math.abs(tv.y) < 1.1 ? '' : 'hidden';
         e.style.left = ((tv.x + 1) / 2 * 100) + '%'; e.style.top = ((1 - tv.y) / 2 * 100) + '%';
+    };
+    runners.forEach(R => {
+        const e = hud.placeEl[R.i]; if (e && SH.finished[R.i]) put(e, R, R.top + 0.75);
+        const h = hud.headEl[R.i]; if (!h || !h._until) return;
+        if (clock > h._until) { h.classList.remove('on'); h._until = 0; return; }
+        put(h, R, R.top + (R.arrow.visible ? 1.2 : 0.8));
     });
 }
 function raceHold(dt) {   // 어두워지는 동안: 마지막 자리 그대로
@@ -947,39 +1200,49 @@ function ghost(R) {   // 불꽃 질주 잔상: 몸을 본뜬 붉은 그림자(�
     h.userData.bones.forEach((b, k) => { const s = R.bones[k]; if (!s) return; b.position.copy(s.position); b.quaternion.copy(s.quaternion); b.scale.copy(s.scale); });
     h.userData.t = 0; h.visible = true;
 }
-// 솔방울·밤송이·바위·꺼낸 물건
-function worldItems(rt, rd) {
+// 솔방울·바위·꺼낸 물건
+function worldItems(rt, rd, dt) {
+    const IT = V.item;
     for (const p of SH.projs) {
-        const live = rt >= p.t0 && rt < p.t1, dodgeFly = p.res === 'dodge' && rt >= p.t1 && rd >= p.landD && rd - p.landD < TT.focus.dodge;
+        const live = rt >= p.t0 && rt < p.t1, after = p.res !== 'hitItem' && rt >= p.t1 && rd >= p.landD && rd - p.landD < IT.after;
         let m = SH.projM.get(p);
-        if (!live && !dodgeFly) { if (m) { scene.remove(m); SH.projM.delete(p); } continue; }
-        if (!m) { m = itemMesh('throw'); m.scale.setScalar(1.5); scene.add(m); SH.projM.set(p, m); }
-        const A = SH.byIdx[p.from], B = SH.byIdx[p.j].g.position, ay = A.top * 0.7, by = 0.5;
-        if (live) { const u = (rt - p.t0) / (p.t1 - p.t0); m.position.set(A.g.position.x + (B.x - A.g.position.x) * u, ay + (by - ay) * u + Math.sin(Math.PI * u) * 0.7, A.g.position.z + (B.z - A.g.position.z) * u); }
-        else { const k = (rd - p.landD) / TT.focus.dodge; tv.set(B.x - A.g.position.x, 0, B.z - A.g.position.z).normalize(); m.position.set(B.x + tv.x * 1.6 * k, by + 0.1 - k * 0.3, B.z + tv.z * 1.6 * k); }
-        m.rotation.x += 0.4; m.rotation.z += 0.25;
+        if (!live && !after) { if (m) { scene.remove(m); SH.projM.delete(p); } continue; }
+        if (!m) { m = itemMesh('throw'); m.scale.setScalar(IT.projS); scene.add(m); SH.projM.set(p, m); }
+        const A = SH.byIdx[p.from], V2 = SH.byIdx[p.j], B = V2.g.position, ay = A.top * 0.85, by = V2.top * 0.6;
+        if (live) {   // 포물선 + 빛 꼬리
+            const u = (rt - p.t0) / (p.t1 - p.t0);
+            m.position.set(A.g.position.x + (B.x - A.g.position.x) * u, ay + (by - ay) * u + Math.sin(Math.PI * u) * IT.arc, A.g.position.z + (B.z - A.g.position.z) * u);
+        } else {
+            const k = (rd - p.landD) / IT.after; tv.set(B.x - A.g.position.x, 0, B.z - A.g.position.z).normalize();
+            if (p.res === 'dodge') {   // 휙 지나간다(바람 줄)
+                m.position.set(B.x + tv.x * 2.6 * k, by + 0.15 - k * 0.25, B.z + tv.z * 2.6 * k);
+                if (dt > 0 && k < 0.5) HF.wind(m.position, tv.x, tv.z, 6);
+            } else {   // 빗나감: 땅에 떨어져 한 번 튄다(닿을 때 흙)
+                const y = k < 0.45 ? by * (1 - (k / 0.45) * (k / 0.45)) : 0.32 * Math.sin(Math.PI * (k - 0.45) / 0.55);
+                m.position.set(B.x + tv.x * 1.8 * k, 0.12 + Math.max(0, y), B.z + tv.z * 1.8 * k);
+                if (k >= 0.45 && !p.landed) { p.landed = true; HF.dust(m.position.clone().setY(0), 0.7); }
+            }
+        }
+        if (dt > 0) {
+            m.rotation.x += dt * 16; m.rotation.z += dt * 10;
+            p.tr = (p.tr || 0) + dt; while (p.tr > 1 / 45) { p.tr -= 1 / 45; HF.glow(m.position.clone(), live ? 0.42 : 0.3, HC.gold); }
+        }
     }
-    for (const t of SH.traps) {
-        const live = rt >= t.t0 && rt < t.t1; let m = SH.trapM.get(t);
-        if (!live) { if (m) { scene.remove(m); SH.trapM.delete(t); } continue; }
-        if (!m) { m = itemMesh('trap'); m.scale.setScalar(2.2); scene.add(m); SH.trapM.set(t, m); }
-        const o = C.path(SH.start + t.d, t.lane, P4), u = Math.min(1, (rt - t.t0) / 0.3), A = SH.byIdx[t.owner], ay = A.top * 0.7, ax = A.g.position.x, az = A.g.position.z;
-        if (u < 1) m.position.set(ax + (o.x - ax) * u, ay + (0.17 - ay) * u + Math.sin(Math.PI * u) * 0.25, az + (o.z - az) * u); else m.position.set(o.x, 0.17, o.z);
-        m.rotation.y += 0.02;
-        if (u >= 1 && !m.userData.landed) { m.userData.landed = true; HF.dust(m.position.clone().setY(0), 0.5); }
-    }
-    // 바위: 안쪽에서 바깥으로 구른다
+    // 바위: 안쪽 잔디에서 주로를 가로질러 구른다(크기 = 서버 값). 구르는 동안 흙먼지, 그림자
     const B = SH.boulder;
     let rockOn = false;
     if (B && rt >= B.t0) {
         const y = B.y + B.vy * (rt - B.t0);
         if (y <= LW * SH.NL + 3) {
             rockOn = true;
-            if (!SH.rockM) { SH.rockM = new THREE.Mesh(new THREE.IcosahedronGeometry(V.rock, 0), new THREE.MeshLambertMaterial({ color: 0x8a8478 })); SH.rockM.castShadow = true; scene.add(SH.rockM); }
-            const o = C.path(SH.start + B.d, y, P4); SH.rockM.position.set(o.x, V.rock * 0.8, o.z);
-            SH.rockM.rotation.set(0, 0, 0); SH.rockM.rotateOnWorldAxis(tv2.set(o.tx, 0, o.tz).normalize(), (y - B.y) / V.rock);
+            if (!SH.rockM) { SH.rockM = new THREE.Mesh(new THREE.IcosahedronGeometry(B.r, 1), new THREE.MeshLambertMaterial({ color: 0x8a8478, flatShading: true })); SH.rockM.castShadow = true; scene.add(SH.rockM); }
+            const o = C.path(SH.start + B.d, y, P4); SH.rockM.position.set(o.x, B.r * 0.92, o.z);
+            SH.rockM.rotation.set(0, 0, 0); SH.rockM.rotateOnWorldAxis(tv2.set(o.tx, 0, o.tz).normalize(), (y - B.y) / B.r);
+            if (dt > 0 && rt > (SH.rockRt || 0)) { SH.rockP = (SH.rockP || 0) + B.vy * (rt - (SH.rockRt || rt)); if (SH.rockP > V.rock.puff) { SH.rockP = 0; puff(o.x, o.z, 3, 0xc9a37a, 1.6 * B.r); } }
+            SH.rockRt = rt;
         }
     }
+    SH.rockOn = rockOn;
     if (SH.rockM) SH.rockM.visible = rockOn;
     // 꺼낸 물건: 머리 위 앞에서 반짝
     for (const R of runners) {
@@ -992,23 +1255,41 @@ function worldItems(rt, rd) {
     }
 }
 
-// 단상 세리머니: 1·2·3등은 단 위에서 승리 자세, 나머지는 단 뒤에 선다. 꼴찌(당첨)는 빨간 고리로 표시. 이어 전광판
+// 단상 세리머니: 1·2·3등은 단 위에서 승리 자세, 나머지는 단 뒤에 선다. 당첨 동물은 조명 아래(단 위가 아니면 단 바로 앞 가운데).
+// 전광판은 단상과 다른 자리(PC 오른쪽·폰 위)에 줄이 차례로 → 확정 도장 → 당첨 동물 가까이 조명(hero), 나머지는 어둡게
+let spot = null;
+function buildSpot() {
+    const vs = 'varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+    const mk = fs => new THREE.ShaderMaterial({ uniforms: { a: { value: 0.5 } }, vertexShader: vs, fragmentShader: 'uniform float a;varying vec2 vUv;varying vec3 vN,vV;' + fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const cg = new THREE.CylinderGeometry(0.28, 0.95, 6, 28, 1, true); cg.translate(0, 3, 0);
+    const cone = new THREE.Mesh(cg, mk('void main(){float e=pow(abs(dot(normalize(vN),normalize(vV))),1.6);gl_FragColor=vec4(vec3(1.,.93,.72)*a*e*mix(.3,.04,vUv.y),1.);}'));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.05, 40), mk('void main(){float r=length(vUv-.5)*2.;gl_FragColor=vec4(vec3(1.,.9,.6)*a*(1.-smoothstep(.25,1.,r))*.9,1.);}'));
+    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06;
+    cone.renderOrder = disc.renderOrder = 62;
+    spot = new THREE.Group(); spot.add(cone, disc); spot.visible = false; scene.add(spot);
+}
+function heroAt() { const P = SH.pl.pod; return P.board + (SH.pl.photo ? P.judge : 0) + P.pre + SH.N * P.row + P.kak; }
 function enterPodium(skip) {
-    SH.phase = 'podium'; clearItems(); clearFx();
-    ['bar', 'chips', 'cast', 'lbx', 'rush', 'hush', 'band', 'cut'].forEach(k => on(hud[k], false));
-    hud.places.innerHTML = ''; hud.placeEl = [];
+    SH.phase = 'podium'; clearItems(); clearFx(); clearBubbles();
+    ['bar', 'chips', 'cast', 'lbx', 'rush', 'hush', 'cut', 'my'].forEach(k => on(hud[k], false));
+    hud.places.innerHTML = ''; hud.placeEl = []; hud.heads.innerHTML = ''; hud.headEl = [];
     hud.dip.style.transition = 'opacity .6s'; hud.dip.style.opacity = 0;
-    stage.podium.visible = true; stage.gate.visible = false;
+    stage.podium.visible = true; stage.gate.visible = false; memStart.visible = memFin.visible = false;
     focusFx(null, 0);
-    const order = SH.tl.finishOrder, n = order.length, Pd = PODIUM, PL = stage.PODL, o = {};
+    const order = SH.tl.finishOrder, n = order.length, Pd = PODIUM, PL = stage.PODL, o = {}, T = SH.target - 1;
+    const rest = order.filter((idx, k) => k >= 3 && k !== T);
     order.forEach((idx, k) => {
         const R = SH.byIdx[idx]; let d = C.FIN + Pd.at, l = PL, y = 0;
-        if (k < 3) { l += [0, 1, -1][k] * Pd.w; y = Pd.h[k]; } else { d -= V.podium.rest[0]; l += (k - 3 - (n - 4) / 2) * V.podium.rest[1]; }
+        if (k < 3) { l += [0, 1, -1][k] * Pd.w; y = Pd.h[k]; }
+        else if (k === T) d += V.podium.spot;   // 당첨 자리: 단 바로 앞 가운데
+        else { const j = rest.indexOf(idx); d -= V.podium.rest[0]; l += (j - (rest.length - 1) / 2) * V.podium.rest[1]; }
         C.path(d, l, o); R.g.position.set(o.x, y, o.z); R.g.rotation.set(0, Math.atan2(o.tx, o.tz), 0); resetBody(R);
         R.podK = k;
     });
-    const sel = SH.target ? SH.byIdx[order[SH.target - 1]] : null;
-    SH.selRing.visible = !!sel && n > 1; if (sel && n > 1) SH.selRing.position.set(sel.g.position.x, 0.05, sel.g.position.z);
+    const sel = SH.byIdx[order[T]];
+    SH.hero = n > 1 ? sel : null;
+    spot.visible = !!SH.hero; if (SH.hero) { spot.position.set(sel.g.position.x, sel.g.position.y, sel.g.position.z); spot.children.forEach(c => { c.material.uniforms.a.value = 0.45; }); }
+    SH.boardW = 0; SH.heroW = 0; SH.heroOn = false;
     camShot('podium', true);
     C.path(C.FIN + Pd.at, PL, o);
     SH.popAt = V.podium.zoom[3] + V.podium.zoom[4] * V.podium.popAt; SH.popped = skip;
@@ -1017,41 +1298,52 @@ function enterPodium(skip) {
 function podiumTick(t, dt) {
     if (SH.phase !== 'podium') enterPodium(t > 2);
     SH.podT = t;
-    const n = SH.N;
+    const n = SH.N, hA = heroAt();
     runners.forEach(R => {
         const k = R.podK;
-        if (k < 3) R.pose('win', t + k * 0.13, 0, 0);
-        else if (k === SH.target - 1 && n > 1) { R.pose('rest', t, 0, 0); R.piv.rotation.x = 0.18; }
+        if (R === SH.hero && SH.heroOn) R.pose('win', t * 1.15, 0, 0);
+        else if (k < 3) R.pose('win', t + k * 0.13, 0, 0);
+        else if (R === SH.hero) R.pose('ready', clock + R.i * 0.3, 0, 0);
         else R.pose('idle', t + R.i * 0.4, 0, 0);
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
     });
     if (!SH.popped && t >= SH.popAt) { SH.popped = true; confetti(SH.popPos[0], SH.popPos[1].clone()); }
-    SH.selRing.material.opacity = 0.65 + 0.35 * Math.sin(clock * 6);
     if (!SH.boardShown && t >= SH.pl.pod.board) showBoard(t - SH.pl.pod.board);
+    if (SH.boardShown) SH.boardW = Math.min(1, SH.boardW + dt * 3);
+    if (!SH.heroOn && SH.hero && t >= hA) enterHero(t - hA);
+    if (SH.heroOn) {
+        SH.heroW = clamp((t - hA) / V.podium.hero[3]);
+        const e = ease3(SH.heroW), du = dark.material.uniforms;
+        dark.visible = true; du.a.value = V.podium.dark * e; du.ln.value = 0;
+        spot.children.forEach(c => { c.material.uniforms.a.value = 0.45 + 0.55 * e; });
+    }
     if (crowd) crowd.excite = 1;
     camera(dt, 0, null);
     if (!SH.done && t >= SH.pl.podiumS) { SH.done = true; if (finishCb) try { finishCb(); } catch (e) { console.error(e); } }
 }
+// 확정 뒤: 전광판은 물러나고 당첨 동물만 밝게(어둠 위로 들어 올림) + 조명 + 방울 + 위쪽에 '당첨 ○○'
+function enterHero(late) {
+    SH.heroOn = true;
+    hud.board.classList.add('hero');
+    hud.res.innerHTML = resultLine(SH.res, SH.tl.finishOrder, SH.N); on(hud.pay, true);
+    lift(SH.hero, true);
+    if (late < 1) { const p = SH.hero.g.position; BUB.pts.renderOrder = 63; bubbles(tv.set(p.x, p.y + SH.hero.top * 0.8, p.z), 30, tv2.set(0, 0.6, 0), 1.1, 0.16); flash(0.25); }
+}
 function showBoard(late) {
     SH.boardShown = true;
-    const P = SH.pl.pod, order = SH.tl.finishOrder, n = order.length, rows = hud.rows, res = SH.res;
+    const P = SH.pl.pod, order = SH.tl.finishOrder, n = order.length, rows = hud.rows;
     hud.bTitle.textContent = `${SH.course.name} · ${Math.round(SH.L)}m`;
     rows.innerHTML = order.map((idx, k) => {
         const R = SH.byIdx[idx], last = k === n - 1 && n > 1, sel = k === SH.target - 1 && n > 1, who = whoText(R);
-        return `<div class="row${R.mine ? ' me' : ''}${sel ? ' sel' : ''}"><span>${last ? '꼴찌' : (k + 1) + '등'}</span><span class="ic" style="background-image:url(${R.face})"></span><span class="nmv">${esc(shortName(R.owner, 6))}${who ? ` <small>${esc(shortName(who, 14))}</small>` : ''}</span><span class="gp">${sel ? '당첨' : (SH.tl.finT[idx] / 1000).toFixed(2) + '초'}</span></div>`;
+        return `<div class="row${R.mine ? ' me' : ''}${sel ? ' sel' : ''}"><span>${last ? '꼴찌' : (k + 1) + '등'}</span><span class="ic" style="background-image:url(${R.face})"></span><span class="nmv">${esc(shortName(R.owner, 6))}${who ? ` <small>${esc(shortName(who, 14))}</small>` : ''}</span><span class="gp">${sel ? '★당첨' : (SH.tl.finT[idx] / 1000).toFixed(2) + '초'}</span></div>`;
     }).join('');
     hud.root.style.setProperty('--rowA', V.podium.rowA);
     hud.root.style.setProperty('--rows', n);
     on(hud.board, true); on(hud.kak, false); on(hud.pay, false);
-    const W = SH.tl.photo ? P.judge : 0, ms = s => Math.max(0, (s - late) * 1000);
+    const W = SH.pl.photo ? P.judge : 0, ms = s => Math.max(0, (s - late) * 1000);
     if (W && late < W) { const j = el('div', 'judge', '사진 판정 중'); rows.prepend(j); setTimeout(() => j.remove(), ms(W)); }
     [...rows.querySelectorAll('.row')].forEach((e, k) => setTimeout(() => e.classList.add('on'), ms(W + P.pre + k * P.row)));
     setTimeout(() => { on(hud.kak, true); if (late < 1) flash(0.2); }, ms(W + P.pre + n * P.row));
-    setTimeout(() => {
-        if (!SH) return;
-        hud.res.innerHTML = resultLine(res, order, n);
-        on(hud.pay, true);
-    }, ms(W + P.pre + n * P.row + P.kak));
 }
 // 전광판 아래 한 줄: 당첨자(한 명) · 동점(재경기) · 고른 사람 없음 · 모두 같음. result 가 없으면(개발 미리보기) 꼴찌 주인
 function resultLine(res, order, n) {
@@ -1066,16 +1358,18 @@ function resultLine(res, order, n) {
 function clearItems() {
     if (!SH) return;
     for (const m of SH.projM.values()) scene.remove(m); SH.projM.clear();
-    for (const m of SH.trapM.values()) scene.remove(m); SH.trapM.clear();
     if (SH.rockM) SH.rockM.visible = false;
     for (const R of runners) { if (R.held) R.held.visible = false; R.jets.forEach(j => { j.visible = false; }); R.ghosts.forEach(h => { h.visible = false; }); lift(R, false); R.dg = null; R.stars.visible = false; }
 }
 function endShow() {
     if (!SH) return;
-    clearItems(); if (SH.rockM) scene.remove(SH.rockM); if (SH.selRing) scene.remove(SH.selRing);
-    SH = null; hudReset(); clearFx();
+    clearItems(); if (SH.rockM) scene.remove(SH.rockM);
+    SH = null; hudReset(); clearFx(); clearBubbles();
     if (stage) { stage.podium.visible = false; stage.gate.visible = true; stage.placeGate(C.startOf(C.COURSES[0])); }
     if (dark) dark.visible = aura.visible = false;
+    if (spot) spot.visible = false;
+    if (memStart) memStart.visible = memFin.visible = false;
+    if (cam && cam.view) cam.clearViewOffset();
 }
 
 // 안 고른 동물: 제 출발 칸에 앉아 있기만(번호판만, 이름표·순위 없음). 단상에선 감춘다
@@ -1083,8 +1377,8 @@ function benchTick() {
     const show = SH && SH.phase !== 'podium';
     for (const R of bench) {
         R.g.visible = !!show; if (!show) continue;
-        placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('rest', clock + R.gate * 0.41, 0, 0);
-        R.name.material.opacity = 0; R.tag.material.opacity = 0.75; R.arrow.visible = false;
+        placeAt(R, V.gate.stallD, R.gate * LW, 0); resetBody(R); R.pose('rest', clock + R.gate * 0.41, 0, 0);
+        R.tag.material.opacity = 0.75; R.arrow.visible = false;
     }
 }
 // 대기 화면: 출발문 앞에 한 줄로(1번이 왼쪽), 머리 위 번호·이름표. 내 동물은 발밑 금 고리
@@ -1096,7 +1390,7 @@ function lineupTick(dt) {
         R.g.position.set(q.x, 0, q.z); R.g.rotation.set(0, face, 0); resetBody(R);
         R.pose(R.mine ? 'ready' : 'idle', clock + k * 0.53, 0, 0);
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
-        R.name.material.opacity = 0; R.tag.material.opacity = 0;
+        R.tag.material.opacity = 0;
         R.jets.forEach(j => { j.visible = false; });
     });
     const mine = runners.find(R => R.mine);
@@ -1129,13 +1423,12 @@ function frame(now) {
     lastNow = now; clock += dt;
     fpsLog.frames++;
     if (now - fpsLog.since >= 1000) { fpsLog.fps = fpsLog.frames * 1000 / (now - fpsLog.since); fpsLog.frames = 0; fpsLog.since = now; }
-    if (bandT > 0) { bandT -= dt; if (bandT <= 0) on(hud.band, false); }
     if (SH) SH.blur = 0;
     if (mode === 'show' && SH) {
         const D = (now - SH.startAt) / 1000;
         if (D < 0) {
-            if (SH.phase !== 'pre') { SH.phase = 'pre'; hudReset(); camShot(SH.pl.short ? 'top' : 'gateWide', true); }
-            runners.forEach(R => { placeAt(R, -0.55, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0); });
+            if (SH.phase !== 'pre') { SH.phase = 'pre'; hudReset(); camShot('gateFront', true); }
+            runners.forEach(R => gatePose(R, 0.35));
             SH.D = 0; camera(dt, 0, null);
         } else showTick(D, dt);
         benchTick();
@@ -1144,7 +1437,8 @@ function frame(now) {
     else { meRing.visible = false; if (CAM.shot !== 'lineup') camShot('lineup'); camera(dt, 0, null); }
     if (stage) for (const f of stage.flags) f.rotation.z = Math.sin(clock * 3 + f.userData.ph) * 0.12;
     if (crowd) { crowd.uni.time.value = clock; crowd.uni.excite.value += (crowd.excite - crowd.uni.excite.value) * Math.min(1, dt * 3); }
-    dustTick(dt); fxTick(dt); hfTick(dt); confTick(dt);
+    dustTick(dt); fxTick(dt); hfTick(dt); confTick(dt); bubbleTick(dt); membraneTick(dt);
+    renderer.info.reset();
     const blur = SH ? SH.blur : 0;
     if (blur > 0) { blurPass.damp = CAM.cut || !CAM.blurring ? 0 : blur; CAM.blurring = true; composer.render(); }
     else { CAM.blurring = false; renderer.render(scene, cam); }
@@ -1168,6 +1462,7 @@ const Derby3D = {
         container = el0;
         renderer = new THREE.WebGLRenderer({ antialias: !MOBILE || devicePixelRatio < 2, powerPreference: 'high-performance' });
         renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.info.autoReset = false;   // 그림 호출 수는 한 장면(뒤처리 단계 포함) 전체로 센다 — debug()
         renderer.domElement.className = 'derby-canvas';
         renderer.domElement.setAttribute('aria-label', '데리스 경주 화면');
         container.appendChild(renderer.domElement);
@@ -1186,7 +1481,8 @@ const Derby3D = {
         blurPass.compFsMaterial.fragmentShader = 'uniform float damp;uniform sampler2D tOld;uniform sampler2D tNew;varying vec2 vUv;void main(){gl_FragColor=mix(texture2D(tNew,vUv),texture2D(tOld,vUv),damp);}';
         blurPass.compFsMaterial.needsUpdate = true;
         composer.addPass(blurPass); composer.addPass(new OutputPass());
-        buildFocusFx();
+        buildFocusFx(); buildBubbles(); buildSpot();
+        memStart = makeMembrane(); memFin = makeMembrane();
         meRing = new THREE.Mesh(new THREE.RingGeometry(V.lineup.ring[0], V.lineup.ring[1], 40), new THREE.MeshBasicMaterial({ color: 0xffd75a, side: THREE.DoubleSide })); meRing.rotation.x = -Math.PI / 2; meRing.visible = false; scene.add(meRing);
         buildHud(container);
         ensureStage(6);
@@ -1215,8 +1511,10 @@ const Derby3D = {
             runners.forEach(R => { SH.byIdx[R.i] = R; R.pf = 0; R.dg = null; });
             ensureStage(show.NL);
             stage.placeGate(show.start); paintSky(show.course.tint); stage.dirtMat.color.set(show.course.mud ? 0x8a6a4a : 0xffffff);
-            SH.selRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 40), new THREE.MeshBasicMaterial({ color: 0xff4a3a, side: THREE.DoubleSide, transparent: true })); SH.selRing.rotation.x = -Math.PI / 2; SH.selRing.visible = false; scene.add(SH.selRing);
-            mode = 'show'; camShot('gateWide', true);
+            placeMembrane(memStart, show.start + V.mem.startD); placeMembrane(memFin, C.FIN);
+            memStart.visible = memFin.visible = true; memStart.userData.u.vis.value = 1; memFin.userData.u.vis.value = V.mem.faint;
+            ['throw', 'boost', 'skill'].forEach(iconOf);   // 머리 위 배지 그림(경주 중 멈칫하지 않게 미리)
+            mode = 'show'; camShot('gateFront', true);
             return true;
         });
     },
@@ -1230,7 +1528,7 @@ const Derby3D = {
     seek(s) { if (SH) SH.startAt = performance.now() - s * 1000; },
     debug() {
         return {
-            mode, fps: fpsLog.fps, runners: runners.length, phase: SH ? SH.phase : null, D: SH ? SH.D : null, shot: CAM.shot,
+            mode, fps: fpsLog.fps, runners: runners.length, phase: SH ? SH.phase : null, D: SH ? SH.D : null, shot: CAM.shot, hero: SH ? !!SH.heroOn : false, dark: dark ? [dark.visible, dark.material.uniforms.a.value] : null,
             calls: renderer ? renderer.info.render.calls : 0, triangles: renderer ? renderer.info.render.triangles : 0,
             plan: SH ? { introS: SH.pl.introS, raceS: SH.pl.raceS, dipS: SH.pl.dipS, podiumS: SH.pl.podiumS, totalS: SH.pl.totalS, focus: SH.pl.focus, cuts: SH.pl.cuts, evDisp: SH.pl.evDisp, events: SH.tl.events } : null
         };

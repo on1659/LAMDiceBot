@@ -200,7 +200,7 @@ function checkRunners(rv, lineup, tag) {
         check(notices.slice(n0).some(m => /무작위로 다시 나눴어요/.test(m)), '방 알림 "무작위로 다시 나눴어요"');
         const pl = TM.plan(c);
         check(c.mode === 'short' && pl.focus.length === 0 && pl.cuts.length === 0 && pl.raceS >= 20 && pl.raceS <= 32, '단거리 · 멈춤·컷인 없음 · 경주 20~32초', pl.raceS.toFixed(1) + 's / 전체 ' + (c.durationMs / 1000).toFixed(1) + 's');
-        check(!c.events.some(e => ['item', 'throw', 'trapSet', 'boost', 'leap', 'boulder', 'stumble', 'dizzy'].includes(e.k) || (e.k === 'trip' && !e.end)), '단거리 아이템·돌발 없음');
+        check(!c.events.some(e => ['item', 'throw', 'boost', 'leap', 'boulder', 'stumble', 'dizzy'].includes(e.k) || (e.k === 'trip' && !e.end)), '단거리 아이템·돌발 없음');
         const winnersOk = c.result.winners.every(w => c.result.picks[w] === c.result.rankings.find(r => r.rank === c.result.targetRank).creature);
         check(winnersOk, '당첨 판정은 다시 나눈 동물 기준');
         const endC = await once(host, 'derby:gameEnd', c.countdownMs + c.durationMs + SLACK_MS);

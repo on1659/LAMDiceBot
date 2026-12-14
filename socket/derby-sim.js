@@ -1,6 +1,6 @@
 // 데리스(derby) 결정론 시뮬레이션 — 순수 모듈(소켓/DB 없음). docs/goal/deguri-race-3d.md
 // 산삼 경주 대회(아티팩트 makeRace/stepRace)를 서버로 옮겼다: 같은 TUNE 수치·주로·코스 3개·작전 4개·체력·근성·기술·막판 스퍼트·
-// 맞대결·레인 바꾸기·막힘·늦은 출발·흔들림·아이템(솔방울·밤송이·고추·훌쩍)·돌발 사건(넘어짐·휘청·어지럼·바위)·건방 떨기·endWait.
+// 맞대결·레인 바꾸기·막힘·늦은 출발·흔들림·아이템(솔방울·고추·훌쩍 — 밤송이는 2026-12-14 사용자 요청으로 뺐다: 앞 동물이 뒤로 떨구는 게 어색)·돌발 사건(넘어짐·휘청·어지럼·바위)·건방 떨기·endWait.
 // 바뀐 점: 날아차기 없음(몸에 없는 동작 — 돌발 사건 종류에서 뺐다), 사람 입력(작전 고르기·리듬) 없음, 레인 수 = max(6, 인원),
 // 결승 뒤 멈추는 움직임(산삼은 화면 쪽 runout)도 여기서 계산해 모두가 같은 자리에 선다.
 // 공정성: 숨은 능력치·작전·기술·코스는 판마다 서버 시드에서 뽑는다. 동물 종류·주인 이름은 읽지 않는다(인원수만 쓴다).
@@ -44,18 +44,17 @@ const TUNE = {
     laneW: C.LANE_W, laneV: 1, block: 1.5,
     skillWit: [0.5, 0.004],
     loss: { trip: 2, stumble: 0.9, knock: 2.7, taunt: 2.1, dizzy: 1.15 },
-    react: { trip: { km: 0, ramp: 0.5 }, stumble: { km: 0.45, ramp: 0.3 }, dizzy: { km: 0, ramp: 0.6 }, taunt: { km: 0, ramp: 1 }, limp: { ramp: 0.55 }, knock: { carry: 0.5, ramp: 0.5 }, tumble: { in: 0.12 } },
+    react: { trip: { km: 0, ramp: 0.5 }, stumble: { km: 0.45, ramp: 0.3 }, dizzy: { km: 0, ramp: 0.6 }, taunt: { km: 0, ramp: 1 }, knock: { carry: 0.5, ramp: 0.5 }, tumble: { in: 0.12 } },
     chaos_f: [0.14, 0.8], chaos_to: 0.93,
     item: {
-        per: 1, extra: 0.45, pick: { throw: 3, trap: 2, boost: 2, leap: 2 },
+        per: 1, extra: 0.45, pick: { throw: 3, boost: 2, leap: 2 },
         from: 0.15, to: 0.97, cool: 2.5, rate: 0.9,
         reach: 0.6, wind: 0.55,
         throw: { near: 1.2, far: 8, lane: 2.4, fly: 0.45, dodge: [0.08, 0.004], back: 3.6, roll: 1, getup: 0.7 },
-        trap: { behind: 3.5, life: 9, r: 0.3, avoid: [0.12, 0.005], limp: 1.5, limpMul: 0.55 },
         boost: { mul: 1.4, t: 1.8 },
         leap: { h: 1.25, t: 0.8, mul: 1.35 }
     },
-    rock: { r: 0.35, body: 0.3, vy: 1.6, gap: 5, see: 0.14, hop: 3.2 },
+    rock: { r: 0.9, body: 0.3, vy: 1.6, gap: 5, see: 0.14, hop: 3.2 },   // r = 바위 반지름 m — 동물 키(0.8~1.2m)의 1.5~2배 지름(사용자 2026-12-14), 화면도 이 값(boulder 사건 r)
     tauntGap: 2.7, tauntP: 0.35,
     short: { stopWait: 1.2, stopCap: 5 },   // 단거리: 결승 뒤 멈춤을 짧게(빨리 끝낸다)
     cool: 0.6,
@@ -117,7 +116,7 @@ function makeRace(N, seed, mode, adj, gates) {
         roster.push({ style: pf.style, skill: pf.skill, cocky: !!pf.cocky, st: pf.st.map(v => Math.round(v + (rng() * 2 - 1) * STAT_JITTER)) });
     }
     const R = {
-        t: 0, L, NL, course, courseIdx, rng, out: [], fin: 0, lead: -1, sched: [], boulder: null, proj: [], traps: [], trapId: 0,
+        t: 0, L, NL, course, courseIdx, rng, out: [], fin: 0, lead: -1, sched: [], boulder: null, proj: [],
         firstT: null, allFinT: null, stillT: null, photo: false, plain: !!course.short, adj, zone: course.short ? FINAL_ZONE.short : FINAL_ZONE.long, crossT: new Array(N).fill(null),
         run: roster.map((p, i) => {
             const hp = TUNE.hp0 + p.st[1] * TUNE.hpk;
@@ -143,22 +142,21 @@ function makeRace(N, seed, mode, adj, gates) {
 
 const emit = (R, e) => { e.t = Math.round(R.t * 1000); R.out.push(e); };
 // 상태마다 목표 빠르기(평소의 몇 배). ramp 가 있는 상태는 그 초 안에 줄인다
-const kmOf = s => (s === 'jump' ? 1 : s === 'limp' ? TUNE.item.trap.limpMul : s === 'leap' ? TUNE.item.leap.mul : (TUNE.react[s] && TUNE.react[s].km) || 0);
+const kmOf = s => (s === 'jump' ? 1 : s === 'leap' ? TUNE.item.leap.mul : (TUNE.react[s] && TUNE.react[s].km) || 0);
 function setSt(R, r, st, t) {
     r.st = st; r.stT = t; r.stMax = t;
     if (st !== 'run') r.act = null;
     const Cf = TUNE.react[st];
     r.stRate = Cf && Cf.ramp ? Math.max(0, r.v - r.base * kmOf(st)) / Cf.ramp : 0;
 }
-const canHit = r => r.fin == null && (r.st === 'run' || r.st === 'limp');
+const canHit = r => r.fin == null && r.st === 'run';
 
-// 아이템 쓰기: 조건이 맞으면 등 뒤에서 꺼낸다(r.act), 꺼낸 뒤 던지기·떨구기·먹기. 훌쩍 뛰기는 꺼내지 않고 바로 뛴다
+// 아이템 쓰기: 조건이 맞으면 등 뒤에서 꺼낸다(r.act), 꺼낸 뒤 던지기·먹기. 훌쩍 뛰기는 꺼내지 않고 바로 뛴다
 function useItem(R, r, dt, ph) {
     const T = TUNE.item, L = R.L;
     if (r.act) {
         const A = r.act; A.t += dt;
         if (A.k === 'throw' && !A.done && A.t >= T.reach + T.wind) { A.done = true; R.proj.push({ from: r.i, j: A.j, t: 0 }); emit(R, { k: 'throw', i: r.i, j: A.j }); }
-        if (A.k === 'trap' && !A.done && A.t >= T.reach + 0.15) { A.done = true; const id = R.trapId++; R.traps.push({ id, d: r.d - 0.6, lane: r.lane, owner: r.i, t: 0 }); emit(R, { k: 'trapSet', i: r.i, id, d: Math.round((r.d - 0.6) * 100) / 100, lane: Math.round(r.lane * 100) / 100 }); }
         if (A.k === 'boost' && !A.done && A.t >= T.reach + 0.15) { A.done = true; r.boost.push({ mul: T.boost.mul, t: T.boost.t }); r.fire = T.boost.t; emit(R, { k: 'boost', i: r.i }); }
         if (A.t >= T.reach + T.wind + 0.35) r.act = null;
         return;
@@ -170,8 +168,7 @@ function useItem(R, r, dt, ph) {
         let best = null;
         for (const o of R.run) { const g = o.d - r.d; if (o !== r && canHit(o) && g > T.throw.near * PACE && g < T.throw.far * PACE && Math.abs(o.lane - r.lane) < T.throw.lane && (!best || g < best.g)) best = { o, g }; }
         if (best) { ok = true; j = best.o.i; }
-    } else if (k === 'trap') ok = R.run.some(o => o !== r && o.fin == null && r.d - o.d > 0.5 && r.d - o.d < T.trap.behind * PACE && Math.abs(o.lane - r.lane) < 1);
-    else if (k === 'boost') ok = ph === 2 || R.rank(r) >= 3;
+    } else if (k === 'boost') ok = ph === 2 || R.rank(r) >= 3;
     else if (k === 'leap') ok = !!r.wasBlocked;
     if (!ok || R.rng() >= T.rate * dt) return;
     r.items.shift(); r.itCool = T.cool;
@@ -179,7 +176,7 @@ function useItem(R, r, dt, ph) {
     r.act = { k, t: 0, j, done: false };
     emit(R, { k: 'item', i: r.i, kind: k, j });
 }
-// 날아가는 솔방울·놓인 밤송이
+// 날아가는 솔방울
 function itemStep(R, dt) {
     const T = TUNE.item;
     for (const r of R.run) if (r.fire > 0) r.fire -= dt;
@@ -191,17 +188,6 @@ function itemStep(R, dt) {
         const dur = T.throw.roll + T.throw.getup;
         setSt(R, b, 'tumble', dur); b.stRate = (b.v + T.throw.back) / TUNE.react.tumble.in;
         emit(R, { k: 'hitItem', i: p.from, j: b.i });
-    }
-    for (let n = R.traps.length - 1; n >= 0; n--) {
-        const tr = R.traps[n]; tr.t += dt;
-        if (tr.t > T.trap.life) { R.traps.splice(n, 1); continue; }
-        for (const o of R.run) {
-            if (o.i === tr.owner || o.fin != null || o.st !== 'run' || hyp(o.d - tr.d, o.lane - tr.lane) > T.trap.r + 0.3) continue;
-            R.traps.splice(n, 1);
-            if (R.rng() < T.trap.avoid[0] + o.p.st[3] * T.trap.avoid[1]) { setSt(R, o, 'jump', 0.42); o.jH = 0.55; emit(R, { k: 'hop', i: o.i, id: tr.id }); }
-            else { setSt(R, o, 'limp', T.trap.limp); emit(R, { k: 'trapHit', i: o.i, j: tr.owner, id: tr.id }); }
-            break;
-        }
     }
 }
 function pickVictim(R, pool) {
@@ -217,7 +203,7 @@ function chaos(R, e) {
     if (e.k === 'boulder') {   // 선두가 닿을 때 무리 가운데 줄에 오도록 굴린다
         const Rk = TUNE.rock, lead = R.run[R.order[0]], gap = Rk.gap * PACE, mid = live.reduce((a, r) => a + r.lane, 0) / live.length;
         R.boulder = { d: Math.min(R.L - 5 * PACE, lead.d + gap), y: Math.max(-6, mid - Rk.vy * gap / Math.max(lead.v, 1)), vy: Rk.vy, h: 0, vh: 0, hit: {}, seen: {} };
-        emit(R, { k: 'boulder', d: Math.round(R.boulder.d * 100) / 100, y: Math.round(R.boulder.y * 100) / 100, vy: Rk.vy });
+        emit(R, { k: 'boulder', d: Math.round(R.boulder.d * 100) / 100, y: Math.round(R.boulder.y * 100) / 100, vy: Rk.vy, r: Rk.r });
     }
 }
 function jumpY(r) {
@@ -357,7 +343,7 @@ function stepRace(R, dt) {
             if (r.d >= L && d0 < L) crossed.push({ r, ft: R.t - dt * (r.d - L) / Math.max(r.d - d0, 1e-6) });
         }
         // 늦게 매겨진 주자는 달리기로 돌아오면 멈추는 움직임으로 넘긴다
-        if (r.fin != null && !r.out && (r.st === 'run' || r.st === 'limp')) startOut(R, r);
+        if (r.fin != null && !r.out && r.st === 'run') startOut(R, r);
     }
     // 같은 걸음에 들어오면 먼저 닿은 순, 그래도 같으면 순번
     crossed.sort((a, b) => a.ft - b.ft || a.r.i - b.r.i);
@@ -370,7 +356,7 @@ function stepRace(R, dt) {
             R.photo = !!sec && L - sec.d < TUNE.photoT * PACE;
         }
         emit(R, { k: 'finish', i: r.i, place: r.place, photo: R.fin === 1 && R.photo ? 1 : 0 });
-        if (r.st === 'run' || r.st === 'limp') startOut(R, r);
+        if (r.st === 'run') startOut(R, r);
     }
     rockStep(R, dt); itemStep(R, dt);
     if (R.fin && R.firstT == null) R.firstT = R.t;

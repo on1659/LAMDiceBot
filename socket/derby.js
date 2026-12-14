@@ -189,7 +189,8 @@ function startDerby(room, gameState, io, ctx) {
     }
     const rankings = sim.rankRunners(players, race.finishOrder).map(r => ({ ...r, gate: players[r.idx].gate, name: animalName(r.creature), pickers: players[r.idx].pickers }));
     const j = judge(rankings, picks, vote.rank);   // 다시 나눈 뒤의 고르기로 판정·기록한다
-    const pl = timing.plan(race);   // 인트로 + 경주(멈춤·느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이
+    // 인트로 + 경주(멈춤·느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이. 결승 앞 느린 화면·사진 판정은 당첨 등수 기준이라 그 값을 같이 넣는다
+    const pl = timing.plan({ ...race, result: { targetRank: j.targetRank } });
 
     mb.phase = 'playing';
     mb.isActive = true;
