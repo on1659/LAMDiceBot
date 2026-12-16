@@ -168,8 +168,7 @@
 .drs-hush.on { opacity: 1; animation: drsBeat 1s ease-in-out infinite; }
 @keyframes drsBeat { 50% { opacity: .75; } }
 .drs-rush { inset: -10%; background: repeating-conic-gradient(from 0deg at 50% 52%, rgba(255, 255, 255, 0) 0deg 5deg, rgba(255, 255, 255, .5) 5deg 5.5deg); -webkit-mask: radial-gradient(circle at 50% 52%, transparent 30%, #000 70%); mask: radial-gradient(circle at 50% 52%, transparent 30%, #000 70%); opacity: 0; transition: opacity .3s; }
-.drs-rush.on { opacity: .45; animation: drsRush .18s steps(2) infinite; }
-@keyframes drsRush { to { transform: rotate(2.5deg) scale(1.02); } }
+.drs-rush.on { opacity: .45; }
 /* 인트로 카드 */
 .drs-intro { left: 0; right: 0; top: 5%; display: flex; justify-content: center; opacity: 0; }
 .drs-intro.on { animation: drsIntro 1.2s ease forwards; }
@@ -346,5 +345,5 @@
     #deguriCanvasBox { aspect-ratio: 16 / 9; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .drs-cut .streak, .drs-rush.on, .drs-hush.on, .drs-gnames .gn.pop, .drs-ff b { animation: none; }
+    .drs-cut .streak, .drs-hush.on, .drs-gnames .gn.pop, .drs-ff b { animation: none; }
 }

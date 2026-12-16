@@ -4,7 +4,11 @@ import * as THREE from 'three';
 
 const {sin, cos, PI} = Math;
 const TAU = 2 * PI;
-export const CADENCE={penguin:1.04,panda:1.02,cat:1.04,ribbonpig:1.18,rabbit:.82,hamster:1.02,raccoon:1.04,hedgehog:1.06,turtle:1.13,pufferfish:.88};
+// Strides per unit of `cycles`. Two legs, the pig and the turtle bounce twice a
+// stride, so they step slower than the gallopers. Far slower than the ground
+// goes by, on purpose: fast steps and a big bounce made viewers queasy (user, 2026-12-16).
+export const CADENCE={penguin:.31,panda:.3,cat:.46,ribbonpig:.35,rabbit:.44,hamster:.3,raccoon:.46,hedgehog:.32,turtle:.34,pufferfish:.4};
+const BOUNCE=.15;   // share of the trunk's full bounce and swing kept in the run
 export const STRIDE=.68;
 const fract = x => x - Math.floor(x);
 const ease = x => x*x*(3-2*x);
@@ -108,7 +112,9 @@ export function makeMotion(model,id,index=0) {
     bone.quaternion.setFromEuler(angle.set(pitch,0,0)).premultiply(inverse);
   }
 
-  return function pose(mode,time,cycles,intensity,load=intensity) {
+  // calm (0..1) scales the trunk's bounce and swing while running; the lean stays.
+  return function pose(mode,time,cycles,intensity,load=intensity,calm=1) {
+    calm*=BOUNCE;
     const effort=THREE.MathUtils.clamp(intensity,0,1);
     const running=mode==='run', ready=mode==='ready', tired=mode==='rest', win=mode==='win';
     const breath=time*(tired ? 8.4 : ready ? 10 : 3.8)+start;
@@ -175,19 +181,19 @@ export function makeMotion(model,id,index=0) {
     let nod=0, tilt=0, look=0, wag=time*5+start, spread=0, pump=0;
     // Hind feet push off, the spine extends, then the front feet catch the landing.
     const hop=rabbit && running ? Math.max(0,(fract(phase)-.29)/.71) : 0;
-    const arc=4*hop*(1-hop);
+    const arc=4*hop*(1-hop)*calm;
     const stretch=arc*(.78+.22*effort);
     // One flight per gallop, two short flights per alternating stride.
     const bound=gallop ? Math.max(0, (.35-sway)/1.35) : 0;
     const air=biped ? Math.max(0,1-((fract(phase*2)-.5)/.31)**2) : 0;
     const spring=hamster?1:penguin?.72:tiny?.78:.85;
-    const rise=biped ? air*spring*(.075+.042*effort) : bound*(.101+.044*effort);
+    const rise=calm*(biped ? air*spring*(.075+.042*effort) : bound*(.101+.044*effort));
     if(hamster){
       brows.visible=ready || (running && load>.4);
-      const extension=running ? (.075*air-.055*(1-pulse))*(.65+.35*effort) : ready ? -.07 : 0;
+      const extension=running ? calm*(.075*air-.055*(1-pulse))*(.65+.35*effort) : ready ? -.07 : 0;
       head.position.copy(neck);
       head.position.z+=extension*.45;
-      head.position.y-=running ? .04*load+.031*air : 0;
+      head.position.y-=running ? .04*load+.031*calm*air : 0;
       head.scale.set(1-extension*.50,1+extension*.35,1+extension*.65);
     }
     if(bunny){
@@ -217,7 +223,7 @@ export function makeMotion(model,id,index=0) {
       }else if(shell){
         // Short diagonal pushes with a small rebound under the shell.
         x=-.016*sway;
-        z=-.003+.037*pulse*drive;
+        z=-.003+.037*calm*pulse*drive;
         pitch=.018+.041*sin(2*a-.55);
         roll=-.052*cos(a+.18);
         yaw=.073*sin(a-.3);
@@ -225,14 +231,14 @@ export function makeMotion(model,id,index=0) {
       }else if(gallop){
         // Hind-foot push tips the chest up, then the shoulders lead down.
         x=.008*sin(a);
-        z=-.021+.044*(1-sway)*.5+rise;
+        z=-.021+.044*calm*(1-sway)*.5+rise;
         pitch=.04-.165*drive*sin(a);
         roll=.034*sin(a-.33);
         yaw=.041*sin(a+.6);
         nod=-.66*pitch+.038*cos(a-.35);
       } else if (pig) {
         x=.012*sway;
-        z=-.005+(.031+.013*effort)*pulse;
+        z=-.005+(.031+.013*effort)*calm*pulse;
         pitch=.038+.044*sin(2*a-.8);
         roll=.057*sway;
         yaw=.056*sin(a);
@@ -241,7 +247,7 @@ export function makeMotion(model,id,index=0) {
         // Fast alternating strides. Keep the flippers open and let the
         // heavier heads counter the forward pitch without losing eye line.
         x=-(penguin?.026:.015)*sway;
-        z=.006+.034*pulse*spring+rise;
+        z=.006+.034*calm*pulse*spring+rise;
         pitch=(hamster?.19:tiny?.112:.135)+.069*spring*cos(2*a-.55);
         roll=(penguin?.094:tiny?.037:.051)*sway;
         yaw=.10*sin(a-.24);
@@ -249,6 +255,7 @@ export function makeMotion(model,id,index=0) {
         pump=-(hamster?.64:penguin?.74:.59)*drive*sin(a-.16);
         nod=-.69*pitch+.045*sin(2*a-.7);
       }
+      x*=calm; pitch*=calm; roll*=calm; yaw*=calm; nod*=calm;
       pitch+=lean;
       nod-=lean*(penguin ? .34 : hamster ? .66 : biped ? .43 : cat ? .62 : .10);
       // Keep the chest clear of the track as the hip rolls forward.

@@ -33,8 +33,8 @@ const V = {
     // 몸 풀기(v7, 장거리 인트로 card 뒤 warm 초 — js/derby-timing.js T.intro.warm): 동물은 문 앞 lineD m 에 서 있다가 한 마리씩(gap 초 간격, 최대 gapMax)
     // outD m 로 걸어 나와(step) 몸을 풀고(act — 깡충·기지개·털기·한 바퀴 중 하나, 동물마다 고정 해시) 돌아서 제 칸으로 뛰어 들어간다(back). close = 문이 닫히는 초
     warm: { lineD: 1.2, outD: 2.8, perf: 1.7, step: 0.4, back: 0.5, turn: 0.3, gapMax: 0.6, close: 0.3 },
-    // 3·2·1 동안 칸 안에서 웅크린다(v7): low = 위아래로 눌리는 비율(발은 땅에 그대로), lean = 앞으로 숙임(rad), shake = 떨림(rad), in = 낮추는 초
-    crouch: { low: 0.13, lean: 0.24, shake: 0.03, in: 0.4 },
+    // 3·2·1 동안 칸 안에서 웅크린다(v7): low = 위아래로 눌리는 비율(발은 땅에 그대로), lean = 앞으로 숙임(rad), in = 낮추는 초
+    crouch: { low: 0.13, lean: 0.24, in: 0.4 },
     burst: { ahead: 5.5, side: 20, y: 0.5, lookY: 0.5, fov: 42, pad: 1, hold: 1.8, pack: 2.4 },
     // 막: 출발 막은 문 앞 startD m, 높이 h. 결승 막은 평소 엷게(faint), 당첨 자리 동물이 결승 nearM m 앞에 오면 진하게
     mem: { startD: 0.3, h: 1.5, faint: 0.3, nearM: 50 },
@@ -78,7 +78,7 @@ const V = {
     // 카메라 움직임(v7, 사용자 "카메라 무빙이 정신없다·멀미 안 나게"): 위치·바라보는 점 모두 임계 감쇠 스프링(w = 고유 진동수 1/초) + 목표 속도 앞먹임,
     // 바라보는 방향은 초당 maxAng° 넘게 안 돈다, 화각은 초당 maxFov° 까지. 새 화면이 지금 자리에서 glideD m·glideA° 안이면 미끄러지고, 멀면 바로 끊는다(cut).
     // minShot = 평소 화면(순환·내 동물)은 이 초보다 짧게 안 바꾼다, 사건 화면 사이가 이보다 짧으면 사건 틀을 그대로 이어 간다
-    cam: { w: 4, vMax: 30, vLp: 10, maxAng: 40, maxFov: 14, glideD: 3.5, glideA: 18, minShot: 3.0, shake: [0.035, 0.025] },
+    cam: { w: 4, vMax: 30, vLp: 10, maxAng: 40, maxFov: 14, glideD: 3.5, glideA: 18, minShot: 3.0 },
     // 평소 화면 높이(약 30~35° 내려다봄 — 무리 간격·순서가 읽히게). side = 바깥 처마 아래 [레인 = 주로 폭 + m, 높이], fov = 무리 폭에 맞춘 범위
     side: { out: 2.2, y: 5.4, lookY: 0.3, pad: 5, fov: [24, 48] },
     // 앞 무리 화면(v7 평소 바탕): 선두에서 span m 안의 동물 최대 maxWho 마리를 사건 화면 틀로
@@ -718,7 +718,7 @@ function groupSpan(n) { const ds = RS.run.filter(r => !r.fin).map(r => r.d).sort
 // ─── 카메라(산삼 camWant·director 그대로) ─────────────────────
 // whoSet = 사건·내 동물 화면에 담을 동물, rock = 바위도 담기(담을 동물이 바뀌면 카메라 스프링이 부드럽게 옮겨 간다)
 // cut = 이번 그림에서 바로 끊는다, auto = 새 화면 — 지금 자리와 가까우면 미끄러지고 멀면 끊는다(camera() 가 정한다)
-const CAM = { shot: 'lineup', who: -1, t: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), cut: true, auto: false, shake: 0, fovOv: 0, ev: null, whoSet: [], rock: false };
+const CAM = { shot: 'lineup', who: -1, t: 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), cut: true, auto: false, fovOv: 0, ev: null, whoSet: [], rock: false };
 // 스프링 상태: p·v = 카메라 자리·속도, l·lv = 바라보는 점·속도, wp·wl = 앞 그림의 목표(목표 속도 tv·tl 을 잰다), dir = 실제 바라보는 방향, fov, off = 경주 화면 밀기(0~1)
 const CS = { p: new THREE.Vector3(), v: new THREE.Vector3(), l: new THREE.Vector3(), lv: new THREE.Vector3(), wp: new THREE.Vector3(), wl: new THREE.Vector3(), tv: new THREE.Vector3(), tl: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), fov: 40, off: 0 };
 let camOff = null;
@@ -892,10 +892,6 @@ function camera(dt, focusW, focusR) {
     else if (bw > 0) { const [ox, oy] = cam.aspect < 1.1 ? V.podium.board.phone : V.podium.board.pc; cam.setViewOffset(w, h, w * ox * bw, h * oy * bw, w, h); }
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
     cam.fov = CS.fov;
-    if (CAM.shake > 0) {   // 부딪힘 흔들림: 작게, 매끈한 사인(그림마다 튀는 난수 흔들림은 멀미가 난다)
-        CAM.shake -= dt; const k = clamp(CAM.shake / 0.3);
-        cam.position.x += Math.sin(clock * 31) * C.shake[0] * k; cam.position.y += Math.sin(clock * 23 + 1) * C.shake[1] * k;
-    }
     cam.updateProjectionMatrix();
     sun.position.set(CS.l.x + 25, 40, CS.l.z + 18); sun.target.position.copy(CS.l);
 }
@@ -1048,7 +1044,7 @@ function react(e, loud) {
         return;
     }
     if (e.k === 'hitItem') {
-        const v = SH.byIdx[e.j]; tv.copy(v.g.position); tv.y = v.top * 0.6; HF.hit(tv.clone(), 2.4); HF.glow(tv.clone(), 1, HC.orange); HF.dust(v.g.position, 1.3); CAM.shake = 0.35; flash(0.35);
+        const v = SH.byIdx[e.j]; tv.copy(v.g.position); tv.y = v.top * 0.6; HF.hit(tv.clone(), 2.4); HF.glow(tv.clone(), 1, HC.orange); HF.dust(v.g.position, 1.3); flash(0.35);
         stamp('데굴데굴!', 'red'); headBadge(e.j, 'throw', '데굴', 'attack'); say(`${nm(e.j)}, 솔방울에 맞고 데굴데굴 굴러갑니다!`); return;
     }
     if (e.k === 'dodge') { stamp('피했다!', 'gold'); headBadge(i, '', '피함', 'guard'); say(`${nm(i)}, 휙 피합니다!`); return; }
@@ -1061,7 +1057,7 @@ function react(e, loud) {
         else if (e.place <= 3 && !tg) say(`${e.place}등은 ${nm(i)}.`);
         if (tg) {   // 당첨 등수로 들어온 동물: 번쩍 + 금빛 터짐 + 큰 도장(사진 판정이면 그 도장)
             const who = R && whoText(R);
-            flash(0.55); CAM.shake = 0.25;
+            flash(0.55);
             if (SH.pl.photo) { SH.photoShown = true; stamp('사진 판정!', 'gold'); }
             else stamp(`${e.place}등 ★당첨`, 'sel');
             say(!who ? `${e.place}등 ${nm(i)}!` : R.pickers.length > 1 ? `${e.place}등 ${nm(i)}! ${esc(who)}님 동점입니다!` : `${e.place}등 ${nm(i)}! ${esc(who)}님 당첨입니다!`);
@@ -1135,12 +1131,12 @@ function groundPts(R) {
     });
 }
 function feetAt(R, k, out) { const f = R.g.position, s = k ? 1 : -1, yaw = R.g.rotation.y; return out.set(f.x + Math.cos(yaw) * 0.12 * s - Math.sin(yaw) * 0.1, f.y + 0.05, f.z - Math.sin(yaw) * 0.12 * s - Math.cos(yaw) * 0.1); }
-function poseRunner(R, r, rt, D, rush) {
+function poseRunner(R, r, rt, D, rush, calm = 1) {
     const o = placeAt(R, r.d, r.lane, r.y);
     resetBody(R);
     const st = r.st, u = r.until < Infinity ? clamp((rt - r.since) / (r.until - r.since)) : 0, el0 = rt - r.since;
     const vn = r.v / PACE * 1.45, intensity = clamp((vn - 2.45) / 2.65), load = clamp(0.19 + 0.77 * clamp((vn - 2.9) / 2.45)) * clamp(vn / 2.25);
-    const runPose = (k = 1) => R.pose('run', rt, (r.d + (rush || 0)) * STRIDE, intensity * k, load * k);
+    const runPose = (k = 1) => R.pose('run', rt, (r.d + (rush || 0)) * STRIDE, intensity * k, load * k, calm);   // calm = 불꽃 질주 동안 몸 들썩임 줄이기
     if (st === 'gate') R.pose('ready', clock + R.i * 0.37, 0, 0);
     else if (st === 'run' || st === 'jump' || st === 'leap') runPose();
     else if (st === 'trip') {   // 앞으로 넘어졌다 일어난다
@@ -1238,7 +1234,7 @@ function gateNames(D) {
     }
 }
 // 출발문 안: 꼼지락(앞뒤로 들썩), 가끔 코가 막에 닿아 작은 물결. wig = 엉덩이·꼬리 흔들기 세기(뒷모습에서 크게)
-// crouch = 0~1, 3·2·1 동안 몸을 낮추고 앞으로 숙인 채 살짝 떤다(v7 — 문이 열리면 튀어 나간다)
+// crouch = 0~1, 3·2·1 동안 몸을 낮추고 앞으로 숙인다(v7 — 문이 열리면 튀어 나간다. 떨림은 멀미가 나서 뺐다, 사용자 2026-12-16)
 function gatePose(R, wig, crouch = 0) {
     const ph = clock * 2.1 + R.i * 1.9, lean = Math.pow(Math.max(0, Math.sin(ph)), 3) * (1 - crouch), Cr = V.crouch;
     placeAt(R, V.gate.stallD + lean * 0.07, R.gate * LW, 0); resetBody(R); R.pose('ready', clock + R.i * 0.37, 0, 0);
@@ -1246,7 +1242,6 @@ function gatePose(R, wig, crouch = 0) {
     if (R.tail) { R.tail.rotation.z += Math.sin(clock * 15 + R.i * 2.1) * 0.55 * wig; R.tail.rotation.y += Math.sin(clock * 11 + R.i) * 0.35 * wig; }
     if (crouch > 0) {   // 발은 땅에 둔 채 위아래로 눌리고(발 높이는 그대로 — 축이 몸 가운데라 그만큼 내린다) 앞으로 숙인다
         const q = Cr.low * crouch; R.piv.scale.set(1 + q * 0.5, 1 - q, 1 + q * 0.5); R.piv.position.y -= R.top * 0.45 * q; R.piv.rotation.x += Cr.lean * crouch;
-        R.piv.rotation.z += Math.sin(clock * 47 + R.i * 2.3) * Cr.shake * crouch; R.piv.position.x += Math.sin(clock * 53 + R.i) * 0.012 * crouch;
     }
     groundFix(R);
     const up = lean > 0.9;
@@ -1297,7 +1292,7 @@ function introTick(D, dt) {
         else { on(hud.hush, true); say('준비를 마쳤습니다…'); }
     }
     if (I.warm && D >= tW && !SH.warmSaid) { SH.warmSaid = true; if (D < tN) say('출발 전에 몸 풀기!'); }
-    if (D >= tC) { const k = Math.floor((D - tC) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); CAM.shake = 0.08; } }
+    if (D >= tC) { const k = Math.floor((D - tC) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
     introBodies(D, want === 'gateRear' ? 1 : 0.35);
     if (crowd) crowd.excite = D > tN ? 0 : 0.25;
     camera(dt, 0, null);
@@ -1311,7 +1306,7 @@ function enterRace(loud) {
     popMembrane(memStart, loud);
     if (loud) {
         camShot('burst', true);
-        flash(0.5); CAM.shake = 0.3; stamp('출발!', 'gold'); say('출발했습니다!');
+        flash(0.5); stamp('출발!', 'gold'); say('출발했습니다!');
         win().setTimeout(() => { if (SH && !SH.fin) on(hud.lbx, false); }, 450);
         const o = {}, o2 = {};
         for (const l of [-1.4, stage.TW + 0.6]) { C.path(SH.start - 0.6, l, o); C.path(SH.start - 0.6, l < 0 ? l + 1 : l - 1, o2); confetti(new THREE.Vector3(o.x, 1.9, o.z), new THREE.Vector3((o2.x - o.x) * 0.55 + o.tx * 0.35, 1, (o2.z - o.z) * 0.55 + o.tz * 0.35)); }
@@ -1385,16 +1380,16 @@ function raceTick(rd, dt) {
     const moved = rt > (SH.lastRt || 0); SH.lastRt = rt;
     runners.forEach(R => {
         const r = RS.run[R.i];
-        const o2 = poseRunner(R, r, rt, rd, F && F.i === R.i ? rush : 0);
+        const fire = SH.fires.find(f => f.i === R.i && rt >= f.t0 && rt < f.t1);
+        const o2 = poseRunner(R, r, rt, rd, F && F.i === R.i ? rush : 0, fire ? 1 - 0.5 * clamp(Math.min(rt - fire.t0, fire.t1 - rt) / 0.2) : 1);
         R.arrow.position.y = R.top + 0.85 + Math.sin(clock * 5.5) * 0.06;
         if ((r.st === 'run' || r.st === 'out') && r.v > 1 && moved) {
             R.pf = (R.pf || 0) + dt * r.v;
             if (R.pf > 0.75 * PACE) { R.pf = 0; const bk = -r.v * 0.35; puff(R.g.position.x, R.g.position.z, 1, SH.course.mud ? 0x6a4a30 : 0xd8b892, SH.course.mud ? 0.9 : 0.6, o2.tx * bk, o2.tz * bk); }
         }
-        const fire = SH.fires.some(f => f.i === R.i && rt >= f.t0 && rt < f.t1);
         const windy = fire || SH.winds.some(w => w.i === R.i && rt >= w.t0 && rt < w.t1) || (r.d > L * (1 - V.spurt) && !r.fin);
         if (windy && (r.st === 'run' || r.st === 'leap') && moved) { R.wf = (R.wf || 0) + dt * V.wind.rate; while (R.wf > 1) { R.wf--; HF.wind(R.g.position, o2.tx, o2.tz, r.v); } }
-        fireFx(R, fire, o2, dt, moved || (F && F.i === R.i));
+        fireFx(R, !!fire, o2, dt, moved || (F && F.i === R.i));
         if (!SH.touched[R.i] && r.d + R.top * 0.32 >= L) finTouch(R, r.d < L + 1.5 && rd - (SH.lastRd || 0) < V.skipFx);
     });
     SH.lastRd = rd;
