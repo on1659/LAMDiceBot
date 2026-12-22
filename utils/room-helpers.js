@@ -193,4 +193,10 @@ function deleteRoom(rooms, roomId) {
     delete rooms[roomId];
 }
 
-module.exports = { generateRoomId, createRoomGameState, deleteRoom };
+// 별명을 객체 키로 쓰는 곳이 많다(picks[name], wallets[name] …). toString·constructor 처럼 모든 객체에 원래 있는 이름은
+// 넣은 적이 없어도 값이 나와 서버가 꺼졌다(2026-12-23) → 방에 들어올 때 막는다.
+function isReservedName(name) {
+    return name in {};
+}
+
+module.exports = { generateRoomId, createRoomGameState, deleteRoom, isReservedName };

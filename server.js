@@ -1,6 +1,7 @@
 const { PORT } = require('./config');
 const express = require('express');
 const http = require('http');
+const path = require('path');
 const socketIo = require('socket.io');
 const rateLimit = require('express-rate-limit');
 const compression = require('compression');
@@ -16,6 +17,12 @@ const { deleteRoom } = require('./utils/room-helpers');
 // Express & HTTP 서버 생성
 const app = express();
 app.set('trust proxy', 1);
+// Railway 에서는 X-Forwarded-For 끝이 손님이 아니라 중간 서버 주소라 req.ip 가 여러 손님에게 같았다 → 접속 제한을 전체가 나눠 썼다(2026-12-23).
+// 손님 주소는 Railway 앞단이 X-Real-IP 로 준다. 로컬에는 이 헤더가 없어 그대로 지나간다.
+app.use((req, res, next) => {
+    if (req.headers['x-real-ip']) req.headers['x-forwarded-for'] = req.headers['x-real-ip'];
+    next();
+});
 const server = http.createServer(app);
 const SOCKET_MAX_BUFFER = 6e6;   // 소켓 최대 버퍼 크기 (bytes)
 const SOCKET_PING_TIMEOUT = 60000;  // 핑 타임아웃 (ms)
@@ -40,8 +47,9 @@ const limiter = rateLimit({
     message: '너무 많은 요청을 보냈습니다. 잠시 후 다시 시도해주세요.',
     standardHeaders: true,
     legacyHeaders: false,
+    // 그림·js·css 같은 파일은 세지 않는다 — 방 하나 들어가는 데 100개가 넘어, 한 사무실(주소 하나)에서 셋만 들어와도 300을 넘긴다.
     // 로컬 개발(localhost)은 레이트리밋 제외 — 모든 탭이 127.0.0.1 한 버킷을 공유해 2탭 테스트가 막히는 문제 회피. 운영(외부 IP)엔 무영향.
-    skip: (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip),
+    skip: (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip) || (!req.path.startsWith('/api/') && path.extname(req.path) !== ''),
 });
 console.log('ℹ️  Rate Limiting 설정 완료:', RATE_WINDOW_MS, 'ms 윈도우,', RATE_MAX, '회/분');
 app.use(limiter);
@@ -54,7 +62,7 @@ app.use(compression());
 app.use(express.json());
 
 // 방 관리 시스템
-const rooms = {};
+const rooms = Object.create(null);   // 클라가 보낸 roomId 로 찾으므로 'constructor' 같은 내장 이름이 걸리지 않게 빈 바탕에서 시작한다
 
 // HTTP 라우트 설정 (io / rooms 를 app에 저장하여 라우트에서 접근 가능)
 app.set('io', io);
@@ -79,6 +87,9 @@ async function startServer() {
         });
         server.listen(PORT, '0.0.0.0', () => resolve());
     });
+
+    // 요청 하나가 낸 오류로 서버가 꺼지면 열려 있는 방이 전부 사라진다 — 기록만 남기고 계속 돈다(처리 안 된 Promise 거절도 여기로 온다)
+    process.on('uncaughtException', (error) => console.error('[처리 안 된 오류]', error));
 
     console.log('=================================');
     console.log(`🎲 주사위 게임 서버 시작!`);

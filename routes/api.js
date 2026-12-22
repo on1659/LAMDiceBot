@@ -23,6 +23,9 @@ const freeShortcodeLimiter = _rateLimit ? _rateLimit({
     max: 15,
     standardHeaders: true,
     legacyHeaders: false,
+    // 실제로 있는 방 코드는 세지 않는다 — 한 사무실에서 여럿이 같은 링크를 누르면 8번째 사람부터 막혔다. 틀린 코드 대입은 그대로 센다.
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (req) => !!resolveShortcode(req.params.shortcode || req.params.code),
     message: { error: 'too_many_requests' }
 }) : (req, res, next) => next();
 
