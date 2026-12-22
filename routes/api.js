@@ -142,7 +142,7 @@ function setupRoutes(app) {
         res.setHeader('Expires', '0');
         res.sendFile(path.join(__dirname, '..', 'balloon-multiplayer.html'));
     });
-    // 데리스(docs/goal/deguri-race-3d.md) — gameType 은 derby, 공개 경로·링크 슬러그는 deris(2026-12-14, 옛 /race 는 301). 실서버에선 방 생성이 막혀 있다(config DEV_GATED_GAMES)
+    // 데리스(docs/goal/deguri-race-3d.md) — gameType 은 derby, 공개 경로·링크 슬러그는 deris(2026-12-14, 옛 /race 는 301)
     app.get('/deris', (req, res) => {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.setHeader('Pragma', 'no-cache');

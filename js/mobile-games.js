@@ -16,13 +16,9 @@ const MOBILE_GAMES = {
   balloon: { // 공개 주소는 /dodong (gameType 은 balloon 그대로)
     name: '둥둥라이더', icon: 'ui-balloon', path: '/dodong',
     nameKey: 'balloonUserName', createKey: 'pendingBalloonRoom', joinKey: 'pendingBalloonJoin'
-  }
-};
-// 데리스(derby)는 아직 실서버에 안 연다 — 로컬·같은 망 개발 서버·테스트 서버(lamtest) 주소에서만 목록에 넣는다.
-// 실서버는 방 생성 자체를 거부한다(config DEV_GATED_GAMES). 공개 주소는 /race
-if (/^(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|lamtest/.test(location.hostname)) {
-  MOBILE_GAMES.derby = {
+  },
+  derby: { // 공개 주소는 /deris (gameType 은 derby 그대로)
     name: '데리스', icon: 'ui-horse', path: '/deris',
     nameKey: 'derbyUserName', createKey: 'pendingDerbyRoom', joinKey: 'pendingDerbyJoin'
-  };
-}
+  }
+};

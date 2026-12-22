@@ -1,10 +1,11 @@
 # goal: deguri-race-3d
 
 ## One-line Goal
-Multiplayer game "데리스" (public path `/deris` (was `/race` until 2026-12-14, now 301), internal gameType `derby`): the SAME race as the reference artifact "산삼 경주 대회" (race length, pacing, tension, camera work, intro, 실황 captions, cut-ins, stamps, item focus-stops, slow-mo, photo finish, podium + LED board), with only the character models swapped to the committed `tools/deguri3d` animals. The server decides the whole race; clients replay it. Playable on the test server (lamtest), hidden on production.
+Multiplayer game "데리스" (public path `/deris` (was `/race` until 2026-12-14, now 301), internal gameType `derby`): the SAME race as the reference artifact "산삼 경주 대회" (race length, pacing, tension, camera work, intro, 실황 captions, cut-ins, stamps, item focus-stops, slow-mo, photo finish, podium + LED board), with only the character models swapped to the committed `tools/deguri3d` animals. The server decides the whole race; clients replay it. Public on production since 2026-12-23 (lobby badge '베타').
 
 ## History
 - **v8 (2026-12-22, see "Re-import from the standalone (v8)") — current.** User: "deguri에서 경마3d 깎은 거 역수입하자. 우리 쪽에 맞게 수정해야 될 건 우리 쪽으로 수정해야 돼." → simulation, timing plan, models, motion and renderer now come from the standalone repo (`/Users/radar/Work/deguri`, commit `6c617c8`); the room-only features are kept on top. Where v3–v7 sections below disagree with v8, v8 wins.
+- **2026-12-23 production release.** `main` got only 데리스 (one commit on top of `main`), not the other unreleased work on `feature/marble-run` (new lobby, PC three-column rooms). On `main` the phone lobby is the older `mobile.html` + `js/mobile-home.js`, so 데리스 has its own tile there; when `feature/marble-run` is merged later, take that branch's lobby files (`js/mobile-games.js` already lists 데리스).
 - v1 (commit e42bcf80) copied the presentation of `tools/deguri3d/race` (model test race): 130 m, 25–35 s, water balloon only, no captions.
 - v2 (2026-12-14, this document): user said v1 "feels like the test app race — run time and 쫄깃한 맛 are wrong. It should be the 산삼 game with only the models replaced. Betting differs by rule, but running direction, start camera work and captions must all be the same." → full port of 산삼's simulation and broadcast presentation.
 
@@ -32,7 +33,7 @@ Multiplayer game "데리스" (public path `/deris` (was `/race` until 2026-12-14
 - Result rule: see "Rules (v3)" (v2 was "last place is 당첨"). Board and podium mark the **target rank** (red row "당첨", red ring), the plate shows "당첨 {name}" / "동점 … · 재경기" / "N등은 고른 사람이 없어요".
 - Runners: 4..6 animals → lane count 6; track width = `1.15 × lanes + 2.4` m (산삼 TW). Name plates = animal name (+ pickers after reveal); skin `base` in 3D.
 - Coins: shared deguri wallet (`WALLET_GAMES`), `deguri.awardRaceCoins` at game end.
-- Gate: `DEV_GATED_GAMES.derby`.
+- Gate: removed on 2026-12-23 (user: "올려줘 실섭에도 넣고 배포해줘"). The lobby label is always visible with the badge '베타', `devFlags.derbyEnabled` is gone, and `js/mobile-games.js` lists it on every host.
 - **Caption exception (user 2026-12-14):** the project normally forbids caption text on game screens (2026-11-24 rule). 데리스 is an explicit exception: 산삼's 실황 captions (with player names), stamp words, skill cut-in names, intro card and LED board are kept.
 
 ## Simulation (`socket/derby-sim.js`, server only)
@@ -292,7 +293,7 @@ Base = the standalone file (camera segments with cuts, new rigs with their own f
 ## Tests (v2, superseded)
 - `AutoTest/derby-determinism-test.js`: same seed ⇒ identical timeline and plan (N=1,2,6,12), species doesn't change results; 30 seeds × N=2/6/12: all finish, unique places, last place = 당첨, lanes in range, first finish 30–65 s, items used, no kick events; prints durations.
 - `AutoTest/qa-derby-flow-test.js`: room/pick/start/reveal identical for bots and a browser tab, no seed, `plan(reveal).totalMs === durationMs`, masking, gameEnd after the full playback, reset/next round.
-- `AutoTest/qa-derby-gate-test.js`: production mode rejects `derby`.
+- `AutoTest/qa-derby-gate-test.js`: production mode creates `derby` rooms and still rejects `pirate` (until 2026-12-23 it checked the opposite).
 - `AutoTest/derby-3d-shots.js` + `AutoTest/derby-3d-preview.html`: scene captures (PC 1280×720, phone 390×844) and fps with 12 runners. (v4: rewritten — 5 runners + 1 bench, target 3, both modes, real-time captures for start/finish, same-scene fps/draw calls, `--video` = 5 s finish mp4.)
 
 ## Must-Preserve
