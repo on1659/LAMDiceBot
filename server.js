@@ -19,6 +19,7 @@ const app = express();
 app.set('trust proxy', 1);
 // Railway 에서는 X-Forwarded-For 끝이 손님이 아니라 중간 서버 주소라 req.ip 가 여러 손님에게 같았다 → 접속 제한을 전체가 나눠 썼다(2026-12-23).
 // 손님 주소는 Railway 앞단이 X-Real-IP 로 준다. 로컬에는 이 헤더가 없어 그대로 지나간다.
+app.get('/api/_my-address', (req, res) => res.json({ real: req.headers['x-real-ip'] || null, forwarded: req.headers['x-forwarded-for'] || null, before: req.ip }));   // 확인용 — 곧 뺀다
 app.use((req, res, next) => {
     if (req.headers['x-real-ip']) req.headers['x-forwarded-for'] = req.headers['x-real-ip'];
     next();
