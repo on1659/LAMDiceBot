@@ -22,6 +22,8 @@
     </script>
     <script src="/js/derby-course.js"></script>
     <script src="/js/derby-timing.js"></script>
+    <script src="/js/derby-highlight.js"></script>
+    <script src="/js/derby-text.js"></script>
 </head>
 <body>
     <div id="box"><div id="stage" class="derby-view"></div></div>
@@ -30,11 +32,14 @@
         var D = window.Derby3D;
         D.init(document.getElementById('stage'));
         window.__derbyPreview = {
-            lineup: function (players, me) { D.setMe(me || ''); return D.showLineup(players); },
+            // 대기 줄 — pick = 내가 고른 동물
+            lineup: function (players, pick) { D.setMyPick(pick || ''); return D.showLineup(players); },
             // atS = 인트로 시작부터 몇 초 지점에서 시작할지
             play: function (payload, atS, me) { D.setMe(me || ''); return D.playReveal(payload, performance.now() - (atS || 0) * 1000); },
-            seek: function (s) { D.seek(s); },
-            debug: function () { return D.debug(); }
+            // 하이라이트 — 장면 길이(초) 목록을 돌려준다
+            highlight: function (payload, me) { D.setMe(me || ''); var hl = window.DerbyHighlight.pick(payload); return D.playHighlight(payload, hl, function () {}).then(function () { return hl.scenes.concat(hl.spot ? [hl.spot] : []).map(function (s) { return s.len; }); }); },
+            debug: function () { return D.debug(); },
+            probe: function () { return D.probe(); }
         };
         window.dispatchEvent(new Event('derby-preview-ready'));
     });

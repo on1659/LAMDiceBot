@@ -125,6 +125,10 @@
 | `balloon_goal` | `assets/sounds/balloon/goal.mp3` | 내 동물 도착 | js/balloon.js onTimelineEvent | ✅ 실제 파일 |
 | `balloon_lose` | `assets/sounds/balloon/lose.mp3` | 결승 순간 | js/balloon.js onFinale | ✅ 실제 파일 |
 | `balloon_bgm` | `assets/sounds/balloon/bgm.mp3` | 경주 중 (루프) | js/balloon.js setBalloonBgm | ✅ 실제 파일 (22초) |
+| `derby_start` · `derby_bgm` · `derby_lose` | `assets/sounds/derby/start·bgm·cheer.mp3` | 출발 4초 전(파일의 4초째가 출발음) · 출발음부터 결승 순간까지(루프 0.35) · 당첨 등수가 들어온 순간 | js/derby.js onStart/onFinale | ✅ 실제 파일 |
+| `derby_goal·item·bonk·soft·stride·boost·skill·swish·fall·boing·quake` | `assets/sounds/derby/*.mp3`(soft = bump-soft) | 경주 중 사건 | js/derby.js EVENT_SOUNDS | ✅ 실제 파일 |
+
+> 데리스 소리 14개는 단독판(deguri `assets/sounds/race`)에서 가져왔다(2026-12-22). 크기·겹침 간격도 단독판 값. 내 동물(고른 사람에 내가 있는 동물) 사건만 0.9, 남의 동물 0.5, 바위 0.7.
 
 
 ### 경주 중 사건·뽑기 소리 (2026-10-20 추가)

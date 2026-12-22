@@ -16,6 +16,16 @@ var REVEAL_SCROLL_RETRY_MS = 500;
 var REPLAY_END_GRACE_MS = 600;
 var HIGHLIGHT_AUTO_MS = 3000;         // 결과 카드가 뜨고 이만큼 뒤 하이라이트 자동 한 번(데구리 Jev 하이라이트와 같은 때)
 var HIGHLIGHT_END_GRACE_MS = 1500;    // 하이라이트 길이 + 이만큼 지나면 끝난 것으로(가려진 탭은 그림이 멈춘다)
+// 소리(단독판 js/deguri-sound.js 와 같은 표·크기). 켜고 끄기·음량은 컨트롤 바(derbySoundEnabled/derbySoundVolume) — 처음엔 꺼져 있다
+var START_SOUND_LEAD_S = 4;           // start.mp3 는 4초째에 "출발" 소리가 난다 — 문이 열리기 이만큼 전에 튼다
+var BGM_VOL = 0.35, WORLD_SOUND_VOL = 0.7, OTHER_SOUND_VOL = 0.5, MY_SOUND_VOL = 0.9;
+var EVENT_SOUND_GAP_MS = 150;         // 같은 소리가 겹쳐 시끄럽지 않게(내 동물 소리는 바로)
+var EVENT_SOUND_GAPS = { derby_soft: 420, derby_stride: 950, derby_skill: 380, derby_fall: 350, derby_quake: 1000, derby_boing: 480, derby_goal: 350 };
+var EVENT_SOUNDS = {                  // 사건: 소리 키(boulder 는 모두의 사건)
+    startRun: 'derby_stride', item: 'derby_item', boost: 'derby_boost', skill: 'derby_skill', jump: 'derby_swish', throw: 'derby_swish', dodge: 'derby_swish',
+    leap: 'derby_boing', hitItem: 'derby_soft', trip: 'derby_soft', stumble: 'derby_soft', bump: 'derby_soft', dizzy: 'derby_fall', knock: 'derby_bonk',
+    boulder: 'derby_quake', finish: 'derby_goal'
+};
 // 선택 버튼 2D 아이콘 — 데구리 동물 시트 서기 줄(js/deguri-render.js CELL·sheetUrl 과 같은 값)
 var SPRITE_CELL = 160;
 var SPRITE_URL = function (id) { return '/assets/deguri/creatures/' + id + '.webp?v=9'; };
@@ -216,6 +226,7 @@ window.addEventListener('DOMContentLoaded', function () {
     if ('documentPictureInPicture' in window) {   // PiP 를 지원하는 데스크톱 브라우저만 [작은 창] 버튼(데구리와 같음)
         var pipBtn = document.getElementById('deguriPipBtn');
         if (pipBtn) pipBtn.hidden = false;
+        if (typeof SoundManager !== 'undefined' && SoundManager.setFocusBypass) SoundManager.setFocusBypass(derbyPipOpen);   // 원래 탭이 가려져도 작은 창으로 보는 중이면 소리
     }
     document.addEventListener('fullscreenchange', syncResultOverlayHost);
     document.addEventListener('webkitfullscreenchange', syncResultOverlayHost);
@@ -225,9 +236,32 @@ window.addEventListener('DOMContentLoaded', function () {
         D.init(view);
         D.setMe(currentUser);
         D.onFinish(function () { /* 결과 카드는 서버 gameEnd 로 연다 */ });
+        D.onStart(function () { if (isDerbyActive) { playDerbySound('derby_start'); setDerbyBgm(true); } }, START_SOUND_LEAD_S);   // 다시 보기는 사건 소리만
+        D.onEvent(playEventSound);
+        D.onFinale(function () { setDerbyBgm(false); playDerbySound('derby_lose'); });   // 당첨 등수가 들어온 순간
         if (derbyState.preview) D.showLineup(derbyState.preview.players);
     });
 });
+
+// ── 소리 ──
+function playDerbySound(key, vol) {
+    if (typeof SoundManager !== 'undefined') SoundManager.playSound(key, ControlBar.getSoundEnabled(), vol);
+}
+function setDerbyBgm(on) {
+    if (typeof SoundManager === 'undefined') return;
+    if (on) SoundManager.playLoop('derby_bgm', ControlBar.getSoundEnabled(), BGM_VOL);
+    else SoundManager.stopLoop('derby_bgm');
+}
+var lastEventSoundAt = {};
+function playEventSound(e) {
+    var key = EVENT_SOUNDS[e.type];
+    if (!key) return;
+    var p = e.i != null && derbyState.reveal ? derbyState.reveal.players[e.i] : null;
+    var mine = !!p && (p.pickers || []).indexOf(currentUser) >= 0, now = performance.now();
+    if (!mine && now - (lastEventSoundAt[key] || 0) < (EVENT_SOUND_GAPS[key] || EVENT_SOUND_GAP_MS)) return;
+    lastEventSoundAt[key] = now;
+    playDerbySound(key, e.type === 'boulder' ? WORLD_SOUND_VOL : mine ? MY_SOUND_VOL : OTHER_SOUND_VOL);
+}
 
 // 비밀번호 모달
 function closePasswordModal() {
@@ -1043,6 +1077,7 @@ socket.on('scheduledStartUpdated', function (data) { setSchedule(data && data.sc
 socket.on('derby:gameEnd', function (data) {
     derbyState.phase = 'finished';
     isDerbyActive = false;
+    setDerbyBgm(false);   // 가려진 탭은 결승 순간(onFinale)이 안 온다
     if (document.body) document.body.classList.remove('race-running');
     localHistory.push({ round: data.round, targetRank: data.targetRank, winners: data.winners, outcome: data.outcome });
     renderHistory(localHistory);
@@ -1056,6 +1091,7 @@ socket.on('derby:gameEnd', function (data) {
 });
 socket.on('derby:gameAborted', function (data) {
     isDerbyActive = false;
+    setDerbyBgm(false);
     derbyState.phase = 'idle';
     stopReplay();
     stopHighlight(true);
@@ -1073,6 +1109,7 @@ socket.on('derby:roundReset', function () {
     derbyState.phase = 'idle';
     derbyState.reveal = null;
     isDerbyActive = false;
+    setDerbyBgm(false);
     if (document.body) document.body.classList.remove('race-running');
     withDerby3D(function (D) { D.stop(); });
     showStage(false);

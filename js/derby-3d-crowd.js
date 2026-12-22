@@ -2,9 +2,9 @@
 // 전부 그림이다: 결과·시간표와 무관. 주사위 눈·룰렛 칸·누가 기뻐할지는 고정 시드 해시를 시계에서 계산한다(안 보일 때 건너뛰어도 이어진다 — 난수 함수 안 씀).
 // 아낌: 무리마다 화면 안(절두체)인지 보고 밖이면 숨기고 자세 계산을 건너뛴다. 멀면 3D 동물 대신 관중석과 같은 낱장(같은 그림 호출)으로 바꾼다. 그림자는 안 드리운다.
 import * as THREE from 'three';
-import { createCharacter } from '/tools/deguri3d/crew/viewer/character.js';
-import { makeMotion } from '/tools/deguri3d/race/motion.js';
-import { canTex } from '/js/derby-3d-world.js?v=4';
+import { createCharacter, freeBody } from './derby-character.js';
+import { makeMotion } from './derby-motion.js';
+import { canTex } from './derby-3d-world.js';
 
 const C = window.DerbyCourse;
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -151,7 +151,6 @@ void main(){vec4 c=texture2D(map,vUv);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,
     function buildGroup(G, gear, fileOf) {
         G.root = new THREE.Group(); G.props = new THREE.Group();
         for (const grp of [G.root, G.props]) { grp.position.copy(G.pos); grp.rotation.y = G.yaw; vroot.add(grp); }
-        G.root.visible = false;
         if (G.kind === 'dice') buildDice(G); else buildWheel(G);
         G.seats.forEach((s, j) => {
             const v = vars[s.vi], R = bodyOf(v.id), actor = createCharacter(fileOf(v.id), R.spec, { hat: gear.hat, bow: gear.bow }, 2);
@@ -162,7 +161,9 @@ void main(){vec4 c=texture2D(map,vUv);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,
             G.root.add(actor.model);
             G.members.push({ model: actor.model, pose: makeMotion(actor.model, v.id, 7 + G.g * 3 + j), y: s.local.y, ph: s.ph });
         });
+        still(G, true);
     }
+    function still(G, on) { G.root.visible = !on; G.root.traverse(o => { o.matrixAutoUpdate = !on; }); }   // 안 보일 때는 행렬 계산도 쉰다(숨기기만 하면 장면마다 뼈까지 다시 계산한다)
     function buildDice(G) {
         const D = VIG.dice;
         const gingham = keep(canTex(128, 128, (g, w, h) => { g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(200,58,44,.55)'; for (let i = 0; i < 8; i += 2) { g.fillRect(i * 16, 0, 16, h); g.fillRect(0, i * 16, w, 16); } }, [3, 2]));
@@ -237,7 +238,7 @@ void main(){vec4 c=texture2D(map,vUv);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,
                 _sp.center.copy(G.center); _sp.radius = VIG.r;
                 const seen = fr.intersectsSphere(_sp), d = cam.position.distanceTo(G.center);
                 const near = seen && !!G.root && d < nearM + (G.near ? VIG.hyst : -VIG.hyst);
-                if (near !== G.near) { G.near = near; G.root.visible = near; impostor(G, !near); }
+                if (near !== G.near) { G.near = near; still(G, !near); impostor(G, !near); }
                 if (!seen) continue;
                 G.seen++; if (near) G.nearN++; G.px = Math.max(G.px, VIG.r / Math.max(0.1, d) / tanH * hpx / 2);
                 const [cheer, ct, busy] = G.kind === 'dice' ? diceTick(G, clock, near) : wheelTick(G, clock);
@@ -256,6 +257,7 @@ void main(){vec4 c=texture2D(map,vUv);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,
             dead = true;
             if (mesh.parent) mesh.parent.remove(mesh); geo.dispose(); base.dispose(); mat.dispose(); tex.dispose();
             scene.remove(vroot); for (const o of own) o.dispose();
+            for (const G of groups) for (const M of G.members) freeBody(M.model);
         }
     };
     return crowd;

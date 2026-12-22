@@ -6,7 +6,7 @@
     const TM = typeof module !== 'undefined' && module.exports ? require('./derby-timing') : root.DerbyTiming;
 
     // 장면 수·길이(초). budget = 경주 장면 길이 합 상한, minSum = 모자라면 장면을 늘려 채우는 하한, spot = 끝 당첨 조명 장면
-    // fin = 당첨 등수가 들어오는 장면: 결승 앞 느린 화면이 시작되기 pre 초 전부터(lead 범위 안), 들어온 뒤 tail 초
+    // fin = 당첨 등수가 들어오는 장면: 결승 다툼 화면이 시작되기 pre 초 전부터(lead 범위 안), 들어온 뒤 tail 초
     const CFG = {
         long: { scenes: [3, 4], budget: 17.0, minSum: 12.2, len: [2.8, 4.8], spot: 3.0, fin: { pre: 0.8, lead: [3.5, 6.0], tail: 1.7 } },
         short: { scenes: [2, 3], budget: 9.4, minSum: 7.6, len: [2.4, 4.0], spot: 2.6, fin: { pre: 0, lead: [4.0, 4.0], tail: 1.4 } },
@@ -32,11 +32,10 @@
         let kT = -1;
         for (let k = 0; k < ev.length; k++) if (ev[k].k === 'finish' && ev[k].place === target) { kT = k; break; }
         const tgtD = kT >= 0 ? D[kT] : pl.raceS;
-        // 결승 앞 느린 화면 시작 = 당첨 순간에서 거꾸로, 화면이 느리게(0.7배 미만) 흐른 데까지
-        const n = pl.race.length - 1;
-        let k = Math.min(n - 1, Math.round(tgtD / H)) - 1;
-        while (k > 0 && pl.race[k + 1] - pl.race[k] < 0.7 * H) k--;
-        const zone = tgtD - Math.max(0, k) * H;
+        // 결승 다툼 화면(pl.tFin, 경주 시각)이 시작된 보이는 시각부터 당첨 순간까지
+        let k = Math.min(pl.race.length - 1, Math.round(tgtD / H));
+        while (k > 0 && pl.race[k] > pl.tFin) k--;
+        const zone = tgtD - k * H;
         const lead = Math.min(cf.fin.lead[1], Math.max(cf.fin.lead[0], zone + cf.fin.pre));
         const finWho = [tIdx];
         if (target > 1) finWho.push(fo[target - 2]);

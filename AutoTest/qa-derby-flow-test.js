@@ -6,7 +6,7 @@
 //     비밀: 다른 소켓의 stateUpdated·getCurrentRoom 에 남의 동물이 없다(고른 사람 이름만) — reveal 전까지 전 구간 감시
 //  모든 판: 고른 동물만 달린다(제 출발 칸), 안 고른 동물은 bench, 순위·당첨 등수는 달린 동물끼리 → 당첨 등수는 늘 누가 고른 동물
 //  B) 장거리 보통 경주: 손님 시작 거부 · reveal 두 봇 동일·시드 없음·재생 길이 = 서버 durationMs · 고른 사람 공개 · 당첨 판정이 순위와 맞음
-//     · 이웃 결승 간격 ≥ 0.35초 · 진행 중 마스킹 · 경주 중 고르기 거부 · gameEnd = reveal 결과 · 브라우저 탭(/race) 같은 reveal·페이지 오류 없음
+//     · 이웃 결승 간격 ≥ FINISH_GAP_MIN · 진행 중 마스킹 · 경주 중 고르기 거부 · gameEnd = reveal 결과 · 브라우저 탭(/race) 같은 reveal·페이지 오류 없음
 //  C) 모두 같은 동물: 시작이 막히지 않음 → 무작위로 다시 나눔(서로 다른 2마리 이상) + 알림 + 단거리(멈춤 없음)
 //  D) 동점 → 자동 준비 + 재경기 예약(≈30초) · 방장이 장거리로 바꿔도 재경기는 단거리 · 안 고른 사람 자동 배정 · 재경기 결과
 const io = require('socket.io-client');
@@ -159,7 +159,7 @@ function checkRunners(rv, lineup, tag) {
     const expWin = Object.keys(R.picks).filter(n => R.picks[n] === tgt.creature);
     check(JSON.stringify(R.winners) === JSON.stringify(expWin) && R.outcome === (expWin.length === 1 ? 'single' : 'tie'), '당첨자 = 그 등수 동물을 고른 사람', R.outcome + ' ' + R.winners.join(','));
     const gaps = a.finishOrder.slice(1).map((i, k) => (a.finT[i] - a.finT[a.finishOrder[k]]) / 1000);
-    check(Math.min(...gaps) >= sim.constants.FINISH_GAP_MIN, '이웃 결승 간격 ≥ 0.35초', gaps.join(','));
+    check(Math.min(...gaps) >= sim.constants.FINISH_GAP_MIN, '이웃 결승 간격 ≥ ' + sim.constants.FINISH_GAP_MIN + '초', gaps.join(','));
     console.log(`INFO: 장거리 ${a.players.length}마리 · 1착 ${(a.firstT / 1000).toFixed(1)}s · 재생 ${(a.durationMs / 1000).toFixed(1)}s · ${R.targetRank}등 당첨 ${R.outcome} ${R.winners.join(',')}`);
     g2.emit('getCurrentRoom', { roomId, userName: G2, deviceId: 'qa-' + G2 });
     const cur = await once(g2, 'currentRoomInfo');
@@ -172,6 +172,9 @@ function checkRunners(rv, lineup, tag) {
     if (page) {
         check(pageReveals.length >= 1 && pageReveals[0] === JSON.stringify(a), '브라우저 탭도 같은 reveal', pageReveals.length);
         check(pageErrors.length === 0, '브라우저 페이지 오류 없음', pageErrors.join(' | '));
+        // 작은 창(PiP)은 스타일을 cssText 로 옮긴다 — 변수 든 font·border 한 줄 뒤에 낱개 속성을 또 적으면 값이 빈칸이 된다(2026-12-23 순위 목록 글자가 겹쳤다)
+        const lost = await page.evaluate(() => { const o = [], w = rs => { for (const x of rs) x.selectorText ? /[a-z-]+:\s*;/.test(x.cssText) && o.push(x.selectorText) : x.cssRules && w(x.cssRules); }; for (const s of document.styleSheets) if (/\/(derby|deguri)\.css/.test(s.href || '')) w(s.cssRules); return o; });
+        check(lost.length === 0, '작은 창으로 옮길 때 값이 사라지는 스타일 없음', lost.join(' | '));
         await page.evaluate(() => window.socket.emit('leaveRoom')).catch(() => null);   // 이후 단계는 봇 넷만
         await wait(800);
         await browser.close(); browser = null;
@@ -199,8 +202,8 @@ function checkRunners(rv, lineup, tag) {
         check(c.result.redistributed && distinct.size >= 2 && [...distinct].every(x => L1.includes(x)), '무작위로 다시 나눔(서로 다른 2마리 이상)', JSON.stringify(c.result.picks));
         check(notices.slice(n0).some(m => /무작위로 다시 나눴어요/.test(m)), '방 알림 "무작위로 다시 나눴어요"');
         const pl = TM.plan(c);
-        check(c.mode === 'short' && pl.focus.length === 0 && pl.cuts.length === 0 && pl.raceS >= 20 && pl.raceS <= 32, '단거리 · 멈춤·컷인 없음 · 경주 20~32초', pl.raceS.toFixed(1) + 's / 전체 ' + (c.durationMs / 1000).toFixed(1) + 's');
-        check(!c.events.some(e => ['item', 'throw', 'boost', 'leap', 'boulder', 'stumble', 'dizzy'].includes(e.k) || (e.k === 'trip' && !e.end)), '단거리 아이템·돌발 없음');
+        check(c.mode === 'short' && pl.cuts.length === 0 && pl.raceS >= 14 && pl.raceS <= 20, '단거리 · 컷인 없음 · 경주 14~20초', pl.raceS.toFixed(1) + 's / 전체 ' + (c.durationMs / 1000).toFixed(1) + 's');
+        check(!c.events.some(e => ['item', 'throw', 'boost', 'leap', 'boulder', 'dizzy', 'bump'].includes(e.k) || (['trip', 'stumble'].includes(e.k) && !e.end)), '단거리 아이템·돌발 없음');
         const winnersOk = c.result.winners.every(w => c.result.picks[w] === c.result.rankings.find(r => r.rank === c.result.targetRank).creature);
         check(winnersOk, '당첨 판정은 다시 나눈 동물 기준');
         const endC = await once(host, 'derby:gameEnd', c.countdownMs + c.durationMs + SLACK_MS);

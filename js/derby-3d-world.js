@@ -8,7 +8,7 @@ const OBANG = [0x2f5fa8, 0xc0392b, 0xe0b02e, 0xf2efe6, 0x2a2a2a];   // 오방색
 const STAND = [{ side: 1, from: 0.04, to: 0.96, rows: 7 }, { side: -1, from: 0.18, to: 0.82, rows: 4 }];
 const SEAT = { gap: 5, depth: 1.5, rise: 0.6, step: 0.66, fill: 0.8 };
 export const PODIUM = { h: [0.75, 0.5, 0.32], w: 1.1, at: 6 };
-const BOARD_TEXT = '데리스';
+const BOARD_TEXT = window.DeguriI18n.t('derby.title');   // 안마당 꽃밭 판 글자(사전)
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function seeded(seed) { return () => ((seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296); }
@@ -52,19 +52,54 @@ export function buildStage(NL) {
     };
     const TW = C.trackW(NL), P = C.P, S = C.S, RA = C.RA, FIN = C.FIN, path = C.path;
 
-    const grassT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#6f9a45'; g.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { g.fillStyle = `hsl(${78 + rnd() * 24},${38 + rnd() * 20}%,${30 + rnd() * 18}%)`; g.fillRect(rnd() * w, rnd() * h, 1.5, 3); } }, [60, 60]);
+    // 땅 색(사용자 2026-12-15 — 우리 게임에 맞게): 2D 경주판 풀밭(assets/marble/stage/meadow-tile 주색 #789848·밝은 #78a848·어두운 #588838)과
+    // 하늘 그림 지평선 크림(sky-far #f8e8a8)·나무 판 밝은 쪽(pieces/start-platform-mid #d89858)에서 뽑았다. 잔 점 대신 큰 부드러운 얼룩.
+    const blot = (g, w, h, n, r0, r1, cols) => {   // 둥근 얼룩을 n 개 — 가장자리에서 넘친 몫은 맞은편에 다시 그려 이음매 없이 되풀이
+        for (let i = 0; i < n; i++) {
+            const x = rnd() * w, y = rnd() * h, r = r0 + rnd() * (r1 - r0), col = cols[i % cols.length];
+            for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) {
+                const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+                gr.addColorStop(0, col); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)'));
+                g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+            }
+        }
+    };
+    const grassT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#7a9c4a'; g.fillRect(0, 0, w, h); blot(g, w, h, 14, 30, 60, ['rgba(124,170,74,0.45)', 'rgba(92,136,58,0.35)']); for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.5 ? '#86ae50' : '#668c3e'; g.fillRect(rnd() * w, rnd() * h, 2, 4); } }, [60, 60]);
     const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: grassT })));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
     // 안쪽 잔디 줄무늬
-    const stripeT = canTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#86b257' : '#77a34b'; g.fillRect(i * 32, 0, 32, h); } }, [3, 1]);
+    const stripeT = canTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#8ab454' : '#7ca44c'; g.fillRect(i * 32, 0, 32, h); } }, [3, 1]);
     const shape = new THREE.Shape(), o = {};
     for (let k = 0; k <= 160; k++) { path(k / 160 * P, -0.9, o); if (k) shape.lineTo(o.x, -o.z); else shape.moveTo(o.x, -o.z); }
     const infield = add(new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({ map: stripeT })));
     infield.rotation.x = -Math.PI / 2; infield.position.y = 0.02; infield.receiveShadow = true;
-    // 흙 주로
-    const dirtT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#b98d5c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 7000; i++) { g.fillStyle = `hsl(30,${30 + rnd() * 15}%,${40 + rnd() * 25}%)`; g.fillRect(rnd() * w, rnd() * h, 2, 2); } });
+    // 흙 주로 — 따뜻한 모래색 바탕에 큰 얼룩 몇 개와 드문 자갈(진흙 판은 derby-3d.js 가 색을 곱해 어둡게 한다). 조명 합이 1 을 넘어서 이보다 밝으면 바닥이 하얗게 떠 눈부시다(사용자 2026-12-23)
+    const dirtT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#c89d69'; g.fillRect(0, 0, w, h); blot(g, w, h, 12, 40, 80, ['rgba(218,184,130,0.55)', 'rgba(178,132,84,0.3)']); for (let i = 0; i < 70; i++) { g.fillStyle = rnd() < 0.5 ? '#b08257' : '#d8bb8c'; g.beginPath(); g.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 1.5, 0, 7); g.fill(); } });
     const dirtMat = new THREE.MeshLambertMaterial({ map: dirtT, side: THREE.DoubleSide });
     add(ribbon(-1, TW, 0.04, dirtMat, 320));
+    // 레인 선(사용자 2026-12-15 — 육상 트랙처럼): 칸 사이·양 끝 모두 끊김 없는 흰 실선. 줄 NL + 1 개를 한 덩어리(그리기 1번),
+    // 줄마다 이웃 조각이 꼭짓점을 같이 쓰고 한 바퀴 끝은 처음 꼭짓점으로 닫아 굽이에서도 틈·겹침이 없다
+    {
+        const pos = [], idx = [], q = {}, n = 640, hw = 0.045;
+        for (let b = 0; b <= NL; b++) {
+            const l = (b - 0.5) * C.LANE_W, base = pos.length / 3;
+            for (let k = 0; k < n; k++) {
+                const u = k / n * P;
+                for (const s of [-hw, hw]) { path(u, l + s, q); pos.push(q.x, 0.05, q.z); }
+                const a = base + k * 2, c = base + (k + 1) % n * 2;
+                idx.push(a, a + 1, c, a + 1, c + 1, c);
+            }
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+        const lines = add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xfbf8f0, side: THREE.DoubleSide })));
+        lines.receiveShadow = true;
+    }
+    // 눈금(사용자 2026-12-21 '속도감이 안 느껴진다'): 레인 선마다 2 m 간격으로 가로지르는 짧은 흰 금 — 땅이 지나가는 게 바로 보이게. 인스턴스 하나 = 그리기 1번
+    {
+        const n = Math.round(P / 2), list = [];
+        for (let k = 0; k < n; k++) for (let b = 0; b <= NL; b++) { path(k / n * P, (b - 0.5) * C.LANE_W, o); list.push([o.x, 0.052, o.z, 1, null, Math.atan2(o.tx, o.tz)]); }
+        inst(new THREE.PlaneGeometry(0.5, 0.13).rotateX(-Math.PI / 2), lam(0xfbf8f0), list).receiveShadow = true;
+    }
     // 난간: 흰 기둥과 가로대
     const postG = new THREE.BoxGeometry(0.12, 1.05, 0.12), railMat = new THREE.MeshLambertMaterial({ color: 0xf8f6ee });
     for (const [l, n] of [[-1.05, Math.round(220 * C.PACE)], [TW + 0.1, Math.round(260 * C.PACE)]]) {

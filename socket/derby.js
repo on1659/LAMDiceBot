@@ -24,7 +24,7 @@ const DERBY_MIN_PLAYERS = IS_LOCAL_DEV ? 1 : 2;   // 로컬 개발 서버에선 
 const HISTORY_MAX = 100;
 const RUNNER_MIN = 4;             // 한 판에 달리는 동물 수 — 경마 HORSE_COUNT_MIN/MAX 와 같은 범위
 const RUNNER_MAX = 6;
-const MODES = ['long', 'short'];  // 방장이 고르는 경주 방식: 장거리(산삼 연출 전부) · 단거리(짧은 코스, 멈춤·느린 화면 없이)
+const MODES = ['long', 'short'];  // 방장이 고르는 경주 방식: 장거리(산삼 연출 전부) · 단거리(짧은 코스, 아이템·기술 없이)
 const DEFAULT_MODE = 'long';
 const REMATCH_MODE = 'short';     // 동점·당첨자 없음 재경기는 늘 단거리
 const REMATCH_AUTO_START_MS = HORSE_REMATCH_AUTO_START_MS;   // 경마와 같은 값(기본 30초, 같은 환경변수)
@@ -189,7 +189,7 @@ function startDerby(room, gameState, io, ctx) {
     }
     const rankings = sim.rankRunners(players, race.finishOrder).map(r => ({ ...r, gate: players[r.idx].gate, name: animalName(r.creature), pickers: players[r.idx].pickers }));
     const j = judge(rankings, picks, vote.rank);   // 다시 나눈 뒤의 고르기로 판정·기록한다
-    // 인트로 + 경주(멈춤·느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이. 결승 앞 느린 화면·사진 판정은 당첨 등수 기준이라 그 값을 같이 넣는다
+    // 인트로 + 경주(큰 기술 컷인의 느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이. 결승 다툼·사진 판정은 당첨 등수 기준이라 그 값을 같이 넣는다
     const pl = timing.plan({ ...race, result: { targetRank: j.targetRank } });
 
     mb.phase = 'playing';

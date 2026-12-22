@@ -4,6 +4,7 @@
 Multiplayer game "데리스" (public path `/deris` (was `/race` until 2026-12-14, now 301), internal gameType `derby`): the SAME race as the reference artifact "산삼 경주 대회" (race length, pacing, tension, camera work, intro, 실황 captions, cut-ins, stamps, item focus-stops, slow-mo, photo finish, podium + LED board), with only the character models swapped to the committed `tools/deguri3d` animals. The server decides the whole race; clients replay it. Playable on the test server (lamtest), hidden on production.
 
 ## History
+- **v8 (2026-12-22, see "Re-import from the standalone (v8)") — current.** User: "deguri에서 경마3d 깎은 거 역수입하자. 우리 쪽에 맞게 수정해야 될 건 우리 쪽으로 수정해야 돼." → simulation, timing plan, models, motion and renderer now come from the standalone repo (`/Users/radar/Work/deguri`, commit `6c617c8`); the room-only features are kept on top. Where v3–v7 sections below disagree with v8, v8 wins.
 - v1 (commit e42bcf80) copied the presentation of `tools/deguri3d/race` (model test race): 130 m, 25–35 s, water balloon only, no captions.
 - v2 (2026-12-14, this document): user said v1 "feels like the test app race — run time and 쫄깃한 맛 are wrong. It should be the 산삼 game with only the models replaced. Betting differs by rule, but running direction, start camera work and captions must all be the same." → full port of 산삼's simulation and broadcast presentation.
 
@@ -217,6 +218,62 @@ Local only (like "경주 다시 보기"), no server/socket change. Not the 데�
 - Not watched by the user yet: fast-forward amount (1.8×) and cue, warm-up choreography and length, crouch, spring stiffness/caps, the phone rank list without names.
 - Phone framing of some events is a little worse than v6 (spring lag after focus push-ins, the left list on a narrow view) — see the phone numbers above.
 - Pebbles can still be hidden for a moment behind an animal in an outer lane (occlusion is not measured by the probe).
+
+## Re-import from the standalone (v8)
+**Source of truth from now on = the standalone repo's `js/derby-*.js` and `assets/derby/`** (`/Users/radar/Work/deguri`, read with `git show main:<path>`). Change shared behaviour there first, then re-import; change only the room parts here.
+
+### File map
+| Here | Standalone | Difference |
+|---|---|---|
+| `socket/derby-sim.js` | `js/derby-sim.js` | UMD wrapper removed (server only). No number differs |
+| `js/derby-timing.js` | same | + `intro.warm` 4.0 s (warm-up choreography), `names` 0.5 s |
+| `js/derby-course.js`, `derby-character.js`, `derby-face.js`, `derby-headwear.js`, `derby-jiggle.js`, `derby-motion.js`, `derby-3d-world.js`, `derby-3d-crowd.js` | same | none |
+| `js/derby-3d.js` | same | room features added (see below) |
+| `js/derby-text.js` | `js/i18n/ko/derby.js` | same `DeguriI18n.t` keys, 단거리 course names, pebble wording, `room` keys |
+| `assets/derby/` | same | none (10 rigs, hat, bow; 2.9 MB). `tools/deguri3d/` is no longer loaded by the game |
+| `assets/sounds/derby/` | `assets/sounds/race/` | 14 sounds, keys `derby_*` in `sound-config.json` |
+
+### What changed for players
+- **엎치락뒤치락**: condition drifts every 3–7 s, the pack pulls back stragglers (rubber band), chaos events hit the leader more often, items/chaos stop at 88 % / 85 %.
+- **Body bumps** (장거리): one body size for every species, bodies never overlap, a bump happens only when two bodies touch. Average 4 per race with 6 animals.
+- **1.5× playback** in both modes; the only slow motion is the big-skill cut-in. Removed: item freeze, spacing slow-mo, final/photo slow-mo, fast-forward (v7).
+- **Finish gap** 0.35 s → 0.12 s (≈ 0.8 m). The renderer draws the nose at `d`, so the order seen at the line is exactly `finishOrder`.
+- Length: 장거리 72–90 s → 47–66 s (race itself 29–46 s), 단거리 33–39 s → 24–27 s.
+- Gate fairness, 6 runners, 4,000 seeds: first place 15.3–18.2 % per gate, last place 15.9–18.2 % (even = 16.7 %; the old sim was 15.6–18.1 %).
+
+### Room rules kept
+Secret pick, rank vote, only picked animals race (bench), tie → 단거리 rematch, same-pick redistribution, highlight, PiP, my-animal framing. Socket contract unchanged.
+
+### Sounds (`js/derby.js`)
+Start signal and BGM begin 4 s before the gates open (`Derby3D.onStart`), BGM stops when the target rank crosses (`onFinale`), event sounds from `onEvent`. My animal 0.9, others 0.5. Replay and highlight play event sounds only. Off by default like every game (control bar).
+
+### Renderer (`js/derby-3d.js`, `css/derby.css`)
+Base = the standalone file (camera segments with cuts, new rigs with their own fall/roll/jump motions, jiggle bones, body-bump reaction, badges, speed feel). Put back on top for the room game:
+- Bench animals sit at their gate without a name tag; gate plates and chips show who picked the animal.
+- My animal: gold name tag + arrow + ring, gold row in the rank list with ▲▼, "목표 N등 · 지금 N위" badge, PC inset (appears when my animal is not clearly on screen, hides after 0.25 s when it is).
+- Left rank list `.drs-chips` with the compact standalone row size; the picture is shifted right by its width (`V.ev.clear`).
+- Intro warm-up (`warmPlan`, `warmPose`) and crouch during 3·2·1, pebbles under trips/stumbles, 단거리, tie/rematch wording, highlight playback, PiP `rehost()`.
+- Dropped from v6/v7: per-viewer `mine` camera shots (never fitted between shared event shots in 14 test races), fast-forward cue, item focus, spring camera, camera shake.
+- Values that differ from the standalone on purpose: 단거리 finish view starts 17 m before the line (30 m showed an empty line for over 1 s), skill badge 7 characters; after everyone has finished the camera follows the 당첨 animal (standalone: first place); PC rank list rows are never below 28 px, so names stay readable in the 720 px room view (`V.ev.clear.row` = the CSS `--row` limits).
+- `onEvent` passes `{type, i, j}`; `onStart(cb, leadS)` fires `leadS` seconds before the gates open (also while waiting before a 단거리 intro), never for late tabs or highlights.
+- Same seed before → after: draw calls PC 280–553 → 60–121, phone 240–501 → 60–109; CPU per frame 1.8–4.1 ms → 0.9–1.2 ms (this Mac, headless with GPU).
+
+### Open (v8)
+- Up to 0.3 s of empty track right before the first animal arrives in the finish view.
+- Fixed here on 2026-12-23, still the same in the standalone (`js/derby-3d.js` — take these over again at the next re-import, or fix the standalone first):
+  - Podium: animals behind the podium (4th and lower, not 당첨) get no name tag or 내 동물 arrow — both sat on the 1st place animal and read as its name. They stand in the gaps between the steps (`V.podium.rest[2]`), not straight behind 1st.
+  - After the finish the view moves on as soon as no animal is left in it (`director`, `onScreen`): empty track after the last animal went from up to 0.67 s to one frame (10 cases, 2–12 animals, PC and phone). Total length is unchanged.
+  - The close view of the 당첨 animal looks 0.4 m higher so 'N등 ★당첨' and the tag clear the top bar.
+  - Name tags sit right above the head (user: "네임태그랑 캐릭터랑 멀리떨어져있음"). `R.top` comes from `dressedBounds`, which includes hats and headwear the animal is not wearing (penguin 1.22 m vs 0.98 m), and the tag centre was 0.42 m above that. Now the tag's bottom edge is `V.tag.y` above `R.crown` (body only) and rises with the head bone when it goes up more than `V.tag.bob` (`tagAt`: podium hop, puffer float). 'N등' plates, item badges, the 내 동물 arrow and the waiting-line names stack on the tag. '당첨 ○○' was pinned 6 % from the top of the screen; it now follows the 당첨 animal's head (`podiumTick`). Gap at 960×600: race 21 → 3 px, podium 52 → 11 px, '당첨 ○○' 67–112 → 14–40 px (all 10 animals, PC and phone).
+  - Too bright (user: "눈부신느낌", "눈아파"): the light sum is about 1.4 with no tone mapping, so the 12-15 floor colour `#d9b07a` clipped to white. Floor `#c89d69` (blotches and pebbles with it), hemisphere light 2.4 → 2.15, sun 2.6 → 2.35: race average luminance 52 → 43 %, pixels with a channel at its maximum 37 → 5 %. The light on the 당첨 animal is about half (`V.podium.glow`, was 0.45 + 0.4).
+  - Finish captions stop at the 당첨 place. With target 1 or 2, '2등은 …' and '3등은 …' replaced 'N등 …! …님 당첨입니다!' after 0.1 s.
+- Not checked: a real phone, the user's ear on the sounds.
+- PiP checked 2026-12-23 in a real Document PiP window (Chromium new headless, 560×350): opens mid-race, 60 fps, nothing runs out of the window, the result card shows inside, closing puts everything back. It found one bug from this re-import: the rank list names were drawn at 16 px over each other, because the PiP window copies styles with `cssText` and Chrome serialises a `font` shorthand with `var()` followed by a separate `font-weight` as empty values. Fixed by writing the weight inside `font` (`css/derby.css` `.drs-chips .tx b`); `qa-derby-flow-test.js` now fails when a rule in `derby.css`/`deguri.css` loses values that way.
+
+### Tests (v8)
+- `derby-determinism-test.js`: + screen crossing order = `finishOrder`, body bumps (touching only, outside the final zone, pushed away, never overlapping for more than 0.1 s), 단거리 race playback 14–20 s.
+- `derby-director-test.js` rewritten for the constant-pace plan: pace is `DIR.pace` except in cut-ins, shots keep `breath` 1 s apart, every event is in a shot / start shots / target battle / badge only.
+- `derby-highlight-test.js`: unchanged and passing; the finish scene now starts from `plan().tFin` (`js/derby-highlight.js`).
 
 ## Dropped from 산삼 (and why)
 - Betting/odds/coins on 출주표, 작전 selection, training, 3-race cup: the room picks one person; no per-player economy in the race.

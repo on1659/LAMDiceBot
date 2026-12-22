@@ -1,9 +1,11 @@
 // 데리스 결정론·길이·결승 간격·규칙 회귀 테스트 (docs/goal/deguri-race-3d.md Tests)
 //  1) 같은 시드 두 번 → 타임라인 JSON 바이트 동일 (N=4,5,6 × 장거리·단거리) / 동물 종류를 바꿔도 같은 결과 / 재생 계획도 동일
 //  2) 100시드 × N=2~6(달리는 = 고른 동물 수) × 장거리·단거리: 전원 결승·순위 중복 없음, 밤송이 사건 없음·바위는 큰 것(r≥0.8), 이웃 결승 간격 ≥ FINISH_GAP_MIN, 레인 범위, 프레임 수,
-//     단거리 = 아이템·돌발 사건 0(결승 앞 넘어지기 end:1 만), 장거리 = 새 아이템·돌발 사건은 95% 앞에서만 시작
+//     화면에서 결승선을 넘는 순서(프레임 d) = finishOrder,
+//     단거리 = 아이템·돌발·몸 부딪힘 0(간격 맞추기 넘어지기·휘청 end:1 만), 장거리 = 새 아이템·돌발 사건은 상수(ITEM_STOP·CHAOS_END) 앞에서만 시작
 //     길이 보고: 경주 재생(raceS)·전체 재생 / 보정 통계(속도만·넘어지기·최소 간격)
-//  3) 규칙(socket/derby.js rules): 투표 룰렛·무효 표·꼴등 기본, 당첨 판정(한 명·동점·아무도 안 고름), 모두 같은 동물 → 무작위 재분배(서로 다른 2마리 이상)
+//  3) 몸 부딪힘(장거리 6마리 40시드): 동물 종류와 무관, 실제로 맞닿은 순간에만, 결승 직전 구간 밖, 밀린 쪽이 반대로 밀린다, 몸이 겹친 채 0.1초를 넘기지 않는다
+//  4) 규칙(socket/derby.js rules): 투표 룰렛·무효 표·꼴등 기본, 당첨 판정(한 명·동점·아무도 안 고름), 모두 같은 동물 → 무작위 재분배(서로 다른 2마리 이상)
 // 사용: node AutoTest/derby-determinism-test.js
 const assert = require('assert');
 const sim = require('../socket/derby-sim');
@@ -11,7 +13,7 @@ const TM = require('../js/derby-timing');
 const C = require('../js/derby-course');
 const { rules } = require('../socket/derby');
 
-const GAP = sim.constants.FINISH_GAP_MIN;
+const { FINISH_GAP_MIN: GAP, ITEM_STOP, CHAOS_END, FINAL_ZONE } = sim.constants;
 const players = (n, creature) => Array.from({ length: n }, (_, i) => ({ idx: i, owner: 'p' + (i + 1), creature: creature || 'hamster' }));
 let fails = 0;
 const check = (label, fn) => { try { fn(); } catch (e) { fails++; console.log(`[${label}] FAIL: ${e.message}`); } };
@@ -34,6 +36,12 @@ console.log(`[determinism] ${fails ? 'FAIL' : 'OK'}`);
 
 // 2) 100시드 × N × 방식
 const f = a => a.toFixed(1) + 's';
+// 화면은 코끝을 프레임 d 에 맞춰 그린다(js/derby-3d.js bodyD) — d 가 결승선을 넘는 순서가 곧 화면 순서
+const crossOrder = (r, n) => {
+    const at = i => { for (let k = 1; k < r.frames.length; k++) { const a = r.frames[k - 1][i * 3] / 100, b = r.frames[k][i * 3] / 100; if (a < r.L && b >= r.L) return k - 1 + (r.L - a) / (b - a); } return Infinity; };
+    const t = Array.from({ length: n }, (_, i) => at(i));
+    return t.map((_, i) => i).sort((a, b) => t[a] - t[b]);
+};
 const st = a => `min ${f(Math.min(...a))} / 평균 ${f(a.reduce((x, y) => x + y, 0) / a.length)} / max ${f(Math.max(...a))}`;
 for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // 달리는 동물 = 고른 동물 종류 수(2~6)
     const races = [], totals = [], firsts = [];
@@ -57,6 +65,7 @@ for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // �
                 const g = (r.finT[r.finishOrder[k]] - r.finT[r.finishOrder[k - 1]]) / 1000;
                 assert.ok(g >= GAP, `${k}·${k + 1}착 간격 ${g}s < ${GAP}s`);
             }
+            assert.deepStrictEqual(crossOrder(r, n), r.finishOrder, '화면에서 넘는 순서와 결과가 다르다');
             assert.strictEqual(r.frames.length, r.simMs / r.sampleMs + 1, '프레임 수');
             assert.strictEqual(r.laneCount, NL);
             for (const fr of r.frames) for (let i = 0; i < n; i++) {
@@ -69,18 +78,18 @@ for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // �
             assert.ok(!r.events.some(e => GONE_KINDS.includes(e.k) || (e.k === 'item' && e.kind === 'trap')), '밤송이 사건이 남아 있다');
             r.events.filter(e => e.k === 'boulder').forEach(e => assert.ok(e.r >= 0.8, '바위 반지름 ' + e.r));
             if (mode === 'short') {
-                const bad = r.events.filter(e => ITEM_KINDS.includes(e.k) || (CHAOS_KINDS.includes(e.k) && !(e.k === 'trip' && e.end)));
+                const bad = r.events.filter(e => ITEM_KINDS.includes(e.k) || e.k === 'bump' || (CHAOS_KINDS.includes(e.k) && !e.end));
                 assert.strictEqual(bad.length, 0, '단거리 아이템·돌발 ' + bad.map(e => e.k).join(','));
-                assert.strictEqual(pl.focus.length + pl.cuts.length, 0, '단거리 멈춤·컷인');
-                assert.ok(pl.raceS >= 20 && pl.raceS <= 32, '단거리 경주 재생 ' + pl.raceS.toFixed(1));
+                assert.strictEqual(pl.cuts.length, 0, '단거리 컷인');
+                assert.ok(pl.raceS >= 14 && pl.raceS <= 20, '단거리 경주 재생 ' + pl.raceS.toFixed(1));
             } else {
                 assert.ok(r.firstT >= 30000 && r.firstT <= 65000, '1착 시각 ' + r.firstT);
-                // 새 아이템(꺼내기·훌쩍)·돌발 사건 시작은 95% 앞에서 — 그 시각 주자(바위는 선두) 거리로 본다
+                // 새 아이템(꺼내기·훌쩍)·돌발 사건 시작은 상수 비율 앞에서 — 그 시각 주자(바위는 선두) 거리로 본다
                 const startKinds = ['item', 'leap', 'trip', 'stumble', 'dizzy', 'boulder'];
                 r.events.filter(e => startKinds.includes(e.k) && !e.end).forEach(e => {
                     const fr = r.frames[Math.min(r.frames.length - 1, Math.floor(e.t / r.sampleMs))];
                     const d = e.k === 'boulder' ? Math.max(...Array.from({ length: n }, (_, i) => fr[i * 3])) / 100 : fr[e.i * 3] / 100;
-                    assert.ok(d <= L * 0.95 + 1, `${e.k} 이 ${(d / L * 100).toFixed(1)}% 에서 시작`);
+                    assert.ok(d <= L * Math.max(ITEM_STOP, CHAOS_END) + 1, `${e.k} 이 ${(d / L * 100).toFixed(1)}% 에서 시작`);
                 });
             }
         });
@@ -89,7 +98,40 @@ for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // �
     console.log(`         보정 없음 ${natural}/100 · 속도만 ${speed}/100 · 넘어지기 ${tripRaces}/100(${trip}마리) · 최소 간격 ${minGap.toFixed(3)}s · 아이템 쓴 판 ${itemRaces}/100`);
 }
 
-// 3) 규칙
+// 3) 몸 부딪힘 — 계산의 옆자리가 곧 화면의 옆자리(굽이까지 같은 자리로 잰다)
+check('몸 부딪힘', () => {
+    const W = 0.86, LEN = 1.05, N = 6, counts = [], shove = [], bad = [];
+    const state = (r, i, ms) => { let c = 0; for (const x of r.states[i]) { if (x[0] > ms) break; c = x[1]; } return TM.ST[c]; };
+    for (let seed = 1; seed <= 40; seed++) {
+        const r = sim.simulate(players(N), seed, 'long'), start = C.startOf(C.COURSES[r.course]), held = {};
+        // k 번째 기록에서 두 몸이 옆으로 겹친 m(닿으면 0 안팎, 떨어져 있으면 -)
+        const deep = (k, i, j) => {
+            const fr = r.frames[k], a = C.path(start + fr[i * 3] / 100, fr[i * 3 + 1] / 100, {}), b = C.path(start + fr[j * 3] / 100, fr[j * 3 + 1] / 100, {}), x = (b.x - a.x) * a.tx + (b.z - a.z) * a.tz;
+            return Math.abs(x) >= LEN ? -9 : W * Math.sqrt(1 - x * x / (LEN * LEN)) - Math.abs(fr[i * 3 + 1] - fr[j * 3 + 1]) / 100;
+        };
+        const bumps = r.events.filter(e => e.k === 'bump'); counts.push(bumps.length);
+        for (const e of bumps) {
+            const k = e.t / r.sampleMs, at = r.frames[k], after = r.frames[k + 6];
+            assert.ok(Number.isInteger(k), '기록하는 걸음에 부딪힌다');
+            assert.ok(Math.max(at[e.i * 3], at[e.j * 3]) / 100 <= r.L * (1 - FINAL_ZONE.long) + 0.01, '결승 직전 구간에서 부딪힘');
+            assert.ok(deep(k, e.i, e.j) >= -0.05, `떨어진 채 부딪힘 ${seed}/${e.t}`);
+            shove.push((after[e.i * 3 + 1] - at[e.i * 3 + 1]) * e.s / 100);
+        }
+        for (let k = 0; k < r.frames.length; k++) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+            const fr = r.frames[k], key = i + '-' + j;
+            const on = fr[i * 3] > 0 && Math.abs(fr[i * 3] - fr[j * 3]) < 130 && deep(k, i, j) > 0.15 && !/jump|leap/.test(state(r, i, k * 100) + state(r, j, k * 100));
+            held[key] = on ? (held[key] || 0) + 1 : 0;
+            if (held[key] === 2) bad.push(`${seed}/${k * 100}/${key}`);
+        }
+    }
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+    console.log(`  몸 부딪힘: 한 판 평균 ${avg(counts).toFixed(1)}번(최대 ${Math.max(...counts)}) · 밀린 거리 평균 ${avg(shove).toFixed(2)}m`);
+    assert.deepStrictEqual(bad, [], '몸이 겹친 채 지나감');
+    assert.ok(avg(counts) > 1, '부딪힘이 거의 없다');
+    assert.ok(avg(shove) > 0.4 && avg(shove) < 0.9, '밀린 거리 ' + avg(shove));
+});
+
+// 4) 규칙
 check('투표 룰렛', () => {
     const none = rules.decideTargetRank({}, 3);
     assert.strictEqual(none.rank, null); assert.ok(/투표하지 않아/.test(none.reason));
