@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- 데리스 3D 화면 미리보기(개발용) — 방 없이 js/derby-3d.js 를 돌린다. 타임라인은 바깥에서 넣는다(실제 서버 계산 socket/derby-sim.js 결과).
+     AutoTest/derby-3d-shots.js 가 playwright 로 이 파일을 서버 주소 아래에 띄우고 window.__derbyPreview.play(payload, 초) 로 재생한다. -->
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>데리스 3D 미리보기</title>
+    <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/derby.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic:wght@800&display=swap">
+    <style>
+        html, body { margin: 0; height: 100%; background: var(--bg-primary); }
+        #box { position: relative; width: 100vw; aspect-ratio: 16 / 10; max-height: 100vh; overflow: hidden; }
+        @media (max-width: 760px) { #box { aspect-ratio: 4 / 5; } }
+    </style>
+    <script type="importmap">
+    { "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    } }
+    </script>
+    <script src="/js/derby-course.js"></script>
+    <script src="/js/derby-timing.js"></script>
+    <script src="/js/derby-highlight.js"></script>
+    <script src="/js/derby-text.js"></script>
+</head>
+<body>
+    <div id="box"><div id="stage" class="derby-view"></div></div>
+    <script>
+    window.addEventListener('derby3d-ready', function () {
+        var D = window.Derby3D;
+        D.init(document.getElementById('stage'));
+        window.__derbyPreview = {
+            // 대기 줄 — pick = 내가 고른 동물
+            lineup: function (players, pick) { D.setMyPick(pick || ''); return D.showLineup(players); },
+            // atS = 인트로 시작부터 몇 초 지점에서 시작할지
+            play: function (payload, atS, me) { D.setMe(me || ''); return D.playReveal(payload, performance.now() - (atS || 0) * 1000); },
+            // 하이라이트 — 장면 길이(초) 목록을 돌려준다
+            highlight: function (payload, me) { D.setMe(me || ''); var hl = window.DerbyHighlight.pick(payload); return D.playHighlight(payload, hl, function () {}).then(function () { return hl.scenes.concat(hl.spot ? [hl.spot] : []).map(function (s) { return s.len; }); }); },
+            debug: function () { return D.debug(); },
+            probe: function () { return D.probe(); }
+        };
+        window.dispatchEvent(new Event('derby-preview-ready'));
+    });
+    </script>
+    <script type="module" src="/js/derby-3d.js"></script>
+</body>
+</html>

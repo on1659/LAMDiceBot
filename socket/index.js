@@ -11,6 +11,7 @@ const registerSpinArenaHandlers = require('./spin-arena');
 const registerPirateHandlers = require('./pirate');
 const registerDeguriHandlers = require('./deguri');
 const registerBalloonHandlers = require('./balloon');
+const registerDerbyHandlers = require('./derby');
 const registerFreeHandlers = require('./free');
 const registerChatHandlers = require('./chat');
 const registerBoardHandlers = require('./board');
@@ -214,6 +215,7 @@ function setupSocketHandlers(io, rooms) {
         registerPirateHandlers(socket, io, ctx);
         registerDeguriHandlers(socket, io, ctx);
         registerBalloonHandlers(socket, io, ctx);
+        registerDerbyHandlers(socket, io, ctx);
         registerFreeHandlers(socket, io, ctx);
         registerChatHandlers(socket, io, ctx);
         registerBoardHandlers(socket, io, ctx);

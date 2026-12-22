@@ -671,6 +671,12 @@ module.exports = (socket, io, ctx) => {
                             if (bl.phase !== 'playing') io.to(roomId).emit('balloon:rankVotesUpdated', { votes: { ...bl.rankVotes } });
                         }
                     }
+                    // 데리스: 끊긴 사용자의 동물 선택·투표 정리 — leaveRoom(socket/rooms.js)과 짝(C-19). 고르기는 비밀이라 내용 없이 알린다
+                    if (gameState.derby && ((gameState.derby.picks && gameState.derby.picks[userName] !== undefined) || (gameState.derby.votes && gameState.derby.votes[userName] !== undefined))) {
+                        delete gameState.derby.picks[userName];
+                        if (gameState.derby.votes) delete gameState.derby.votes[userName];
+                        if (gameState.derby.phase !== 'playing') io.to(roomId).emit('derby:stateUpdated', { refresh: true });
+                    }
 
                     // 광고 코스메틱(transient): 진짜 disconnect로 떠난 socket의 ad-장착 정리.
                     // leaveRoom(rooms.js)에만 있던 정리를 실제 이탈 대다수 경로(탭 닫기/네트워크 끊김)에도 추가.

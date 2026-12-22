@@ -161,6 +161,23 @@ function createRoomGameState() {
             revealTimeout: null,
             endTimeout: null
         },
+        derby: {                    // 데리스(socket/derby.js, docs/goal/deguri-race-3d.md)
+            phase: 'idle',          // idle | playing | finished
+            picks: {},              // server-only: { userName: creatureId } — 출발 전까지 비밀(본인에게만), 출전 동물 중 하나
+            votes: {},              // { userName: N } — "N등 당첨" 투표(공개)
+            lineup: null,           // 이번 판 출전 동물 4~6마리(socket/derby.js ensureLineup)
+            mode: 'long',           // 방장이 고르는 경주 방식 long | short
+            rematch: false,         // 다음 판이 재경기(늘 단거리)
+            participants: [],
+            timeline: null,         // server-only: reveal 페이로드(재진입 마스킹 대상)
+            result: null,           // server-only
+            seed: 0,                // server-only
+            startedAt: 0,           // reveal 보낸 시각(늦게 온 사람에게 경과 시간만 알린다)
+            round: 0,
+            history: [],
+            isActive: false,
+            endTimeout: null
+        },
     };
 }
 
