@@ -1,4 +1,4 @@
-const { generateRoomId, createRoomGameState, deleteRoom } = require('../utils/room-helpers');
+const { generateRoomId, createRoomGameState, deleteRoom, isReservedName } = require('../utils/room-helpers');
 const { issueShortcode } = require('../utils/shortcode');
 const { weightedShuffleVehicles } = require('../utils/vehicle-helpers');
 const { formatWallClock } = require('./scheduled-start');
@@ -201,10 +201,15 @@ module.exports = (socket, io, ctx) => {
     socket.on('createRoom', async (data) => {
         if (!checkRateLimit()) return;
 
-        const { userName, roomName, isPrivate, password, gameType, expiryHours, blockIPPerUser, turboAnimation, serverId, serverName } = data;
+        const { userName, roomName, isPrivate, password, gameType, expiryHours, blockIPPerUser, turboAnimation, serverId, serverName } = data || {};
 
         if (!userName || typeof userName !== 'string' || userName.trim().length === 0) {
             socket.emit('roomError', '올바른 호스트 이름을 입력해주세요!');
+            return;
+        }
+
+        if (isReservedName(userName.trim())) {
+            socket.emit('roomError', '사용할 수 없는 이름이에요. 다른 이름을 입력해주세요!');
             return;
         }
 
@@ -644,10 +649,15 @@ module.exports = (socket, io, ctx) => {
     socket.on('joinRoom', async (data) => {
         if (!checkRateLimit()) return;
 
-        const { roomId, userName, isHost, password, deviceId } = data;
+        const { roomId, userName, isHost, password, deviceId } = data || {};
 
         if (!roomId || !userName || typeof userName !== 'string' || userName.trim().length === 0) {
             socket.emit('roomError', '올바른 정보를 입력해주세요!');
+            return;
+        }
+
+        if (isReservedName(userName.trim())) {
+            socket.emit('roomError', '사용할 수 없는 이름이에요. 다른 이름을 입력해주세요!');
             return;
         }
 

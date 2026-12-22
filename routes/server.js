@@ -25,6 +25,8 @@ if (rateLimit) {
     const serverApiLimiter = rateLimit({
         windowMs: 15 * 60 * 1000,
         max: 100,
+        // 이 라우터는 /api 전체를 거친다 — 페이지를 열 때마다 저절로 부르는 것까지 세면 한 사무실에서 금방 100을 넘긴다
+        skip: (req) => /^\/(emoji-config|taglines|ad-impression|free\/resolve\/)/.test(req.path),
         message: { error: 'Too many requests' }
     });
     router.use(serverApiLimiter);

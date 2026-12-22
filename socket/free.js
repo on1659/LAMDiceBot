@@ -3,7 +3,7 @@
 // - 빈 방을 만들어두고 클라가 joinRoom emit으로 들어오면 isEmptyRoom 가드가
 //   첫 입장자를 자동 호스트로 설정 (socket/rooms.js:585)
 
-const { generateRoomId, createRoomGameState } = require('../utils/room-helpers');
+const { generateRoomId, createRoomGameState, isReservedName } = require('../utils/room-helpers');
 const { issueShortcode } = require('../utils/shortcode');
 const { recordVisitor } = require('../db/stats');
 const { DEV_GAMES_ENABLED, DEV_GATED_GAMES } = require('../config');
@@ -87,6 +87,7 @@ module.exports = (socket, io, ctx) => {
         }
 
         const trimmedName = userName.trim().slice(0, 8);
+        if (isReservedName(trimmedName)) return safeAck({ error: 'invalid_name' });
         const roomId = generateRoomId();
 
         let shortcode;
