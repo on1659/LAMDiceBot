@@ -107,8 +107,11 @@ function settlePicks(participants, chosen, lineup) {
 }
 
 // 등수 투표 → 당첨 등수(경마 startHorse 와 같은 규칙). 표가 고른 동물 수보다 크면 그 표만 무효. 유효 표가 없으면 rank null(= 고른 동물 중 꼴등)
-function decideTargetRank(votes, pickedCount) {
-    const all = Object.values(votes || {});
+// 출전 동물 수(lineupCount)와 같은 표는 화면의 '꼴등' 단추다 — 안 고른 동물은 안 달리므로 고른 동물 중 꼴등으로 센다
+function decideTargetRank(votes, pickedCount, lineupCount) {
+    const raw = Object.values(votes || {}), votedLast = raw.includes(lineupCount);
+    const all = raw.map(r => r === lineupCount ? pickedCount : r);
+    const label = r => votedLast && r === pickedCount ? `꼴등(${r}등)` : `${r}등`;
     const valid = all.filter(r => Number.isInteger(r) && r >= 1 && r <= pickedCount);
     let rank = null, segments = null, reason;
     if (valid.length) {
@@ -120,8 +123,8 @@ function decideTargetRank(votes, pickedCount) {
     }
     if (!all.length) reason = '아무도 투표하지 않아 고른 동물 중 꼴등이 당첨이에요';
     else if (!valid.length) reason = `고른 동물이 ${pickedCount}마리뿐이라 ${pickedCount + 1}등 이상 표는 무효예요 — 고른 동물 중 꼴등이 당첨이에요`;
-    else if (segments.length === 1) reason = `투표가 ${rank}등에만 몰려 ${rank}등 당첨 확정`;
-    else reason = `룰렛 추첨 결과 ${rank}등 당첨`;
+    else if (segments.length === 1) reason = `투표가 ${label(rank)}에만 몰려 ${rank}등 당첨 확정`;
+    else reason = `룰렛 추첨 결과 ${label(rank)} 당첨`;
     return { rank, segments, reason };
 }
 
@@ -162,7 +165,7 @@ function startDerby(room, gameState, io, ctx) {
     const pickedCount = new Set(Object.values(picks)).size;
     const votes = {};
     participants.forEach(n => { if (mb.votes && mb.votes[n] != null) votes[n] = mb.votes[n]; });
-    const vote = decideTargetRank(votes, pickedCount);
+    const vote = decideTargetRank(votes, pickedCount, lineup.length);
     const wasRematch = !!mb.rematch;
     const mode = wasRematch ? REMATCH_MODE : (MODES.includes(mb.mode) ? mb.mode : DEFAULT_MODE);
     mb.rematch = false;
@@ -202,6 +205,7 @@ function startDerby(room, gameState, io, ctx) {
         rankings, picks: { ...picks }, rematch: wasRematch, redistributed, autoPicked: auto
     };
     const payload = {
+        round: mb.round + 1,                          // 이 판이 끝날 때 gameEnd.round 와 같다
         countdownMs: COUNTDOWN_MS,
         durationMs: pl.totalMs,                       // 재생 시작부터 단상·전광판까지
         introMs: Math.round(pl.introS * 1000), raceMs: Math.round(pl.raceS * 1000), podiumMs: Math.round((pl.dipS + pl.podiumS) * 1000),
@@ -250,17 +254,18 @@ function endGame(room, gameState, io, ctx) {
     const autoReady = (result.autoReady || []).filter(n => gameState.users.some(u => u.name === n));
     const rematchAt = autoReady.length >= 2 ? Date.now() + REMATCH_AUTO_START_MS : null;
 
-    io.to(room.roomId).emit('derby:gameEnd', {
+    mb.lastEnd = {   // gameEnd 를 놓친 화면에는 requestState 로 다시 준다
         targetRank: result.targetRank, reason: result.reason, winners: result.winners, outcome: result.outcome, autoReady,
         rankings, round: mb.round, rematchAt, rematchMs: rematchAt ? REMATCH_AUTO_START_MS : 0
-    });
+    };
+    io.to(room.roomId).emit('derby:gameEnd', mb.lastEnd);
     deguri.awardRaceCoins(io, room, gameState, mb);   // 한 판 참여 코인 — 데구리와 같은 지갑·같은 액수
 
     // 결과 알림(채팅). 이름이 문구에 들어가므로 roomNotice(isHtml 없음)
     const target = rankings.find(r => r.rank === result.targetRank);
     const tName = target ? target.name : '';
     if (result.outcome === 'single') scheduled.roomNotice(io, room, gameState, `${result.winners[0]}님이 고른 ${tName}${josa(tName, '이', '가')} ${result.targetRank}등! ${result.winners[0]}님 당첨이에요.`);
-    else if (result.outcome === 'tie') scheduled.roomNotice(io, room, gameState, `동점! ${result.winners.join(', ')}님이 고른 ${tName}${josa(tName, '이', '가')} ${result.targetRank}등이에요. 한 판 더 하시라고 자동 준비해 드렸어요.`);
+    else if (result.outcome === 'tie') scheduled.roomNotice(io, room, gameState, `동점! ${result.winners.join(', ')}님이 고른 ${tName}${josa(tName, '이', '가')} ${result.targetRank}등이에요. ${rematchAt ? '한 판 더 하시라고 자동 준비해 드렸어요.' : '동점자가 나가서 재경기는 없어요.'}`);
     else scheduled.roomNotice(io, room, gameState, '당첨자가 없습니다.');   // 지킴 줄 — 달린 동물은 모두 누가 골랐다
 
     recordGamePlay('derby', dbPlayers.length, room.serverId || null);
@@ -403,6 +408,13 @@ module.exports = (socket, io, ctx) => {
         ctx.updateRoomsList();
     });
 
+    // 방장이 재경기 예약을 취소하면(예약은 socket/shared.js 가 먼저 푼다) 다음 판은 재경기가 아니다
+    socket.on('cancelScheduledStart', () => {
+        if (!ctx.checkRateLimit()) return;
+        const c = context();
+        if (c && !c.gameState.scheduledStartAt) c.mb.rematch = false;
+    });
+
     // 입장/재입장 시 상태 요청 — 요청 소켓에만 응답. 경주 중이면 phase:'playing' + 경과 시간만(타임라인·결과는 안 보낸다 — 클라는 '진행 중' 화면)
     socket.on('derby:requestState', () => {
         if (!ctx.checkRateLimit()) return;
@@ -410,6 +422,7 @@ module.exports = (socket, io, ctx) => {
         if (!c) return;
         const st = { ...stateFor(c.gameState, c.user && c.user.name), myEquip: c.user ? deguri.equippedIds(c.gameState.deguri, c.user.name) : {} };
         if (c.mb.phase === 'playing' && c.mb.startedAt) st.elapsedMs = Date.now() - c.mb.startedAt;
+        if (c.mb.phase === 'finished') st.gameEnd = c.mb.lastEnd;   // 끊긴 사이 gameEnd 를 놓쳐 아직 '경주 중'인 화면용
         if (c.gameState.scheduledStartAt) st.scheduledStartAt = c.gameState.scheduledStartAt;
         socket.emit('derby:stateUpdated', st);
     });
@@ -428,7 +441,11 @@ module.exports = (socket, io, ctx) => {
 };
 
 // 예약 발화(socket/scheduled-start.js)와 테스트용
-module.exports.canStart = canStartDerby;
+module.exports.canStart = (room, gameState, opts) => {
+    const reason = canStartDerby(room, gameState, opts);
+    if (reason && gameState.derby) gameState.derby.rematch = false;   // 발화 거절 — 예약은 이미 풀렸으니 다음 판은 재경기가 아니다
+    return reason;
+};
 module.exports.start = startDerby;
 module.exports.COUNTDOWN_MS = COUNTDOWN_MS;
 module.exports.RESULT_HOLD_MS = RESULT_HOLD_MS;

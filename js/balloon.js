@@ -1266,7 +1266,7 @@ socket.on('readyUsersUpdated', function (rUsers) {
 // ============================================
 // 소켓 이벤트 — 풍선 타기 전용
 // ============================================
-socket.on('balloon:error', function (message) { showCustomAlert(typeof message === 'string' ? message : '오류가 발생했습니다.', 'error'); });
+socket.on('balloon:error', function (message) { showCustomAlert(typeof message === 'string' ? escapeHtml(message) : '오류가 발생했습니다.', 'error'); });
 
 // 캔버스에 대기 화면을 그릴 때 — 대기 단계이거나, 이 화면에 본 판이 없을 때
 function showsIdleCanvas() { return (balloonState.phase === 'idle' && !isBalloonActive) || !balloonState.reveal; }
