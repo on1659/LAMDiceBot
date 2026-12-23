@@ -70,6 +70,8 @@
 .drs-chips .hp i { display: block; height: 100%; background: linear-gradient(90deg, #d8b13a, var(--dr-hov)); transition: width .2s; }
 .drs-chips .chip.me { background: rgba(70, 52, 8, .92); box-shadow: inset 0 0 0 .18cqw var(--dr-gold); z-index: 1; }
 .drs-chips .chip.me .tx b { color: var(--dr-gold); }
+.drs-chips .chip.me .tx em { font-style: normal; margin-right: .3em; padding: 0 .28em; border-radius: .25em; background: var(--dr-gold); color: var(--dr-ink); }
+.drs-chips .chip.me .tx small { color: var(--dr-paper); }
 .drs-chips .chip.out .face { filter: grayscale(.6) brightness(.8); }
 .drs-chips .chip.tg .face { border-color: var(--dr-seal); box-shadow: 0 0 0 .2cqw var(--dr-white), 0 0 1cqw var(--dr-seal); }
 /* 당첨 등수 칸: 줄 테두리 + 오른쪽 바깥 'N등 당첨' 딱지가 늘 그 자리에(동물이 들어오고 나간다) */
@@ -96,6 +98,7 @@
 .drs-my { left: 2.4cqw; top: 6cqw; display: flex; align-items: center; gap: .6cqw; padding: .35cqw .8cqw; border-radius: 99px; background: rgba(42, 31, 20, .86); border: 2px solid rgba(239, 227, 198, .5); font: 1.5cqw/1 'Black Han Sans', sans-serif; color: var(--dr-paper); white-space: nowrap; opacity: 0; transition: opacity .4s; }
 .drs-my.on { opacity: 1; }
 .drs-my .plate { width: 2cqw; height: 2cqw; border-radius: 50%; font-size: 1.2cqw; font-style: normal; }
+.drs-my b { font-weight: 400; color: var(--dr-gold); }
 .drs-my em { font-style: normal; opacity: .6; }
 .drs-my.hit { border-color: var(--dr-seal); background: rgba(120, 24, 16, .9); }
 .drs-my.hit .now { color: var(--dr-hov); }
@@ -282,7 +285,9 @@
 .derby-mode-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .derby-result-outcome { margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--text-primary); text-align: center; line-height: 1.4; word-break: keep-all; }
 .derby-result-reason { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
-.derby-result-pickers { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--text-secondary); }
+.derby-result-pickers { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; font-size: 12px; color: var(--text-secondary); }   /* 고른 사람은 줄여 쓰지 않고 줄을 바꿔 모두 보인다 */
+.deguri-result-ranks li > b { flex: 0 0 auto; }   /* 이름이 길어져도 동물 이름은 안 줄인다 */
+.deguri-result-ranks li .derby-result-me { font-size: inherit; color: var(--derby-600); }
 /* 모두 같은 동물 → 무작위로 다시 나눔 안내(경주 화면 위, 잠깐) */
 .derby-redist { position: absolute; left: 50%; top: 18%; z-index: 4; transform: translate(-50%, -10px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 18px; border-radius: 12px; background: rgba(var(--shadow-rgb), 0.78); color: var(--text-on-accent); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90%; }
 .derby-redist.on { opacity: 1; transform: translate(-50%, 0); }

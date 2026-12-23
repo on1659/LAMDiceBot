@@ -70,6 +70,7 @@ const V = {
     // hero = 확정 뒤 당첨 동물 가까이: [앞 m, 높이, 바라보는 높이(몸 비율), 다가가는 초], dark = 나머지 어둡게
     podium: { cam: [6.6, 1.85, 0, 34], rest: [1.6, 0.9, 0.8], zoom: [2.7, 1.45, 0.5, 0.2, 2.4], rowA: 0.5, popAt: 0.55, spot: [0.9, 1.95], wide: [2.7, 0.5], glow: [0.2, 0.25], board: { pc: [0.24, 0], phone: [0, -0.22] }, hero: [3.6, 1.2, 0.5, 0.9], dark: 0.62 },
     heads: { life: 1.1 },   // 머리 위 아이템·기술 그림 배지 초
+    who: { fit: 8.6, max: 8, turn: 1.8 },   // 순위 목록의 고른 사람(whoPages): 한 번에 보일 글자 수(한글 1·영문 0.6 — .drs-chips .tx 너비), 이름 최대 글자, 다음 사람으로 바뀌는 초
     tag: { y: 0.08, bob: 0.05, h: 0.032, me: 1.25, t: 0.32, max: 6 },   // 머리 위 이름표(아래끝 기준): 머리 끝 위 y m, 머리가 bob m 넘게 솟으면 따라 오른다, 화면 높이 h(내 동물은 me 배), t = 이 화각(세로 반각 탄젠트)보다 좁아지면 같은 크기로, 이름 max 글자
     // 불붙은 솔방울(메테오): meteor = 크기(던지는 동물 키 비율), grow = 머리 위에서 쑥 커지는 초, arc = 포물선 높이 m, after = 빗나감·피함 뒤 땅에 떨어지는 초,
     // miss·pass = 빗나감·피함 때 맞을 동물 너머 떨어지는 거리 m, trail = 불꼬리 알 수/초, hit = 맞은 자리 [빛 크기, 흙 크기](맞은 동물 몸 너비 안쪽)
@@ -469,12 +470,24 @@ function lift(R, onOff) {
 function shortName(n, max) { const a = Array.from(String(n || '')); return a.length > max ? a.slice(0, max).join('') + '…' : a.join(''); }
 function spriteTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
 // 고른 사람(출발 뒤에만 공개된다 — 대기 줄엔 pickers 가 없다)
-function whoText(R) { return R.pickers && R.pickers.length ? R.pickers.join(', ') : ''; }
+function whoText(R) { return whoList(R).join(', '); }
+// 보는 사람 이름을 맨 앞으로 — '이더 외 3명'에 묻혀 내가 고른 동물을 못 알아봤다(사용자 2026-12-23)
+function meFirst(list) { return me && list.includes(me) ? [me, ...list.filter(n => n !== me)] : list; }
+function whoList(R) { return meFirst(R.pickers || []); }
+// 순위 목록의 고른 사람: 한 줄에 들어가는 만큼(V.who.fit 글자)씩 나눠 V.who.turn 초마다 다음 사람들로 바뀐다 — 모두의 이름이 돌아가며 나온다
+function whoPages(R) {
+    const pages = []; let w = 0;
+    for (const name of whoList(R)) {
+        const s = shortName(name, V.who.max), n = Array.from(s).reduce((a, ch) => a + (ch.charCodeAt(0) < 128 ? 0.6 : 1), 0);
+        if (pages.length && w + 0.8 + n <= V.who.fit) { pages[pages.length - 1] += ', ' + s; w += 0.8 + n; } else { pages.push(s); w = n; }
+    }
+    return pages;
+}
 // 출발문·순위 목록 이름: 한 명 = 이름, 여럿 = '민수 외 2명'(긴 이름은 줄인다)
-function whoShort(R) { const p = R.pickers || []; return !p.length ? '' : p.length > 1 ? tr('derby.room.others', { name: shortName(p[0], 5), n: p.length - 1 }) : shortName(p[0], 7); }
-// 머리 위 이름표: 번호판 색 알약에 동물 이름, 내 동물은 금색 알약. hot = 당첨 경계 다툼(빨강 — 내 동물은 금테). 그림 두 장을 만들어 두고 바꿔 끼운다(tagHot)
+function whoShort(R) { const p = whoList(R); return !p.length ? '' : p.length > 1 ? tr('derby.room.others', { name: shortName(p[0], 5), n: p.length - 1 }) : shortName(p[0], 7); }
+// 머리 위 이름표: 번호판 색 알약에 동물 이름, 내 동물은 금색 알약에 '나 · 거북이'. hot = 당첨 경계 다툼(빨강 — 내 동물은 금테). 그림 두 장을 만들어 두고 바꿔 끼운다(tagHot)
 function tagTex(R, hot) {
-    const c = document.createElement('canvas'), g = c.getContext('2d'), H = 64, name = shortName(R.owner, V.tag.max), font = "34px 'Black Han Sans',sans-serif";
+    const c = document.createElement('canvas'), g = c.getContext('2d'), H = 64, name = (R.mine ? tr('derby.room.me') + ' · ' : '') + shortName(R.owner, V.tag.max), font = "34px 'Black Han Sans',sans-serif";
     g.font = font; const W = Math.ceil(g.measureText(name).width) + 36;
     c.width = W; c.height = H;
     const pill = (x, y, w, h) => { const r = h / 2; g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill(); };
@@ -723,8 +736,9 @@ function hudBuildRace() {
     hud.chips.style.setProperty('--rows', N);   // 한 줄 높이는 css 가 인원에 맞춰(--row)
     if (N > 1) { const slot = el('div', 'slot', `<span class="tg">${esc(tr('derby.chip.slot', { target: tgtWord() }))}</span>`); slot.style.top = chipY(SH.target - 1); hud.chips.append(slot); }
     runners.forEach(R => {
-        const ink = PLATE_INK[R.colorIdx % 12], bg = PLATE_COLORS[R.colorIdx % 12], who = whoShort(R);
-        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<span class="rk"></span><div class="face" style="background-image:url(${R.face});border-color:${bg}"></div><i class="plate" style="background:${bg};color:${ink}">${R.no}</i><span class="tx"><b>${esc(shortName(R.owner, 6))}</b>${who ? `<small>${esc(who)}</small>` : ''}</span><div class="hp"><i></i></div>`);
+        const ink = PLATE_INK[R.colorIdx % 12], bg = PLATE_COLORS[R.colorIdx % 12], who = whoPages(R);
+        const c = el('div', 'chip' + (R.mine ? ' me' : ''), `<span class="rk"></span><div class="face" style="background-image:url(${R.face});border-color:${bg}"></div><i class="plate" style="background:${bg};color:${ink}">${R.no}</i><span class="tx"><b>${R.mine ? `<em>${esc(tr('derby.room.me'))}</em>` : ''}${esc(shortName(R.owner, 6))}</b>${who.length ? `<small>${esc(who[0])}</small>` : ''}</span><div class="hp"><i></i></div>`);
+        c._who = who; c._pg = 0;
         hud.chips.append(c); hud.chipEl[R.i] = c;
         const pe = el('span', 'pl'); hud.places.append(pe); hud.placeEl[R.i] = pe;
         const he = el('span', 'hb'); hud.heads.append(he); hud.headEl[R.i] = he;
@@ -1553,7 +1567,7 @@ function showTick(D, dt) {
 function enterIntro() {
     SH.phase = 'intro'; hudReset(); on(hud.lbx, true);
     const c = SH.course, it = hud.intro, I = SH.pl.intro;
-    it.querySelector('.a').textContent = tr('derby.intro.title'); it.querySelector('.b').textContent = courseName(); it.querySelector('.c').textContent = tr('derby.intro.info', { m: Math.round(SH.L), sky: tr('derby.sky.' + SH.ci), target: tgtWord() });
+    it.querySelector('.a').textContent = tr('derby.intro.title'); it.querySelector('.b').textContent = SH.pl.short ? tr(SH.res && SH.res.rematch ? 'derby.room.rematch' : 'derby.room.sprint') : courseName(); it.querySelector('.c').textContent = tr('derby.intro.info', { m: Math.round(SH.L), sky: tr('derby.sky.' + SH.ci), target: tgtWord() });
     it.style.animationDuration = I.card + 's'; it.style.animationDelay = -SH.D + 's';
     it.classList.remove('on'); if (I.card && SH.D < I.card) { void it.offsetWidth; it.classList.add('on'); }   // 늦게 들어오면 카드는 건너뛴다
     stage.podium.visible = false; stage.gate.visible = true;
@@ -1694,14 +1708,14 @@ function enterRace(loud) {
         for (const l of [-1.4, stage.TW + 0.6]) { C.path(SH.start - 0.6, l, o); C.path(SH.start - 0.6, l < 0 ? l + 1 : l - 1, o2); confetti(new THREE.Vector3(o.x, 1.9, o.z), new THREE.Vector3((o2.x - o.x) * 0.55 + o.tx * 0.35, 1, (o2.z - o.z) * 0.55 + o.tz * 0.35)); }
     } else on(hud.lbx, false);
 }
-// 내 배지(왼쪽 위, 작게): 고른 사람 = '목표 3등 · 지금 2위'(들어오면 'N등 확정'), 구경하는 사람 = '당첨 3등'
+// 내 배지(왼쪽 위, 작게): 고른 사람 = '내 거북이 · 목표 3등 · 지금 2위'(들어오면 'N등 확정'), 구경하는 사람 = '당첨 3등'
 function myBadge() {
     const R = SH.my && SH.byIdx[SH.my.i], T = SH.target;
     let key = 's' + T, html = `<span>${esc(tr('derby.chip.slot', { target: tgtWord() }))}</span>`, hit = false;
     if (R) {
         const fin = SH.finished[R.i], rk = fin ? SH.place[R.i] : RS.order.indexOf(R.i) + 1; hit = rk === T;
         key = R.i + '|' + rk + '|' + fin;
-        html = `<i class="plate" style="background:${PLATE_COLORS[R.colorIdx % 12]};color:${PLATE_INK[R.colorIdx % 12]}">${R.no}</i><span>${esc(tr('derby.room.goal', { target: tgtWord() }))}</span><em>·</em><span class="now">${esc(tr(fin ? 'derby.room.done' : 'derby.room.now', { n: rk }))}</span>`;
+        html = `<i class="plate" style="background:${PLATE_COLORS[R.colorIdx % 12]};color:${PLATE_INK[R.colorIdx % 12]}">${R.no}</i><b>${esc(tr('derby.room.mine', { name: R.owner }))}</b><em>·</em><span>${esc(tr('derby.room.goal', { target: tgtWord() }))}</span><em>·</em><span class="now">${esc(tr(fin ? 'derby.room.done' : 'derby.room.now', { n: rk }))}</span>`;
     }
     if (hud.my.dataset.key === key) return;
     hud.my.dataset.key = key; hud.my.innerHTML = html; hud.my.classList.toggle('hit', hit);
@@ -1794,11 +1808,14 @@ function raceTick(rd, dt) {
     const left = Math.max(0, Math.ceil(L - ld));
     if (hud.leftV !== left) { hud.leftV = left; hud.left.innerHTML = left ? `${left}<small>m</small>` : esc(tr('derby.bar.finish')); }
     myBadge();
+    if (SH.whoT == null) SH.whoT = clock;   // 첫 줄(내 이름이 있는 쪽)부터
+    const turn = Math.floor((clock - SH.whoT) / V.who.turn);
     RS.run.forEach((r, i) => {
         const rk = o.indexOf(i), e = hud.chipEl[i], last = r.fin && SH.place[i] === SH.target && N > 1, out = r.st !== 'run' && r.st !== 'gate' && r.st !== 'out' && r.st !== 'stop';
         const at = clamp(r.d / L * 100, 0, 100).toFixed(1), hp = Math.round(r.hp), key = rk + (out ? 'o' : '') + (r.fin ? 'f' : '');
         if (e._at !== at) { e._at = at; hud.dotEl[i].style.left = at + '%'; }
         if (e._hp !== hp) { e._hp = hp; e.querySelector('.hp i').style.width = hp + '%'; }
+        if (e._who.length > 1 && e._pg !== turn % e._who.length) { e._pg = turn % e._who.length; e.querySelector('.tx small').textContent = e._who[e._pg]; }
         if (e._mk && clock > e._mk) { e._mk = 0; e.classList.remove('up', 'dn'); }
         if (e._key === key) return; e._key = key;
         e.style.top = chipY(rk);
@@ -2211,9 +2228,11 @@ function showBoard(late) {
 // 당첨 조명 위 한 줄: 당첨자(한 명) · 동점(재경기) · 고른 사람 없음. result 가 없으면(개발 미리보기) 당첨 칸 동물 이름
 function resultLine(res, order, n) {
     if (n < 2) return esc(tr('derby.board.solo'));
-    const sel = SH.byIdx[order[SH.target - 1]], w = res ? res.winners || [] : [sel.owner];
+    const sel = SH.byIdx[order[SH.target - 1]], w = res ? meFirst(res.winners || []) : [sel.owner];
     if (res && res.outcome !== 'single' && res.outcome !== 'tie') return esc(tr('derby.room.none', { n: res.targetRank }));
-    const mine = res ? !!me && w.includes(me) : sel.mine, tie = !!res && res.outcome === 'tie', name = `<b>${esc(shortName(w.join(', '), tie ? 16 : 10))}</b>` + (mine ? ` <span class="me">${esc(tr('derby.room.meTag'))}</span>` : '');
+    const mine = res ? !!me && w.includes(me) : sel.mine, tie = !!res && res.outcome === 'tie', rest = shortName((mine && res ? w.slice(1) : w).join(', '), tie ? 16 : 10);
+    // '(나)'는 내 이름 바로 뒤에(동점이면 내가 맨 앞이다)
+    const meTag = ` <span class="me">${esc(tr('derby.room.meTag'))}</span>`, name = mine && res ? `<b>${esc(shortName(me, 8))}</b>${meTag}` + (rest ? `<b>, ${esc(rest)}</b>` : '') : `<b>${esc(rest)}</b>` + (mine ? meTag : '');
     return tr(tie ? 'derby.room.tie' : 'derby.board.winner', { name });
 }
 function clearItems() {

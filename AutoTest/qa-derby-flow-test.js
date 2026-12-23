@@ -202,7 +202,7 @@ function checkRunners(rv, lineup, tag) {
         check(c.result.redistributed && distinct.size >= 2 && [...distinct].every(x => L1.includes(x)), '무작위로 다시 나눔(서로 다른 2마리 이상)', JSON.stringify(c.result.picks));
         check(notices.slice(n0).some(m => /무작위로 다시 나눴어요/.test(m)), '방 알림 "무작위로 다시 나눴어요"');
         const pl = TM.plan(c);
-        check(c.mode === 'short' && pl.cuts.length === 0 && pl.raceS >= 14 && pl.raceS <= 20, '단거리 · 컷인 없음 · 경주 14~20초', pl.raceS.toFixed(1) + 's / 전체 ' + (c.durationMs / 1000).toFixed(1) + 's');
+        check(c.mode === 'short' && pl.cuts.length === 0 && pl.raceS >= 21 && pl.raceS <= 29, '단거리 · 컷인 없음 · 경주 21~29초', pl.raceS.toFixed(1) + 's / 전체 ' + (c.durationMs / 1000).toFixed(1) + 's');
         check(!c.events.some(e => ['item', 'throw', 'boost', 'leap', 'boulder', 'dizzy', 'bump'].includes(e.k) || (['trip', 'stumble'].includes(e.k) && !e.end)), '단거리 아이템·돌발 없음');
         const winnersOk = c.result.winners.every(w => c.result.picks[w] === c.result.rankings.find(r => r.rank === c.result.targetRank).creature);
         check(winnersOk, '당첨 판정은 다시 나눈 동물 기준');

@@ -8,7 +8,7 @@
         derby: {
             title: '데리스',
             canvas: '데리스 3D 동물 경주',
-            course: { 0: '솔바람 주로', 1: '푸른 능선 주로', 2: '노을 숲 주로', 3: '솔바람 주로', 4: '푸른 능선 주로', 5: '노을 숲 주로' },   // 3~5 = 단거리(js/derby-course.js COURSES)
+            course: { 0: '솔바람 주로', 1: '푸른 능선 주로', 2: '노을 숲 주로', 3: '솔바람 단거리', 4: '푸른 능선 단거리', 5: '노을 숲 단거리' },   // 3~5 = 단거리(js/derby-course.js COURSES)
             sky: { 0: '맑음', 1: '흐림', 2: '노을 · 진흙', 3: '맑음', 4: '흐림', 5: '노을 · 진흙' },
             skill: { lead: '앞자리 지키기', late: '막판 스퍼트', mid: '바람 타기', duel: '끝까지 힘내기', whim: '신나게 달리기', root: '꾸준한 걸음' },
             word: { rank: '{n}등', last: '꼴찌' },
@@ -64,10 +64,11 @@
             board: { title: '{course} · {m}m', confirm: '확정', judge: '사진 판정 중', win: '★당첨', time: '{s}초', winner: '당첨 {name}', solo: '혼자 달렸어요' },
             // ─── 방 게임에만 있는 문구 ───
             room: {
-                inset: '내 동물', me: '나', meTag: '(나)', lead: '선두!',
+                inset: '내 동물', mine: '내 {name}', me: '나', meTag: '(나)', lead: '선두!',
                 others: '{name} 외 {n}명',
                 goal: '목표 {target}', now: '지금 {n}위', done: '{n}등 확정',
                 run: '{n}마리가 달립니다', runOf: '{all}마리 중 {n}마리가 달립니다',
+                sprint: '단거리 경주', rematch: '단거리 재경기',
                 long: '{course}, {run}.', short: '단거리! {run}. 바로 출발!', redist: '모두 같은 동물이라 무작위로 다시 나눴어요!',
                 warm: '출발 전에 몸 풀기!',
                 finish: '{n}등 {name}!', finishWin: '{n}등 {name}! {who}님 당첨입니다!', finishTie: '{n}등 {name}! {who}님 동점입니다!',
