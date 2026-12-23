@@ -1038,6 +1038,7 @@ socket.on('derby:stateUpdated', function (data) {
     derbyState.rematch = !!data.rematch;
     if (data.scheduledStartAt) setSchedule(data.scheduledStartAt);
     if (typeof data.minPlayers === 'number') derbyState.minPlayers = data.minPlayers;
+    withDerby3D(function (D) { D.setChristmas(data.christmas); });   // 관리자 이벤트 1225 — 경기장에 크리스마스 트리
     var previewChanged = data.preview !== undefined;
     if (previewChanged) derbyState.preview = data.preview;
     if (data.phase === 'playing' && !isDerbyActive && derbyState.phase !== 'playing') {

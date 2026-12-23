@@ -19,6 +19,7 @@ import { makeMotion, STRIDE, TRIP_S, TUMBLE_S, KNOCK_S, STUMBLE_S, DIZZY_S, TAUN
 import { PACK, SWAY, makeBody, makePack, makeJiggle } from './derby-jiggle.js';
 import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from './derby-3d-world.js';
 import { makeCrowd, cullBodies } from './derby-3d-crowd.js';
+import { buildXmas } from './derby-3d-xmas.js';
 
 const C = window.DerbyCourse, TM = window.DerbyTiming;
 const tr = (key, params) => window.DeguriI18n.t(key, params);
@@ -690,8 +691,16 @@ function ensureStage(NL) {
     if (stage) { if (crowd) crowd.dispose(); scene.remove(stage.group); disposeTree(stage.group); crowd = null; crowdKey = ''; }
     stage = buildStage(NL); stageNL = NL; scene.add(stage.group);
     stage.group.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });   // 안 움직이는 무대는 행렬을 장면마다 다시 계산하지 않는다(출발문 속은 아래 placeGate 가 넣어 그대로 움직인다)
-    stage.placeGate(C.startOf(C.COURSES[SH ? SH.tl.course : 0]));
+    placeGate(C.startOf(C.COURSES[SH ? SH.tl.course : 0]));
+    dressStage();
     bakeCrowd();
+}
+let gateAt = 0, christmas = false;
+function placeGate(start) { gateAt = start; stage.placeGate(start); if (stage.xmas) stage.xmas.atGate(start); }
+// 크리스마스 이벤트: 트리는 켜졌을 때 한 번 만들고, 꺼지면 숨긴다
+function dressStage() {
+    if (christmas && !stage.xmas) { stage.xmas = buildXmas(stage); stage.xmas.atGate(gateAt); }
+    if (stage.xmas) stage.xmas.root.visible = christmas;
 }
 
 // ─── HUD(산삼 화면 글·칩·막대·컷인·도장·전광판) ─────────────────
@@ -2258,7 +2267,7 @@ function endShow() {
     runners.forEach(R => setVeil(R, 1));
     clearItems(); for (const m of [...SH.rocks.map(B => B.m), ...SH.pebM.values()]) { scene.remove(m); m.traverse(o => { o.geometry.dispose(); }); }
     SH = null; hudReset(); clearFx(); clearBubbles();
-    if (stage) { stage.podium.visible = false; stage.gate.visible = true; stage.placeGate(C.startOf(C.COURSES[0])); }
+    if (stage) { stage.podium.visible = false; stage.gate.visible = true; placeGate(C.startOf(C.COURSES[0])); }
     if (dark) dark.visible = false;
     if (spot) spot.visible = false;
     if (air) air.visible = false;
@@ -2311,7 +2320,7 @@ function beginShow(show, startAtMs) {
     const mine = runners.find(R => R.mine);   // 내 동물(보는 사람마다): 목록 화살표·작은 화면
     SH.my = mine ? { i: mine.i, rk: -1, pend: -1, since: 0 } : null;
     ensureStage(show.NL);
-    stage.placeGate(show.start); paintSky(show.course.tint); stage.dirtMat.color.set(show.course.mud ? 0x8a6a4a : 0xffffff);
+    placeGate(show.start); paintSky(show.course.tint); stage.dirtMat.color.set(show.course.mud ? 0x8a6a4a : 0xffffff);
     placeMembrane(memStart, show.start + V.mem.startD); placeMembrane(memFin, C.FIN);
     memStart.userData.popAt = null;
     memStart.visible = memFin.visible = true; memStart.userData.u.vis.value = 1; memFin.userData.u.vis.value = V.mem.faint;
@@ -2399,7 +2408,7 @@ function frame() {
     } else if (mode === 'lineup') lineupTick(dt);
     else {
         meRing.visible = false; if (CAM.shot !== 'lineup') camShot('lineup'); camera(dt); }
-    if (stage) stage.tick(clock);
+    if (stage) { stage.tick(clock); if (stage.xmas) stage.xmas.tick(clock); }
     if (crowd) crowd.tick(dt, clock, cam);
     dustTick(dt); fxTick(dt); hfTick(dt); confTick(dt); bubbleTick(dt); membraneTick(dt); ghostTick(dt); trailTick(dt);
     renderer.info.reset();
@@ -2505,6 +2514,7 @@ const Derby3D = {
     stopHighlight() { if (HL) hlEnd(false); },
     stop() { revealTok++; HL = null; endShow(); bench.forEach(R => { R.g.visible = false; }); mode = runners.length ? 'lineup' : 'empty'; camShot('lineup', true); },
     setMe(name) { me = name || ''; markMe(); },
+    setChristmas(on) { christmas = !!on; if (stage) dressStage(); },     // 관리자 이벤트 1225 — 경기장에 크리스마스 트리
     setMyPick(creature) { myPick = creature || ''; markMe(); },   // 대기 줄에서 내 동물 표시(고르기는 비밀이라 나만 안다)
     isRacing() { return mode === 'show' && !!SH && !HL && (performance.now() - SH.startAt) / 1000 < SH.pl.totalS; },
     onFinish(cb) { finishCb = cb; },                                     // 단상까지 다 끝난 순간

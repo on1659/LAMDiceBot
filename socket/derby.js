@@ -11,6 +11,7 @@
 const { IS_LOCAL_DEV, HORSE_REMATCH_AUTO_START_MS } = require('../config');
 const { recordGamePlay } = require('../db/stats');
 const { recordServerGame, recordGameSession, generateSessionId } = require('../db/servers');
+const { isChristmas } = require('../db/event');
 const sim = require('./derby-sim');
 const timing = require('../js/derby-timing');
 const deguri = require('./deguri');
@@ -327,7 +328,7 @@ function stateFor(gameState, name) {
     return {
         phase: mb.phase, picks: mine, pickedUsers: Object.keys(picks), votes: activeVotes(gameState), lineup: lineup.slice(),
         mode: MODES.includes(mb.mode) ? mb.mode : DEFAULT_MODE, rematch: !!mb.rematch,
-        minPlayers: DERBY_MIN_PLAYERS, preview: { players: lineup.map((c, i) => ({ idx: i, id: c, owner: animalName(c), creature: c, colorIdx: i })) }
+        minPlayers: DERBY_MIN_PLAYERS, christmas: isChristmas(), preview: { players: lineup.map((c, i) => ({ idx: i, id: c, owner: animalName(c), creature: c, colorIdx: i })) }
     };
 }
 // 방 전원에게 각자 몫으로. me = { socket, name } 이면 그 사람에게 내 장착값(myEquip)도(둥둥라이더와 같은 규칙 — socket/deguri.js 가 부른다)
