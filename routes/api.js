@@ -61,7 +61,8 @@ function setupRoutes(app) {
                 res.setHeader('Pragma', 'no-cache');
                 res.setHeader('Expires', '0');
             } else if (filePath.includes(path.sep + 'assets' + path.sep + 'deguri' + path.sep)
-                || filePath.includes(path.sep + 'assets' + path.sep + 'horse-race' + path.sep + 'vehicles' + path.sep)) {
+                || filePath.includes(path.sep + 'assets' + path.sep + 'horse-race' + path.sep + 'vehicles' + path.sep)
+                || filePath.includes(path.sep + 'assets' + path.sep + 'sounds' + path.sep + 'derby' + path.sep)) {   // 소리가 장면에 늦지 않게(sound-config.json 이 ?v= 를 붙인다)
                 res.setHeader('Cache-Control', 'public, max-age=' + DEGURI_ASSET_MAX_AGE_S);
             }
         }

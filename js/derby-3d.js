@@ -139,6 +139,7 @@ let mode = 'empty';          // empty | lineup | show
 let SH = null;               // 지금 재생하는 판
 let me = null, myPick = null;   // 보는 사람 이름(인게임)·대기 줄에서 내가 고른 동물
 let buildToken = 0, revealTok = 0, finishCb = null, finaleCb = null, eventCb = null, startCb = null, startLead = 0;
+const emitCue = (type, i) => { if (eventCb) try { eventCb({ type, i }); } catch (err) { console.error(err); } };   // 화면 연출 소리 알림(js/derby.js) — count·battle·pass·cutin·fall(몸이 땅에 닿음)·podium·pop·judge·row·kak·hero
 let lastNow = 0, clock = 0;
 const fpsLog = { frames: 0, since: 0, fps: 0, cpu: 0, n: 0 };   // cpu·n = 한 프레임 갱신+그리기(CPU) ms 누적 — debug()
 const hud = {};
@@ -750,6 +751,7 @@ function headBadge(i, kind, txt, cls) {
 function stamp(t, cls = '') { if (quiet) return; const s = hud.stamp; s.className = 'drs-stamp'; void s.offsetWidth; s.textContent = t; s.className = 'drs-stamp on ' + cls; }
 function flash(a = 0.7) { const f = hud.flash; f.style.transition = 'none'; f.style.opacity = a; win().requestAnimationFrame(() => { f.style.transition = 'opacity .5s'; f.style.opacity = 0; }); }
 function cutin(i, name) {
+    emitCue('cutin', i);
     const R = SH.byIdx[i], c = hud.cut;
     c.querySelector('.slab').style.background = `linear-gradient(90deg,${PLATE_COLORS[R.colorIdx % 12]},#2a1f14)`;
     c.querySelector('.por').style.backgroundImage = `url(${R.face})`; c.querySelector('.nm').textContent = name; c.querySelector('.who').textContent = shortName(R.owner + (whoText(R) ? ' · ' + whoText(R) : ''), 18);
@@ -1277,7 +1279,7 @@ function react(e, loud, q) {
         if (e.place === SH.target) { SH.fin = 2; on(hud.rush, false); }   // 결승 다툼 화면도 당첨 등수에서 끝난다
     }
     if (!loud) return;
-    if (!quiet && eventCb) try { eventCb({ type: e.k, i, j: e.j }); } catch (err) { console.error(err); }   // 효과음(js/derby.js) — i·j = 그 동물·상대
+    if (!quiet && eventCb) try { eventCb({ type: e.k, i, j: e.j, place: e.place, cut: SH.cutQ.has(q) }); } catch (err) { console.error(err); }   // 효과음(js/derby.js) — i·j = 그 동물·상대
     const R = SH.byIdx[i];
     if (e.k === 'skill') { const sn = skillName(e.name); say(tr('derby.cast.skill', { name: nm(i), skill: esc(sn) })); if (!SH.cutQ.has(q)) headBadge(i, 'skill', shortName(sn, 7), 'self'); return; }   // 컷인 없는 기술(작은 기술·화면을 못 받은 큰 기술)은 머리 위 배지
     if (e.k === 'item') {
@@ -1333,6 +1335,7 @@ function onScreen(i) { const R = SH.byIdx[i]; if (!R) return false; tv.copy(R.g.
 function onScreenAt(d, lane, y) { return inView(at(d, Math.max(-1, lane), y)); }
 // 당첨 자리 주인이 바뀜(js/derby-timing.js passes): 'A가 B를 제쳤습니다! 이제 3등은 A!' + 머리 위 ▲·▼
 function passCall(p) {
+    emitCue('pass');
     const tw = tgtWord();
     say(tr('derby.cast.pass', { up: nm(p.up), down: nm(p.down), eulreul: who(p.down).eulreul, target: tw, eunneun: particle(tw, '은', '는'), slot: nm(p.slot) }));
     headBadge(p.up, '', '▲', 'self'); headBadge(p.down, '', '▼', 'attack');
@@ -1484,6 +1487,7 @@ function tumbleFx(R, r, rt, tx, tz) {
     if ((rt - r.since) / (r.until - r.since) * TUMBLE_S < R.pose.tumble.hit) return;
     R.tumAt = r.since;
     if ((rt - r.since) / (r.until - r.since) * TUMBLE_S - R.pose.tumble.hit < V.skipFx) puff(R.g.position.x - tx * R.top * 0.2, R.g.position.z - tz * R.top * 0.2, 8, 0xc9a37a, 1.2);
+    if ((rt - r.since) / (r.until - r.since) * TUMBLE_S - R.pose.tumble.hit < V.skipFx && onScreen(R.i)) emitCue('fall', R.i);
 }
 // 넘어짐 흙먼지: 몸이 땅에 닿는 순간(pose.trip.hit) 한 번 — 그 판 그 넘어짐마다(since), 오래 지난 것은 건너뛴다
 function tripFx(R, r, rt, tx, tz) {
@@ -1492,6 +1496,7 @@ function tripFx(R, r, rt, tx, tz) {
     if (s < 0) return;
     R.tripAt = r.since;
     if (s < V.skipFx) puff(R.g.position.x + tx * R.top * 0.35, R.g.position.z + tz * R.top * 0.35, 8, 0xc9a37a, 1.4);
+    if (s < V.skipFx && onScreen(R.i)) emitCue('fall', R.i);
 }
 // 나가떨어짐 흙먼지: 엉덩이가 땅에 닿는 순간(pose.knock.hit) 한 번, 몸 조금 뒤(고양이는 턱이 박히는 앞쪽 — pose.knock.dust)에서
 function knockFx(R, r, rt, tx, tz) {
@@ -1501,6 +1506,7 @@ function knockFx(R, r, rt, tx, tz) {
     R.knockAt = r.since;
     const at = R.pose.knock.dust * R.top;
     if (s < V.skipFx) puff(R.g.position.x + tx * at, R.g.position.z + tz * at, 8, 0xc9a37a, 1.4);
+    if (s < V.skipFx && onScreen(R.i)) emitCue('fall', R.i);
 }
 // 거북이 밟기(그림만 — 자리는 시뮬 값 그대로): 밟힌 거북이는 등껍질 속으로 쏙 들어가 빙글 미끄러지다 다시 나오고,
 // 밟는 쪽은 밟는 순간 등 높이로 살짝 내려 딛었다가 통 튄다
@@ -1666,6 +1672,7 @@ function introTick(D, dt) {
     }
     if (I.warm && D >= I.card && !SH.warmSaid) { SH.warmSaid = true; if (D < tN) say(tr('derby.room.warm')); }
     if (D >= tC) { const k = Math.floor((D - tC) / I.count); if (k < 3 && k !== SH.cnt) { SH.cnt = k; const e = hud.count; e.textContent = 3 - k; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); } }
+    if (SH.cnt !== SH.cntCue) { SH.cntCue = SH.cnt; if (SH.cnt >= 0) emitCue('count'); }
     introBodies(D, want === 'gateRear' ? 1 : 0.35);
     if (crowd) crowd.excite = D > tN ? 0 : 0.25;
     camera(dt);
@@ -1746,6 +1753,7 @@ function raceTick(rd, dt) {
     // 결승 앞 긴장(js/derby-timing.js tFin 과 같은 때): 당첨 칸 동물이 결승 앞에 오면. 1등이 아니라 당첨 등수 다툼을 부른다
     if (!SH.fin && !slot.fin && slot.d > L - TT.finZone * PACE) {
         SH.fin = 1; on(hud.lbx, true); on(hud.rush, true);
+        emitCue('battle');
         const g = tgtGroup().filter(i => !RS.run[i].fin), tw = tgtWord();
         say(g.length > 1 ? tr('derby.cast.battle', { target: tw, a: nm(g[0]), b: nm(g[1]) }) : tr('derby.cast.battleOne', { target: tw, name: nm(o[K]) }));
     }
@@ -2140,6 +2148,7 @@ function enterPodium(skip) {
     SH.popPos = [new THREE.Vector3(o.x, Pd.h[0] + 1.6, o.z), new THREE.Vector3(o.tx * 0.3, 1, o.tz * 0.3)];
 }
 function podiumTick(t, dt) {
+    if (SH.phase !== 'podium') emitCue('podium');
     if (SH.phase !== 'podium') enterPodium(t > 2);
     SH.podT = t;
     const n = SH.N, hA = heroAt();
@@ -2150,6 +2159,7 @@ function podiumTick(t, dt) {
         else if (R === SH.hero) R.pose('ready', clock + R.i * 0.3, 0, 0);
         else R.pose('idle', t + R.i * 0.4, 0, 0);
     });
+    if (!SH.popped && t >= SH.popAt) emitCue('pop');
     if (!SH.popped && t >= SH.popAt) { SH.popped = true; confetti(SH.popPos[0], SH.popPos[1].clone()); }
     if (!SH.boardShown && !SH.hl && t >= SH.pl.pod.board) showBoard(t - SH.pl.pod.board);   // 하이라이트 조명 장면엔 전광판 없음
     if (SH.boardShown) SH.boardW = Math.min(1, SH.boardW + dt * 3);
@@ -2167,6 +2177,7 @@ function podiumTick(t, dt) {
 }
 // 확정 뒤: 전광판은 물러나고 당첨 동물만 밝게(어둠 위로 들어 올림) + 조명 + 방울 + 머리 위에 '당첨 ○○'
 function enterHero(late) {
+    if (late < 1) emitCue('hero');
     SH.heroOn = true;
     hud.board.classList.add('hero');
     hud.res.innerHTML = resultLine(SH.res, SH.tl.finishOrder, SH.N); on(hud.pay, true);
@@ -2189,6 +2200,13 @@ function showBoard(late) {
     if (W && late < W) { const j = el('div', 'judge', esc(tr('derby.board.judge'))); rows.prepend(j); tw.setTimeout(() => j.remove(), ms(W)); }
     [...rows.querySelectorAll('.row')].forEach((e, k) => tw.setTimeout(() => e.classList.add('on'), ms(W + P.pre + k * P.row)));
     tw.setTimeout(() => { on(hud.kak, true); if (late < 1) flash(0.2); }, ms(W + P.pre + n * P.row));
+    // 소리 알림은 이 장면을 제때 볼 때만(늦게 따라붙은 화면·그만 보기는 줄이 한꺼번에 켜진다), 그사이 판이 바뀌면 내지 않는다
+    if (late < 1) {
+        const sh = SH, at = (type, s) => tw.setTimeout(() => { if (SH === sh) emitCue(type); }, ms(s));
+        if (W) emitCue('judge');
+        order.forEach((_, k) => at('row', W + P.pre + k * P.row));
+        at('kak', W + P.pre + n * P.row);
+    }
 }
 // 당첨 조명 위 한 줄: 당첨자(한 명) · 동점(재경기) · 고른 사람 없음. result 가 없으면(개발 미리보기) 당첨 칸 동물 이름
 function resultLine(res, order, n) {
