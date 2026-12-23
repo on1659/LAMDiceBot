@@ -538,12 +538,12 @@ function arrowAt(R, h) {
 }
 const arrowG = new THREE.ConeGeometry(0.16, 0.3, 4), arrowM = new THREE.MeshBasicMaterial({ color: 0xe0a82e });   // 내 동물 머리 위 화살표
 function makeRunner(spec, file, gear, info) {
-    const actor = createCharacter(file, spec, gear, 4);
-    actor.setSkin('base');
+    const actor = createCharacter(file, spec, gear, 4), xmas = !!info.xmas && !!actor.xmasTop, skin = xmas ? 'xmas' : 'base';   // 크리스마스 이벤트 차림(산타·루돌프) — 있는 동물만
+    actor.setSkin(skin);
     const s = SCALE[spec.id] || 1.1;
     actor.model.scale.setScalar(s);
     actor.model.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.name === 'Skin'; o.layers.enable(GHOST_LAYER); } });   // 그림자는 합친 살 하나만(한 마리 한 번) — 외곽선 껍질·햄스터 눈은 같은 그림자라 뺀다. 잔상 찍기는 몸만(GHOST_LAYER)
-    const top = Math.max(0.8, actor.dressedBounds.max.y * s), bb = actor.bodyBounds, head = actor.model.getObjectByName('Head');
+    const top = Math.max(0.8, actor.dressedBounds.max.y * s, xmas ? actor.xmasTop * s : 0), bb = actor.bodyBounds, head = actor.model.getObjectByName('Head');
     actor.model.updateMatrixWorld(true); const headY = head.getWorldPosition(tv).y;   // 처음 자세(서 있는 키) 머리 뼈 높이 — tagAt
     const g = new THREE.Group(), piv = new THREE.Group();
     piv.position.y = top * 0.45; g.add(piv); piv.add(actor.model); actor.model.position.y = -top * 0.45;   // 구를 때 몸 가운데를 축으로
@@ -552,7 +552,7 @@ function makeRunner(spec, file, gear, info) {
         // gate = 출발 칸(출전 번호 0부터), no = 번호판 숫자. 계산 순번 i 와 다를 수 있다(안 고른 동물은 달리지 않아 빠진다)
         i: info.i, gate: info.gate != null ? info.gate : info.i, no: (info.gate != null ? info.gate : info.i) + 1, bench: !!info.bench,
         owner: info.owner, creature: spec.id, colorIdx: info.colorIdx, dim: !!info.dim, pickers: info.pickers || null, pk: (info.pickers || []).join(','), mine: false,
-        spec, actor, g, piv, model: actor.model, s, top, crown: bb.max.y * s, headY, pose: makeMotion(actor.model, spec.id, info.i, s),
+        spec, actor, g, piv, model: actor.model, s, top, crown: Math.max(bb.max.y, xmas ? actor.xmasTop : 0) * s, headY, skin, xmas: !!info.xmas, pose: makeMotion(actor.model, spec.id, info.i, s),
         head, tail: actor.model.getObjectByName('Tail'), jets: [jet(), jet()], face: '',
         hw: (bb.max.x - bb.min.x) * s / 2, hl: (bb.max.z - bb.min.z) * s / 2,   // 몸 반너비·반길이 m
         nose: Math.max(0, bb.max.z * s)   // 몸 가운데(무리 원점)에서 코끝까지 m — bodyD
@@ -592,11 +592,11 @@ async function setRunners(list, benchList = []) {
     const gear = await loadAssets();
     const specOf = id => gear.animals.find(a => a.id === id) || gear.animals[0];   // 3D 모형이 없는 동물(숨긴 동물)은 첫 모형으로
     const all = list.concat(benchList.map((b, k) => ({ ...b, i: 100 + k, bench: true })));
-    all.forEach(info => { info.creature = specOf(info.creature).id; });
+    all.forEach(info => { info.creature = specOf(info.creature).id; info.xmas = christmas; });
     const font = document.fonts ? document.fonts.load("34px 'Black Han Sans'", all.map(p => p.owner).join('')).catch(() => null) : null;   // 글꼴은 글자 묶음마다 따로 받는다 — 이름표 그림을 그리기 전에 그 이름 글자까지
     await Promise.all([font, ...[...new Set(all.map(p => p.creature))].map(loadSpecies)]);
     if (token !== buildToken) return false;
-    const keyOf = r => (r.bench ? 'b' : '') + r.i + '|' + r.gate + '|' + r.creature + '|' + r.owner;
+    const keyOf = r => (r.bench ? 'b' : '') + (r.xmas ? 'x' : '') + r.i + '|' + r.gate + '|' + r.creature + '|' + r.owner;
     const keep = new Map(runners.concat(bench).map(r => [keyOf(r), r]));
     const next = [], nextBench = [];
     for (const info of all) {
@@ -642,7 +642,7 @@ function portrait(R) {
     let fg = null;
     withAlone(R, m => {
         R.pose('idle', 0.4, 0, 0); m.updateMatrixWorld(true);
-        const s = SCALE[R.creature] || 1.1, top = R.actor.dressedBounds.max.y * s, hp = new THREE.Vector3();
+        const s = SCALE[R.creature] || 1.1, top = Math.max(R.actor.dressedBounds.max.y, R.skin === 'xmas' ? R.actor.xmasTop : 0) * s, hp = new THREE.Vector3();
         if (R.head) R.head.getWorldPosition(hp); else hp.set(0, top * 0.7, 0);
         const lo = Math.max(0, hp.y - top * 0.3), mid = new THREE.Vector3(0, (lo + top) / 2, hp.z * 0.5);
         pCam.position.set(0.14, 0.06, 1).normalize().multiplyScalar((top - lo) / 2 * 1.12 / Math.tan(11 * Math.PI / 180)).add(mid); pCam.lookAt(mid);
@@ -679,7 +679,7 @@ function iconOf(kind) {
 function bakeCrowd() {
     if (!stage || !runners.length) return;
     const kinds = [...new Set(runners.map(R => R.creature))];
-    const key = stageNL + '|' + kinds.join(',');
+    const key = stageNL + '|' + kinds.join(',') + '|' + runners[0].skin;
     if (key === crowdKey) return;
     crowdKey = key;
     if (crowd) crowd.dispose();

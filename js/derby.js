@@ -37,6 +37,7 @@ var EVENT_SOUNDS = {                  // 3D 화면 알림(js/derby-3d.js onEvent
 // 선택 버튼 2D 아이콘 — 데구리 동물 시트 서기 줄(js/deguri-render.js CELL·sheetUrl 과 같은 값)
 var SPRITE_CELL = 160;
 var SPRITE_URL = function (id) { return '/assets/deguri/creatures/' + id + '.webp?v=9'; };
+function lookOf(c) { return derbyState.christmas ? c + '-xmas' : c; }   // 크리스마스 이벤트 — 산타·루돌프 그림
 var PICKER_ICON_FRAMES = [0, 1, 0, 1, 0, 1, 2, 3], PICKER_ICON_MS = 230;
 
 var isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname === '';
@@ -342,7 +343,7 @@ function spriteImg(id) {
     return spriteImgs[id];
 }
 function drawCreatureIcon(cv, id, col) {
-    var im = spriteImg(id), c = cv.getContext('2d');
+    var im = spriteImg(lookOf(id)), c = cv.getContext('2d');
     if (!im.complete) { im.addEventListener('load', function () { drawCreatureIcon(cv, id, col); }, { once: true }); return; }
     c.clearRect(0, 0, cv.width, cv.height);
     if (!im.naturalWidth) return;
@@ -528,7 +529,7 @@ function renderPicker(locked) {
     var box = document.getElementById('deguriPicker');
     if (!box) return;
     var lineup = derbyState.lineup || [], mine = (derbyState.picks || {})[currentUser];
-    var key = lineup.join(',');
+    var key = lineup.map(lookOf).join(',');
     if (box.dataset.key !== key) {
         box.dataset.key = key;
         var colors = (window.Derby3D && window.Derby3D.PLATE_COLORS) || null;
@@ -1038,6 +1039,7 @@ socket.on('derby:stateUpdated', function (data) {
     derbyState.rematch = !!data.rematch;
     if (data.scheduledStartAt) setSchedule(data.scheduledStartAt);
     if (typeof data.minPlayers === 'number') derbyState.minPlayers = data.minPlayers;
+    derbyState.christmas = !!data.christmas;
     withDerby3D(function (D) { D.setChristmas(data.christmas); });   // 관리자 이벤트 1225 — 경기장에 크리스마스 트리
     var previewChanged = data.preview !== undefined;
     if (previewChanged) derbyState.preview = data.preview;

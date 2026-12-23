@@ -1,6 +1,6 @@
 // Runtime for a single racer. Inputs are parsed GLTFLoader results, safe to reuse.
 import {AnimationMixer,Box3,Vector3,Sphere,BufferGeometry,BufferAttribute,MeshBasicMaterial,SRGBColorSpace,ClampToEdgeWrapping,Color} from 'three';
-import {headwear} from './derby-headwear.js';
+import {headwear,XMAS} from './derby-headwear.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -81,10 +81,11 @@ function surfaces(root,quality,veil,light){
 const FIT = {
   cat:       {sprout:[.006,.033,.82],bloom:[.012,.018,.91],royal:[.015,.025,.94]},
   rabbit:    {sprout:[.004,.016,1.14],bloom:[.015,.013,1.13],royal:[.013,.014,1.07],hat:[.009,.009,1.07]},
-  ribbonpig: {sprout:[.026,.036,.93],bloom:[.025,.028,1],royal:[.018,.022,.97],hat:[.014,.023,1]},
+  ribbonpig: {sprout:[.026,.036,.93],bloom:[.025,.028,1],royal:[.018,.022,.97],hat:[.014,.023,1],xmas:[-.02,.01,1.4]},
   hedgehog:  {sprout:[.017,.025,1.07],bloom:[.023,.028,1.13],royal:[.016,.025,1.07],hat:[.020,.025,1.09]},
   raccoon:   {sprout:[.014,.032,.87],bloom:[.014,.022,.94]},
-  hamster:   {sprout:[.011,.025,.9]}
+  hamster:   {sprout:[.011,.025,.9]},
+  penguin:   {xmas:[-.035,.01,1.4]}
 };
 
 // Attach before starting Walk so an asset's axes match the neutral model.
@@ -142,6 +143,10 @@ function bodyOf(file,spec,hat,bow){
   };
   for(const {id} of spec.styles||[])gear[id]=mount(model,headwear(id,spec.id),'slot_hat',spec.hat,0,fit[id]);
   const body={model,bodyBounds,gear,dressedBounds:new Box3().setFromObject(model,true)};
+  if(XMAS[spec.id]){   // 크리스마스 차림 — 평소 키(dressedBounds)에는 안 들어가게 따로 잰다
+    gear.xmas=mount(model,headwear(XMAS[spec.id],spec.id),'slot_hat',spec.hat,0,fit.xmas);
+    body.xmasTop=new Box3().setFromObject(gear.xmas,true).max.y;
+  }
   for(const id in gear)gear[id].removeFromParent();
   bodies.set(file,body);
   return body;
@@ -151,13 +156,13 @@ function bodyOf(file,spec,hat,bow){
 export function freeBody(model){model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton.dispose();else if(o.parent?.name==='SprintBrows')o.geometry.dispose();});}
 
 export function createCharacter(file,spec,{hat,bow},quality=4,light) {
-  const {model:body,bodyBounds,dressedBounds,gear}=bodyOf(file,spec,hat,bow);
+  const {model:body,bodyBounds,dressedBounds,gear,xmasTop}=bodyOf(file,spec,hat,bow);
   const model=clone(body),worn={},styles=spec.styles||[];
   let bones=null;
   model.traverse(o=>{if(o.isSkinnedMesh)o.skeleton=bones||(bones=o.skeleton);});   // 뼈대 하나를 모든 메시가 같이 쓴다(clone 은 메시마다 하나씩 만든다)
   const veil={value:1},recolor=surfaces(model,quality,veil,light);
   function wear(id,on){
-    if(on&&!worn[id]){worn[id]=gear[id].clone();if(id==='hat'||id==='bow')surfaces(worn[id],quality,veil);}
+    if(on&&!worn[id]){worn[id]=gear[id].clone();if(id==='hat'||id==='bow'||id==='xmas')surfaces(worn[id],quality,veil);}
     if(on)model.getObjectByName(id==='bow'?'slot_neck':'slot_hat').add(worn[id]);
     else worn[id]?.removeFromParent();
   }
@@ -165,12 +170,13 @@ export function createCharacter(file,spec,{hat,bow},quality=4,light) {
   const action=mixer.clipAction(file.animations.find(a=>a.name==='Walk'));
   function setSkin(id='base',items={}) {
     const extra=styles.find(s=>s.id===id),top=items.hat ?? (id==='gentleman');
-    if(!extra&&!['base','gentleman',spec.skin].includes(id)) throw Error('Unknown skin '+spec.id+'/'+id);
+    if(!extra&&!['base','gentleman',spec.skin,gear.xmas&&'xmas'].includes(id)) throw Error('Unknown skin '+spec.id+'/'+id);
     wear('hat',top);
     wear('bow',items.bow ?? (id==='gentleman'));
+    if(gear.xmas)wear('xmas',id==='xmas');
     for(const style of styles)wear(style.id,style===extra&&!top);
     recolor(id===spec.skin?spec.palette:extra?.palette||[]);
   }
   setSkin();
-  return {model,bodyBounds,dressedBounds,spec,mixer,action,setSkin,veil};
+  return {model,bodyBounds,dressedBounds,xmasTop,spec,mixer,action,setSkin,veil};
 }

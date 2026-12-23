@@ -1,8 +1,27 @@
-import {Group,Mesh,MeshBasicMaterial,SphereGeometry,BackSide,CylinderGeometry,TorusGeometry} from 'three';
+import {Group,Mesh,MeshBasicMaterial,SphereGeometry,BackSide,CylinderGeometry,TorusGeometry,BufferAttribute,Color} from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const ball=new SphereGeometry(1,24,16);
 const ink=new MeshBasicMaterial({color:0x231925,side:BackSide});
 const tau=Math.PI*2;
+// 크리스마스 이벤트에 달리는 네 마리의 차림 — socket/derby.js XMAS_LINEUP 과 같은 동물, 둥둥라이더 그림(assets/…/{동물}-xmas)과 같은 배정
+export const XMAS={penguin:'santa',ribbonpig:'santa',panda:'rudolph',hamster:'rudolph'};
+// 루돌프 코: 모자 자리에서 [아래, 앞], 크기
+const NOSE={panda:[-.35,.325,.058],hamster:[-.415,.335,.072]};
+// 여러 조각을 살 하나·외곽선 하나로 — 경주 내내 쓰고 있어 그리기 횟수를 아낀다
+function weld(scene){
+  const out=new Group(),lots=[[],[]];
+  for(const m of scene.children){
+    m.updateMatrix();
+    const g=m.geometry.clone().applyMatrix4(m.matrix),n=g.attributes.position.count,c=new Float32Array(n*3);
+    g.deleteAttribute('uv');
+    for(let i=0;i<n;i++)m.material.color.toArray(c,i*3);
+    g.setAttribute('color',new BufferAttribute(c,3));
+    lots[m.material===ink?1:0].push(g);
+  }
+  lots.forEach((l,i)=>out.add(new Mesh(mergeGeometries(l),new MeshBasicMaterial({vertexColors:true,side:i?BackSide:0}))));
+  return {scene:out};
+}
 export function headwear(id,species){
   const scene=new Group();
   function part(shape,color,x,y,z,w,h,d,angle=0,line=.007){
@@ -47,5 +66,24 @@ export function headwear(id,species){
     part(ball,0xeb4262,0,.064,.156,.034,.039,.018);
     part(ball,0xffeff0,-.009,.076,.174,.008,.009,.004,0,0);
   }
-  return {scene};
+  if(id==='santa'){
+    const red=0xd8262f,fur=0xfffaf0;
+    part(new TorusGeometry(1,.32,12,40).rotateX(Math.PI/2),fur,0,.03,0,.125,.125,.125);
+    // 원뿔 몸통이 한쪽으로 접혀 내려온다
+    for(const [x,y,r] of [[0,.055,.128],[.004,.095,.116],[.012,.135,.1],[.028,.172,.083],[.052,.2,.067],[.08,.214,.053],[.108,.212,.042]])part(ball,red,x,y,0,r,r*.8,r);
+    part(ball,fur,.142,.196,0,.05,.05,.05);
+  }else if(id==='rudolph'){
+    const horn=0x8a5a34,tip=0xa9764a;
+    const k=1.25,bar=(x,y,w,h,a,c)=>part(ball,c,x*k,y*k,0,w*k,h*k,w*k,a);
+    for(const s of [-1,1]){
+      bar(s*.105,.085,.022,.1,-s*.5,horn);
+      bar(s*.165,.19,.02,.075,-s*.22,horn);
+      bar(s*.2,.115,.017,.055,-s*1.15,tip);
+      bar(s*.13,.215,.016,.05,s*.42,tip);
+    }
+    const [y,z,r]=NOSE[species];
+    part(ball,0xe8202c,0,y,z,r,r*.9,r);
+    part(ball,0xffb3ae,-r*.3,y+r*.35,z+r*.78,r*.24,r*.2,r*.14,0,0);
+  }
+  return XMAS[species]&&(id==='santa'||id==='rudolph')?weld(scene):{scene};
 }

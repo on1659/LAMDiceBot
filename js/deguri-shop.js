@@ -32,6 +32,9 @@
     var _socket = null;
     var _roomEquip = {};   // { slot: id } — 이 방에서 서버가 확인해 준 장착값. 페이지 수명 = 방 수명(나가면 /game 으로 이동)
 
+    // 크리스마스 이벤트(관리자 이벤트 1225) 동안 둥둥라이더는 모두 이 스킨이라 고를 수 없다 — 상점·옷장·뽑기에서 스킨 장착을 뺀다. 값은 js/balloon.js 가 서버에서 받는다(데구리 방에는 없다)
+    function eventSkin() { return window.deguriState && deguriState.christmas ? 'xmas' : null; }
+
     // 동물 없는 스킨 카드(기본 모습)에 그릴 동물: 동물 칩 → 그 동물, 전체 → 내가 고른 동물. 없으면 null(이모지)
     function baseCreatureForPreview(item) {
         if (item.id !== 'deguri_skin_none') return null;
@@ -127,6 +130,13 @@
         if (typeof window.onDeguriSkinChanged === 'function') window.onDeguriSkinChanged();
     }
 
+    // 상점 하위 탭(슬롯 탭바 대신): 전체 = 두 슬롯 다(동물 칩) · 테마 = 스킨을 테마별 묶음 · 야식 = 야식 슬롯만
+    var SHOP_TABS = [
+        { key: 'all', label: '전체', slots: [SKIN_SLOT, BALLOON_SLOT], chips: 'creature' },
+        { key: 'theme', label: '테마', slots: [SKIN_SLOT], sections: 'theme' },
+        { key: 'snack', label: '야식', slots: [BALLOON_SLOT] }
+    ];
+
     // ── ShopModule 설정 등록 ───────────────────────────────
     ShopModule.init({
         mountId: 'deguriShopMount',
@@ -139,12 +149,7 @@
         closetTitle: '옷장',
         closetSubtitle: '데구리 · 내 꾸미기 장착',
         slots: [{ key: SKIN_SLOT, label: '동물 스킨' }, { key: BALLOON_SLOT, label: '🍔 야식' }],
-        // 상점 하위 탭(슬롯 탭바 대신): 전체 = 두 슬롯 다(동물 칩) · 테마 = 스킨을 테마별 묶음 · 야식 = 야식 슬롯만
-        shopTabs: [
-            { key: 'all', label: '전체', slots: [SKIN_SLOT, BALLOON_SLOT], chips: 'creature' },
-            { key: 'theme', label: '테마', slots: [SKIN_SLOT], sections: 'theme' },
-            { key: 'snack', label: '야식', slots: [BALLOON_SLOT] }
-        ],
+        get shopTabs() { return eventSkin() ? SHOP_TABS.slice(2) : SHOP_TABS; },   // 이벤트 동안은 야식만
         tickets: true,                // 상점 위에 자유이용권 상태 줄 + 에픽·전설은 이용권으로 받기(docs/goal/deguri-free-pass-tickets.md)
         coinShopOpen: true,   // 공통 COIN_SHOP_COMING_SOON 게이트를 데구리만 연다(사용자 2026-09-22) — 다른 게임 코인샵은 그대로 준비 중
         hooks: {
@@ -217,7 +222,9 @@
         },
         // 그 동물에 장착된 스킨 접미사 | null. 스킨은 동물마다 따로 장착되므로(사용자 2026-09-23) 동물을 받아서 찾는다.
         // 선택 버튼 아이콘/배지용 — 서버 판정과 무관한 미리보기.
+        eventSkin: eventSkin,
         getEquippedSkinFor: function (creature) {
+            if (eventSkin()) return eventSkin();
             var ids = _roomEquip[SKIN_SLOT];
             if (!ids) return null;
             if (!Array.isArray(ids)) ids = [ids];

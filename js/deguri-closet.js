@@ -51,6 +51,8 @@
         var item = id && id !== BALLOON_NONE ? ShopModule.getCatalogItem(id) : null;
         return item && item.sprite ? item : null;
     }
+    function eventSkin() { return window.DeguriShop ? DeguriShop.eventSkin() : null; }   // 크리스마스 이벤트 스킨 — 있으면 스킨은 못 바꾼다(야식만)
+    function motions() { return eventSkin() ? MOTIONS.filter(function (m) { return m.sheet === 'main'; }) : MOTIONS; }   // 이벤트 스킨은 기본 시트만 있다
     function reducedMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
 
     // 동물 칩이 골라져 있으면 그 동물, 아니면 내가 고른 동물, 아니면 첫 동물
@@ -74,7 +76,7 @@
         return { slot: SKIN, item: item || baseItem(c) };
     }
     function drawFrame(view, look, now) {
-        var m = MOTIONS[_motion % MOTIONS.length], sh = SHEETS[m.sheet];
+        var list = motions(), m = list[_motion % list.length], sh = SHEETS[m.sheet];
         var t = Math.max(0, now - _motionAt), step = Math.floor(t / m.ms);
         var intro = m.intro || [], cell, n = 0;
         if (step < intro.length) cell = intro[step];
@@ -127,7 +129,7 @@
         nm.textContent = item.displayName || item.name || '';
         info.appendChild(nm);
 
-        var worn = isWorn(api, sub.slot, item);
+        var worn = isWorn(api, sub.slot, item), locked = sub.slot === SKIN && !!eventSkin();
         var status = document.createElement('div');
         status.className = 'dcl-stage-status';
         if (!item.base && !item.defaultOwned) {
@@ -137,13 +139,13 @@
             status.appendChild(pill);
         }
         var st = document.createElement('span');
-        st.textContent = worn ? '입는 중' : '보유';
+        st.textContent = locked ? '크리스마스 동안 스킨은 못 바꿔요' : worn ? '입는 중' : '보유';
         status.appendChild(st);
         info.appendChild(status);
 
         var acts = document.createElement('div');
         acts.className = 'dcl-stage-acts';
-        if (!worn) {
+        if (!worn && !locked) {
             var wear = document.createElement('button');
             wear.type = 'button'; wear.className = 'dcl-btn dcl-btn--wear';
             wear.textContent = '입기';
@@ -180,6 +182,7 @@
 
     // ── 목록 ──
     function listItems(api) {
+        if (eventSkin()) return sortList(api.items(BALLOON).filter(api.owns).map(function (it) { return { slot: BALLOON, item: it }; }));
         var shown = creatures();
         var skins = api.items(SKIN).filter(function (it) { return it.id !== SKIN_NONE && (!shown.length || !it.creature || shown.indexOf(it.creature) >= 0); });   // 숨긴 동물(아르마딜로·공벌레) 스킨은 옷장에도 안 보인다
         // 기본 모습 칸은 무대 동물(동물 칩 또는 내 동물) 하나만 — 동물마다 하나씩 열 칸이면 전부 '입는 중'이라 시끄럽다

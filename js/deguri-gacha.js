@@ -894,6 +894,7 @@
         _el.dupe.hidden = !res.dupe;   // 뻔한 안내는 없음(사용자 2026-09-24) — 중복이면 도장 + 올라가는 '+30'(showRefund)만. 다시 열면 도장만(이미 더했다)
         if (res.dupe && !_anim.refunded) showRefund();
         _el.equip.disabled = false; _el.equip.textContent = '장착하기';
+        _el.equip.hidden = _anim.res.slot === 'deguri_skin' && !!(window.DeguriShop && DeguriShop.eventSkin());   // 크리스마스 이벤트 동안 스킨은 못 바꾼다
         setPass(res);
         if (res.ticketGained) setMsg('자유이용권 1개를 받았어요!');
         _el.result.hidden = false;

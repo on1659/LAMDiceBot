@@ -25,6 +25,7 @@ const DERBY_MIN_PLAYERS = IS_LOCAL_DEV ? 1 : 2;   // 로컬 개발 서버에선 
 const HISTORY_MAX = 100;
 const RUNNER_MIN = 4;             // 한 판에 달리는 동물 수 — 경마 HORSE_COUNT_MIN/MAX 와 같은 범위
 const RUNNER_MAX = 6;
+const XMAS_LINEUP = ['penguin', 'ribbonpig', 'panda', 'hamster'];   // 크리스마스 이벤트(관리자 이벤트 1225) 동안 달리는 네 마리 — 산타·루돌프 차림이 있는 동물(js/derby-headwear.js XMAS)
 const MODES = ['long', 'short'];  // 방장이 고르는 경주 방식: 장거리(산삼 연출 전부) · 단거리(짧은 코스, 아이템·기술 없이)
 const DEFAULT_MODE = 'long';
 const REMATCH_MODE = 'short';     // 동점·당첨자 없음 재경기는 늘 단거리
@@ -48,10 +49,13 @@ function readyNames(gameState) {
     return (gameState.readyUsers || []).filter(name => gameState.users.some(u => u.name === name));
 }
 // 이번 판 출전 동물(서로 다른 종 RUNNER_MIN~MAX 마리). 없으면 뽑는다 — 판이 끝나면 비워서 다음 판에 새로 뽑힌다
+// 크리스마스 이벤트가 켜지거나 꺼지면 경주 중이 아닐 때 다시 뽑는다
 function ensureLineup(mb) {
-    if (Array.isArray(mb.lineup) && mb.lineup.length >= RUNNER_MIN) return mb.lineup;
-    const n = RUNNER_MIN + Math.floor(Math.random() * (RUNNER_MAX - RUNNER_MIN + 1));
-    const pool = CREATURES.slice();
+    const xmas = isChristmas();
+    if (Array.isArray(mb.lineup) && mb.lineup.length >= RUNNER_MIN && (mb.phase === 'playing' || !!mb.lineupXmas === xmas)) return mb.lineup;
+    mb.lineupXmas = xmas;
+    const n = xmas ? XMAS_LINEUP.length : RUNNER_MIN + Math.floor(Math.random() * (RUNNER_MAX - RUNNER_MIN + 1));
+    const pool = (xmas ? XMAS_LINEUP : CREATURES).slice();
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     mb.lineup = pool.slice(0, n);
     return mb.lineup;

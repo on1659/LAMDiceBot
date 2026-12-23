@@ -584,7 +584,7 @@ function renderPickStatus() {
         badge.style.display = counts[id] ? '' : 'none';
         var skinBadge = btn.querySelector('.skin-badge');
         if (!skinBadge) { skinBadge = document.createElement('span'); skinBadge.className = 'skin-badge'; skinBadge.textContent = '스킨'; btn.appendChild(skinBadge); }
-        skinBadge.style.display = myLookSkin(id) ? '' : 'none';
+        skinBadge.style.display = myLookSkin(id) && !balloonState.christmas ? '' : 'none';
         btn.disabled = locked;
     });
     var status = document.getElementById('deguriPickStatus');
@@ -1274,6 +1274,7 @@ socket.on('balloon:stateUpdated', function (data) {
     if (!data) return;
     balloonState.picks = data.picks || {};
     if (typeof data.minPlayers === 'number') balloonState.minPlayers = data.minPlayers;
+    if (typeof data.christmas === 'boolean') balloonState.christmas = data.christmas;   // 크리스마스 이벤트 — 모두 이벤트 스킨, 스킨 고르기 막음(js/deguri-shop.js eventSkin)
     if (data.myEquip !== undefined && window.DeguriShop) DeguriShop.syncRoomEquip(data.myEquip);   // 나에게만 실린다 — 내 장착값 { slot: id }(새로고침 재입장·계정 적재 동기화)
     var previewChanged = data.preview !== undefined;
     if (previewChanged) balloonState.preview = data.preview;
