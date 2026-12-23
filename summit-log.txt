@@ -1,4 +1,31 @@
 ========================================
+📋 Summit Log - 2026-12-24 (크리스마스 이벤트 1225 — 둥둥라이더·데리스)
+========================================
+
+## 변경 파일
+- admin.html · routes/server.js · db/event.js(새) · db/init.js: 관리자 이벤트 탭. app_settings 에 문자열 하나, '1225' = 크리스마스. 저장하면 열린 둥둥라이더·데리스 방에 상태를 다시 달라고 알린다(notifyEventRooms)
+- socket/balloon.js · socket/deguri.js: 이벤트 중 모든 동물 skin 'xmas'(대기·reveal), 둥둥라이더 방의 스킨 장착 거절(reason 'event'). 데구리 방은 그대로
+- socket/derby.js: 이벤트 중 출전 네 마리 고정(펭귄·리본돼지·판다·햄스터), 경주 중에는 바꾸지 않음
+- js/balloon.js · js/deguri-shop.js · js/deguri-closet.js · js/deguri-gacha.js · css/deguri-gacha.css: 스킨 탭·배지·장착 단추 숨김, 야식만 남김
+- js/derby-headwear.js · js/derby-character.js · js/derby-3d.js · js/derby-3d-crowd.js · js/derby.js: 머리에 씌우는 3D 산타 모자·뿔·빨간 코, 관중도 같은 차림
+- js/derby-3d-xmas.js(새) · js/derby-3d-world.js: 트리·눈·빨간 주로·사탕 난간. 끄면 원래 색으로 되돌림
+- js/balloon-render.js · assets/balloon/props/xmas-tree.webp: 빨간 하늘, 눈밭, 트리 섬, 전구 줄, 눈, 사탕 발판. 동물 스킨이 xmas 인지 보고 켠다
+- assets/deguri/creatures/*-xmas.webp 10장 · assets/balloon/creatures/*-xmas-*.webp 40장
+- AutoTest/qa-christmas-event-test.js(새) · docs/christmas-event-guide.md(새, 켜고 끄는 법)
+- 캐시 번호: balloon 12 · balloon-render 56 · derby 11 · derby-3d 15 · deguri-shop 21 · deguri-closet 4 · deguri-gacha 53(css 24)
+
+## 상세
+- 사용자 요청: 관리자 칸에 1225 를 넣으면 모든 동물이 산타·루돌프, 데리스는 네 마리만, 두 게임에 트리
+- 배포만으로는 아무것도 바뀌지 않는다. 실서버 /admin 이벤트 탭에 1225 를 저장해야 켜진다(테스트 서버와 DB 가 달라 따로 넣는다)
+- 배정: 산타 = 고슴도치·너구리·고양이·돼지·펭귄 / 루돌프 = 판다·햄스터·거북이·복어·토끼
+- 경주 결과·맵·확률은 그대로. 바뀌는 것은 그림과 데리스 출전 동물뿐
+- 검증: 이벤트 시험 16건, 데리스 흐름 64건, 결정성, 스킨 상점 시험 통과. 두 게임 PC·폰 실제 방 확인. 켰다 끈 화면이 원래와 같음
+- 실서버 코드에서도 똑같이 나는 실패(이번 변경 무관): 둥둥라이더 첫 화면 글자·조작 수·하이라이트 저절로 재생, 계정 지갑 1건, 뽑기 풀 개수 1건, 해적 게이트(로컬은 항상 열림), 데리스 예약 건너뜀(재경기 30초인데 시험은 15초만 기다림)
+- 색 검사: 실서버와 같은 198건, 새로 늘어난 것은 캔버스·3D 그림 색뿐
+
+========================================
+
+========================================
 📋 Summit Log - 2026-10-20 (둥둥라이더 — 콕 찌르기가 보이게 · 10마리 모두 몸으로 터뜨리기)
 ========================================
 
