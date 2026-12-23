@@ -12,6 +12,7 @@ const { issueToken, refreshToken } = require('../db/auth-tokens');
 const { getOnlineMembers, getSocketIdByUser } = require('../socket/server');
 const { getFullRanking, startNewSeason, getCurrentSeason, getSeasonList, getRankingPlayers, getWinnerCalendar } = require('../db/ranking');
 const { getSeasonVehicleStats } = require('../db/vehicle-stats');
+const { EVENT_MAX_LENGTH, saveEvent, getEvent } = require('../db/event');
 
 // Rate Limiting (Server API 전용)
 let rateLimit;
@@ -26,7 +27,8 @@ if (rateLimit) {
         windowMs: 15 * 60 * 1000,
         max: 100,
         // 이 라우터는 /api 전체를 거친다 — 페이지를 열 때마다 저절로 부르는 것까지 세면 한 사무실에서 금방 100을 넘긴다
-        skip: (req) => /^\/(emoji-config|taglines|ad-impression|free\/resolve\/)/.test(req.path),
+        // admin/rooms = 관리자 화면이 5초마다 부른다 — 세면 8분 만에 다 써서 저장·삭제가 막힌다
+        skip: (req) => /^\/(emoji-config|taglines|ad-impression|free\/resolve\/|admin\/rooms$)/.test(req.path),
         message: { error: 'Too many requests' }
     });
     router.use(serverApiLimiter);
@@ -162,6 +164,26 @@ router.get('/admin/chat-layout-stats', adminAuth, async (req, res) => {
         res.json({ success: true, stats });
     } catch (e) {
         res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+// 이벤트 문자열 (관리자) — 1225 = 크리스마스, 빈 문자열 = 이벤트 없음
+router.get('/admin/event', adminAuth, (req, res) => {
+    res.json({ success: true, data: getEvent() });
+});
+
+router.post('/admin/event', adminAuth, async (req, res) => {
+    try {
+        const { value } = req.body || {};
+        if (typeof value !== 'string' || value.trim().length > EVENT_MAX_LENGTH) {
+            return res.status(400).json({ success: false, error: `이벤트 문자열은 ${EVENT_MAX_LENGTH}자까지 넣을 수 있습니다.` });
+        }
+        const { getPool } = require('../db/pool');
+        if (!getPool()) return res.status(503).json({ success: false, error: 'DB 미연결' });
+        await saveEvent(value.trim());
+        res.json({ success: true, data: getEvent() });
+    } catch (e) {
+        res.status(500).json({ success: false, error: '이벤트 저장 실패' });
     }
 });
 

@@ -2,6 +2,7 @@
 const { getPool, clearPool } = require('./pool');
 const { loadVisitorStatsFromDB, loadPlayStatsFromDB } = require('./stats');
 const { initAuthSecret } = require('./auth-tokens');
+const { loadEvent } = require('./event');
 
 async function initDatabase() {
     const pool = getPool();
@@ -377,6 +378,15 @@ async function initDatabase() {
             )
         `);
 
+        // ─── 관리자가 바꾸는 설정 (key/value) — 이벤트 문자열 ───
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key        VARCHAR(40) PRIMARY KEY,
+                value      TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT NOW()
+            )
+        `);
+
         // ─── 주문 통계 테이블 (랭킹용) ───
         await pool.query(`
             CREATE TABLE IF NOT EXISTS order_stats (
@@ -529,6 +539,9 @@ async function initDatabase() {
 
         // 토큰 서명키 영속 로드/생성 (env 미설정 시 DB에서 1회 생성 → 재시작에도 유지)
         await initAuthSecret(pool);
+
+        // 이벤트를 못 읽어도 아래 catch 의 "연결 실패 → DB 없이 진행"으로 떨어지지 않게 따로 잡는다
+        await loadEvent().catch(e => console.warn('⚠️  이벤트 문자열을 못 읽어 이벤트 없이 시작:', e.message));
 
         console.log('✅ 데이터베이스 테이블 초기화 완료');
     } catch (error) {

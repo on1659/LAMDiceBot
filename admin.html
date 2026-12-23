@@ -30,6 +30,14 @@
         .stat-box .num { font-size: 2em; font-weight: bold; color: var(--dice-accent); }
         .stat-box .label { font-size: 0.85em; color: var(--text-secondary); }
 
+        .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-300); }
+        .tab-btn { min-height: 44px; padding: 0 18px; border: none; border-bottom: 3px solid transparent; background: none; cursor: pointer; font-size: 1em; color: var(--text-secondary); }
+        .tab-btn[aria-selected="true"] { border-bottom-color: var(--dice-accent); color: var(--text-primary); font-weight: bold; }
+        .event-row { display: flex; gap: 8px; max-width: 480px; }
+        .event-row input { flex: 1; min-width: 0; padding: 12px; border: 2px solid var(--gray-300); border-radius: 8px; font-size: 16px; }
+        .event-row input:focus { border-color: var(--dice-accent); outline: none; }
+        .event-row .btn-info { padding: 0 20px; border-radius: 8px; font-size: 1em; }
+
         .section { margin-bottom: 24px; }
         .section h2 { display: flex; align-items: center; justify-content: space-between; }
         .refresh-btn { padding: 4px 12px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); cursor: pointer; font-size: 0.8em; color: var(--text-secondary); }
@@ -89,6 +97,23 @@
         </div>
 
         <div class="admin-panel" id="adminPanel">
+            <div class="tabs" role="tablist">
+                <button class="tab-btn" role="tab" data-tab="status" aria-controls="tabStatus" aria-selected="true" onclick="showTab('status')">현황</button>
+                <button class="tab-btn" role="tab" data-tab="event" aria-controls="tabEvent" aria-selected="false" onclick="showTab('event')">이벤트</button>
+            </div>
+
+            <div id="tabEvent" role="tabpanel" hidden>
+                <div class="section">
+                    <h2><label for="eventInput">이벤트 문자열</label></h2>
+                    <div class="event-row">
+                        <input type="text" id="eventInput" maxlength="40" placeholder="예: 1225 (크리스마스)" autocomplete="off" />
+                        <button class="btn-info" onclick="saveEvent()">저장</button>
+                    </div>
+                    <p id="eventStatus" role="status"></p>
+                </div>
+            </div>
+
+            <div id="tabStatus" role="tabpanel">
             <div class="stats-row" id="statsRow">
                 <div class="stat-box"><div class="num" id="totalServers">-</div><div class="label">전체 서버</div></div>
                 <div class="stat-box"><div class="num" id="activeServers">-</div><div class="label">활성 서버</div></div>
@@ -133,6 +158,7 @@
                     <div class="stat-box"><div class="num" id="chatLayoutOverlay">-</div><div class="label">기존 채팅 (오버레이)</div></div>
                 </div>
             </div>
+            </div>
         </div>
     </div>
 
@@ -143,6 +169,7 @@
 
         document.getElementById('adminId').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('adminPw').focus(); });
         document.getElementById('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+        document.getElementById('eventInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveEvent(); });
 
         async function doLogin() {
             const id = document.getElementById('adminId').value.trim();
@@ -182,6 +209,7 @@
             loadServers();
             loadUsers();
             loadChatLayoutStats();
+            loadEvent();
             startRoomsAutoRefresh();
         }
 
@@ -192,6 +220,40 @@
             document.getElementById('adminPanel').style.display = 'none';
             document.getElementById('logoutBtn').style.display = 'none';
             stopRoomsAutoRefresh();
+        }
+
+        function showTab(name) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+            document.getElementById('tabStatus').hidden = name !== 'status';
+            document.getElementById('tabEvent').hidden = name !== 'event';
+        }
+
+        // ─── 이벤트 ───
+
+        function showEvent(event) {
+            document.getElementById('eventInput').value = event.value;
+            document.getElementById('eventStatus').textContent = !event.value ? '지금 켜진 이벤트가 없어요.'
+                : event.name ? `${event.name} 이벤트가 켜져 있어요.`
+                : `'${event.value}'은(는) 정해진 이벤트가 아니라 게임에 변화가 없어요.`;
+        }
+
+        async function loadEvent() {
+            try {
+                const res = await fetch('/api/admin/event', { headers: { 'x-admin-token': adminToken } });
+                if (res.ok) showEvent((await res.json()).data);
+            } catch (e) {}
+        }
+
+        async function saveEvent() {
+            try {
+                const res = await fetch('/api/admin/event', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+                    body: JSON.stringify({ value: document.getElementById('eventInput').value })
+                });
+                const body = await res.json();
+                if (res.ok) showEvent(body.data); else alert(body.error || '이벤트 저장 실패');
+            } catch (e) { alert('이벤트 저장 실패'); }
         }
 
         // ─── 활성 방 ───
