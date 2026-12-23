@@ -700,7 +700,7 @@ function placeGate(start) { gateAt = start; stage.placeGate(start); if (stage.xm
 // 크리스마스 이벤트: 트리는 켜졌을 때 한 번 만들고, 꺼지면 숨긴다
 function dressStage() {
     if (christmas && !stage.xmas) { stage.xmas = buildXmas(stage); stage.xmas.atGate(gateAt); }
-    if (stage.xmas) stage.xmas.root.visible = christmas;
+    if (stage.xmas) stage.xmas.show(christmas);
 }
 
 // ─── HUD(산삼 화면 글·칩·막대·컷인·도장·전광판) ─────────────────

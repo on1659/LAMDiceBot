@@ -1,7 +1,8 @@
-// 데리스 크리스마스 트리 — 관리자 이벤트 문자열이 1225 일 때만 경기장에 세운다(js/derby-3d.js setChristmas). 그림뿐이라 결과·시간표와 무관하다.
+// 데리스 크리스마스 경기장(트리·눈·빨간 장식) — 관리자 이벤트 문자열이 1225 일 때만 꾸민다(js/derby-3d.js setChristmas). 그림뿐이라 결과·시간표와 무관하다.
 // 나무 한 그루 = 몸(물결치는 잎 네 겹·금줄·방울·선물 상자, 꼭짓점 색) + 불빛(전구·별, 전구마다 밝아지는 때가 다르다). 나무 무리 하나가 그림 호출 2번이다.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { canTex, seeded } from './derby-3d-world.js';
 
 const C = window.DerbyCourse;
 // 잎 층(아래부터): [반지름, 밑단 높이, 높이, 물결 수] m, 마지막에 TREE 배 — 별 끝까지 약 4.8 m
@@ -13,6 +14,9 @@ const GIFTS = [[-0.86, 0.77, 0.53, 0.42, -0.23, BERRY, GOLD], [-0.33, 1.15, 0.36
 // 자리 [한 바퀴 위치 u m, 레인(음수 = 안마당, m), 크기 배율]. 결승·도착 뒤 카메라가 서는 자리(결승선 앞~뒤 40 m)와 놀이 무리(u 10·215·290)는 비운다
 const RING = [22, 38, 54, 112, 132, 152, 172, 190, 205, 228, 246, 264, 306, 322].map((u, k) => [u, -4.6, 1 + (k % 3) * 0.12]);
 const BIG = [C.FIN + 2, -26, 2.7];                       // 안마당 한가운데 큰 나무
+// 두 굽이 바깥(관중석 없는 곳)에 둘러선 숲: [u, 바깥 난간에서 밖으로 m, 크기]. 옆에서 찍는 카메라보다 멀리 둔다
+const BEND = C.S + Math.PI * C.RA / 2;
+const OUTER = [0, C.P / 2].flatMap(at => [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(k => [(BEND + at + k * 9) % C.P, 13 + (k & 1) * 4, 1.5 + (k & 1) * 0.35]));
 const BACK = 9, SIDE = [-3.7, 2.3];                      // 출발문·단상 양옆 한 쌍: 뒤로 m, [안쪽 레인, 바깥 난간에서 밖으로 m]
 // 대기 화면(늘 코스 0 출발문) 뒤로 굽이 바깥에 늘어선 줄: [문 뒤 m, 바깥 난간에서 밖으로 m, 크기]
 const LINE = [[2.5, 2.7, 1], [7, 3.3, 1.1], [10.5, 2.5, 1], [14.5, 3.7, 1.2], [18.5, 2.7, 1.05], [23, 4.1, 1.2]];
@@ -85,7 +89,58 @@ function treeGeometry(near) {
     return [mergeGeometries(body).scale(TREE, TREE, TREE), mergeGeometries(glow).scale(TREE, TREE, TREE)];
 }
 
-// 경기장 stage(js/derby-3d-world.js buildStage)에 트리를 세운다. 반환: { root(보이기), atGate(출발 위치), tick(시계 초, 출발 직후인지) }
+// 경기장 stage(js/derby-3d-world.js buildStage)에 트리를 세운다. 반환: { show(켜기·끄기 — 트리·눈·경기장 색), atGate(출발 위치), tick(시계 초, 출발 직후인지) }
+// 경기장 옷 갈아입히기 — 눈밭, 빨강·흰·금 천과 깃발, 사탕 줄무늬 난간, 빨간 출발문·지붕, 눈 쌓인 나무. on=false 면 원래 색으로 되돌린다
+const RED = 0xc4161f, WINE = 0x9c1420, SNOW = 0xf4f8fc, GREEN = 0x1f7a3f, CLOTH = [RED, SNOW, RED, GOLD];
+function dresser(k, dirtMat) {
+    const swaps = [];
+    const paint = (m, hex, map = m.map) => swaps.push([[hex, map], [m.color.getHex(), m.map], ([h, t]) => { m.color.setHex(h); m.map = t; }]);
+    const tint = (im, pick) => {
+        const n = im.count, was = im.instanceColor ? im.instanceColor.array.slice() : new Float32Array(n * 3).fill(1), now = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) col.set(pick(i)).toArray(now, i * 3);
+        if (!im.instanceColor) im.instanceColor = new THREE.InstancedBufferAttribute(was.slice(), 3);
+        swaps.push([now, was, a => { im.instanceColor.array.set(a); im.instanceColor.needsUpdate = true; }]);
+    };
+    const snowT = rep => canTex(256, 256, (g, w, h) => {
+        g.fillStyle = '#e4edf6'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 90; i++) { const x = i * 97 % w, y = i * 151 % h; g.fillStyle = i % 3 ? 'rgba(255,255,255,0.6)' : 'rgba(178,200,224,0.45)'; g.beginPath(); g.ellipse(x, y, 5 + i % 9, 2 + i % 4, 0, 0, 7); g.fill(); }
+    }, rep);
+    const old = k.ground.material.map.repeat;
+    paint(k.ground.material, 0xffffff, snowT([old.x, old.y])); paint(k.infield.material, 0xffffff, snowT([0.08, 0.08]));
+    // 빨간 주로 — 무늬만 바꾼다(색은 진흙 판에서 js/derby-3d.js 가 곱한다)
+    const track = canTex(256, 256, (g, w, h) => {
+        g.fillStyle = '#a5423a'; g.fillRect(0, 0, w, h);
+        for (let i = 0; i < 80; i++) { const x = i * 89 % w, y = i * 167 % h; g.fillStyle = i % 4 ? 'rgba(146,48,44,0.45)' : 'rgba(240,226,220,0.5)'; g.beginPath(); g.ellipse(x, y, 3 + i % 6, 2 + i % 3, 0, 0, 7); g.fill(); }
+    });
+    swaps.push([track, dirtMat.map, t => { dirtMat.map = t; }]);
+    const candy = canTex(32, 32, (g, w, h) => { g.fillStyle = '#fffaf4'; g.fillRect(0, 0, w, h); g.fillStyle = '#d0141f'; g.beginPath(); g.moveTo(0, 0); g.lineTo(16, 0); g.lineTo(32, 32); g.lineTo(16, 32); g.fill(); }, [Math.round(C.P / 1.6), 1]);
+    const candyM = new THREE.MeshLambertMaterial({ map: candy });
+    for (const r of k.rails) swaps.push([candyM, r.material, m => { r.material = m; }]);
+    for (const im of k.posts) tint(im, i => i % 2 ? RED : 0xffffff);
+    for (const m of k.roofs) paint(m.material, m === k.roofs[0] || m === k.roofs[2] ? WINE : SNOW);
+    for (const im of [k.banners, k.flags]) tint(im, i => CLOTH[i % 4]);
+    tint(k.tents, i => i % 2 ? RED : GREEN);
+    tint(k.bushes, i => i % 5 === 0 ? RED : i % 5 === 3 ? 0x2f7a45 : SNOW);
+    tint(k.flowers, i => [RED, SNOW, GOLD, RED, GREEN][i % 5]);
+    for (const im of k.pines) { paint(im.material, 0xffffff); tint(im, i => [0x2f6b4a, 0xdfeaf2, 0x3b7a55, 0xb9d3cf][i % 4]); }
+    tint(k.hills, i => i % 2 ? 0xe6eef6 : 0xd3e0ee);
+    paint(k.gate[0].material, RED); paint(k.gate[1].material, WINE);
+    return on => { for (const [now, was, set] of swaps) set(on ? now : was); };
+}
+// 내리는 눈 — 카메라 둘레 상자 안에서만 돌고 도는 점 700 개(그림 호출 1번, 자리는 셰이더가 시계로 계산)
+function snowfall(time) {
+    const rnd = seeded(1225), n = 700, pos = new Float32Array(n * 3).map(() => rnd());
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { t: time },
+        vertexShader: `uniform float t;varying float a;const vec3 B=vec3(44.,20.,44.);
+            void main(){vec3 p=position*B;p.y-=t*(1.6+position.x*1.2);p.x+=sin(t*.7+position.z*40.)*.6;p=mod(p-cameraPosition+B*.5,B)-B*.5+cameraPosition;
+            vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;a=smoothstep(3.,7.,-v.z)*.85;gl_PointSize=clamp(150./-v.z,3.5,13.);}`,
+        fragmentShader: 'varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,1.,1.,a*(1.-smoothstep(.3,.5,d)));}'
+    }));
+    pts.frustumCulled = false; return pts;
+}
+
 export function buildXmas(stage) {
     const root = new THREE.Group(), time = { value: 0 }, near = treeGeometry(true), far = treeGeometry(false);
     const bodyM = new THREE.MeshLambertMaterial({ vertexColors: true }), glowM = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -106,11 +161,13 @@ export function buildXmas(stage) {
     const wait = C.startOf(C.COURSES[0]), line = LINE.map(([back, out, size]) => [wait - back, stage.TW + out, size]);
     // 대기 줄은 문이 코스 0 자리일 때만. 그때 바깥쪽 한 쌍은 줄과 겹치니 줄 나무가 대신한다
     const atGate = start => start === wait ? [pair(start)[0], ...line] : pair(start);
-    const ring = grove(far, [...RING, BIG]), gate = grove(near, atGate(wait)), podium = grove(near, pair(C.FIN + 4));
+    const ring = grove(far, [...RING, BIG, ...OUTER.map(([u, out, size]) => [u, stage.TW + out, size])]), gate = grove(near, atGate(wait)), podium = grove(near, pair(C.FIN + 4));
     stage.inner.push(...ring.children);   // 안쪽 난간 곁이라 위에서 보는 화면에서는 깃대·나무와 같이 빠진다
+    root.add(snowfall(time));
     stage.group.add(root);
+    const dress = dresser(stage.skin, stage.dirtMat);
     return {
-        root,
+        show(on) { root.visible = on; dress(on); },
         atGate(start) { const list = atGate(start); for (const im of gate.children) im.count = list.length; place(gate, list); },
         // starting = 출발 직후 정면 화면. 문은 컷보다 조금 먼저 사라지므로 나무는 컷이 바뀔 때까지 둔다
         tick(t, starting) { time.value = t; gate.visible = stage.gate.visible || (starting && gate.visible); podium.visible = stage.podium.visible; }   // 바깥 난간 쪽 나무는 옆에서 찍는 카메라 길이라 출발·단상 화면에만 세운다
