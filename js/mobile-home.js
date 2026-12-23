@@ -34,7 +34,8 @@
     'dice':       { name: '주사위', soft: 'var(--dice-soft)',     icon: 'ui-dice' },
     'roulette':   { name: '룰렛',   soft: 'var(--roulette-soft)', icon: 'ui-slot',  nameKey: 'rouletteUserName',  createKey: 'pendingRouletteRoom',  joinKey: 'pendingRouletteJoin',  path: '/roulette-game-multiplayer.html' },
     'deguri':     { name: '데구리', soft: 'var(--deguri-soft)',   icon: 'ui-paw',   nameKey: 'deguriUserName',    createKey: 'pendingDeguriRoom',    joinKey: 'pendingDeguriJoin',    path: '/deguri' },
-    'derby':      { name: '데리스', soft: 'var(--mobile-soft)',   icon: 'ui-horse', nameKey: 'derbyUserName',     createKey: 'pendingDerbyRoom',     joinKey: 'pendingDerbyJoin',     path: '/deris' }
+    'balloon':    { name: '둥둥라이더', soft: 'var(--mobile-soft)', icon: 'ui-balloon', nameKey: 'balloonUserName', createKey: 'pendingBalloonRoom',   joinKey: 'pendingBalloonJoin',   path: '/dodong' },
+    'derby':      { name: '데리스', soft: 'var(--mobile-soft)',   icon: 'ui-derby', nameKey: 'derbyUserName',     createKey: 'pendingDerbyRoom',     joinKey: 'pendingDerbyJoin',     path: '/deris' }
   };
 
   // ─── 저장소 유틸 ───
