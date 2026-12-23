@@ -2408,7 +2408,7 @@ function frame() {
     } else if (mode === 'lineup') lineupTick(dt);
     else {
         meRing.visible = false; if (CAM.shot !== 'lineup') camShot('lineup'); camera(dt); }
-    if (stage) { stage.tick(clock); if (stage.xmas) stage.xmas.tick(clock); }
+    if (stage) { stage.tick(clock); if (stage.xmas) stage.xmas.tick(clock, CAM.shot === 'burst'); }
     if (crowd) crowd.tick(dt, clock, cam);
     dustTick(dt); fxTick(dt); hfTick(dt); confTick(dt); bubbleTick(dt); membraneTick(dt); ghostTick(dt); trailTick(dt);
     renderer.info.reset();
