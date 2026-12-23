@@ -81,7 +81,7 @@ for (const mode of ['long', 'short']) for (const n of [2, 3, 4, 5, 6]) {   // �
                 const bad = r.events.filter(e => ITEM_KINDS.includes(e.k) || e.k === 'bump' || (CHAOS_KINDS.includes(e.k) && !e.end));
                 assert.strictEqual(bad.length, 0, '단거리 아이템·돌발 ' + bad.map(e => e.k).join(','));
                 assert.strictEqual(pl.cuts.length, 0, '단거리 컷인');
-                assert.ok(pl.raceS >= 14 && pl.raceS <= 20, '단거리 경주 재생 ' + pl.raceS.toFixed(1));
+                assert.ok(pl.raceS >= 21 && pl.raceS <= 29, '단거리 경주 재생 ' + pl.raceS.toFixed(1));
             } else {
                 assert.ok(r.firstT >= 30000 && r.firstT <= 65000, '1착 시각 ' + r.firstT);
                 // 새 아이템(꺼내기·훌쩍)·돌발 사건 시작은 상수 비율 앞에서 — 그 시각 주자(바위는 선두) 거리로 본다

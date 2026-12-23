@@ -747,10 +747,11 @@ function showResultOverlay(data) {
         if (rk.length) {
             html += '<ol class="deguri-result-ranks">' + rk.map(function (r) {
                 var isTarget = r.rank === data.targetRank, pk = r.pickers || [], isMe = pk.indexOf(currentUser) >= 0;
+                if (isMe) pk = [currentUser].concat(pk.filter(function (n) { return n !== currentUser; }));   // 내 이름 먼저
                 return '<li class="' + (isTarget ? 'is-winner' : '') + (isMe ? ' is-me' : '') + '"><span class="rk">' + (r.rank === rk.length && rk.length > 1 ? '꼴찌' : r.rank + '등') + '</span>' +
                     plateHtml(r.gate != null ? r.gate : r.idx) +
                     '<canvas class="deguri-result-icon" width="56" height="56" data-creature="' + escapeHtml(r.creature) + '" aria-hidden="true"></canvas>' +
-                    '<b>' + escapeHtml(r.name) + '</b><span class="derby-result-pickers" title="' + escapeHtml(pk.join(', ')) + '">' + escapeHtml(pk.map(resultShortName).join(', ')) + '</span>' +
+                    '<b>' + escapeHtml(r.name) + '</b><span class="derby-result-pickers" title="' + escapeHtml(pk.join(', ')) + '">' + (isMe ? '<b class="derby-result-me">' + escapeHtml(resultShortName(currentUser)) + ' (나)</b>' + (pk.length > 1 ? ', ' : '') : '') + escapeHtml((isMe ? pk.slice(1) : pk).map(resultShortName).join(', ')) + '</span>' +
                     (isTarget ? '<i class="mi mi-target"></i>' : '') + '</li>';
             }).join('') + '</ol>';
         }

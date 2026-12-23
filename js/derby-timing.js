@@ -23,9 +23,9 @@
         pace: 2,
         // 단상: 들어와서 넓게 → 전광판(단상과 다른 자리)에 줄이 차례로 → 확정 도장 → 당첨 동물 조명(hero) → 잠깐
         podium: { dip: 0.6, board: 3.0, judge: 1.8, pre: 0.2, row: 0.25, kak: 0.35, hero: 2.4, hold: 1.2 },
-        // 단거리(tl.mode === 'short'): 카드·뒷모습 없이 정면 + 이름 + 3·2·1, 컷인 없음, 전광판·조명 짧게
+        // 단거리(tl.mode === 'short'): 뒷모습 없이 정면 + '단거리 경주' 카드(사용자 2026-12-23 "단거리라고 안 알려준다") + 이름 + 3·2·1, 컷인 없음, 전광판·조명 짧게
         short: {
-            intro: { card: 0, warm: 0, names: 0.8, rear: 0, hold: 0.1, count: 0.85, pause: 0.25, nameGap: 0.15 },
+            intro: { card: 1.2, warm: 0, names: 0.8, rear: 0, hold: 0.1, count: 0.85, pause: 0.25, nameGap: 0.15 },
             podium: { dip: 0.3, board: 0.6, judge: 0, pre: 0.15, row: 0.2, kak: 0.3, hero: 1.8, hold: 1.0 }
         }
     };
