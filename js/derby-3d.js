@@ -66,9 +66,9 @@ const V = {
     veil: { big: [0.36, 0.5], see: 0, t: 0.2 },
     blur: {} /* 화면별 잔상 — 땅·난간이 빨리 지나가 겹쳐 보여 껐다(2026-12-21) */, callTo: 0.95, callEvery: 4.2,
     final: { span: 7, pack: 7, depthK: 0.12 },
-    // 단상: zoom = [앞 m, 높이, 바라보는 높이, 시작 초, 걸리는 초]. spot = 단 아래 당첨 자리(단 앞 m). glow = 당첨 동물 조명 세기[단상, 확정 뒤 더하는 만큼]. board = 전광판이 나오면 단상을 옆(PC)·아래(폰)로 미는 비율
+    // 단상: zoom = [앞 m, 높이, 바라보는 높이, 시작 초, 걸리는 초]. spot = 4등 아래 당첨 자리 [단 앞 m, 2등 바깥쪽 옆 m] — 1~3등을 가리지 않게, wide = 그때 카메라 [더 뒤로 m, 옆으로 m]. glow = 당첨 동물 조명 세기[단상, 확정 뒤 더하는 만큼]. board = 전광판이 나오면 단상을 옆(PC)·아래(폰)로 미는 비율
     // hero = 확정 뒤 당첨 동물 가까이: [앞 m, 높이, 바라보는 높이(몸 비율), 다가가는 초], dark = 나머지 어둡게
-    podium: { cam: [6.6, 1.85, 0, 34], rest: [1.6, 0.9, 0.8], zoom: [2.7, 1.45, 0.5, 0.2, 2.4], rowA: 0.5, popAt: 0.55, spot: 1.5, glow: [0.2, 0.25], board: { pc: [0.24, 0], phone: [0, -0.22] }, hero: [3.6, 1.2, 0.5, 0.9], dark: 0.62 },
+    podium: { cam: [6.6, 1.85, 0, 34], rest: [1.6, 0.9, 0.8], zoom: [2.7, 1.45, 0.5, 0.2, 2.4], rowA: 0.5, popAt: 0.55, spot: [0.9, 1.95], wide: [2.7, 0.5], glow: [0.2, 0.25], board: { pc: [0.24, 0], phone: [0, -0.22] }, hero: [3.6, 1.2, 0.5, 0.9], dark: 0.62 },
     heads: { life: 1.1 },   // 머리 위 아이템·기술 그림 배지 초
     tag: { y: 0.08, bob: 0.05, h: 0.032, me: 1.25, t: 0.32, max: 6 },   // 머리 위 이름표(아래끝 기준): 머리 끝 위 y m, 머리가 bob m 넘게 솟으면 따라 오른다, 화면 높이 h(내 동물은 me 배), t = 이 화각(세로 반각 탄젠트)보다 좁아지면 같은 크기로, 이름 max 글자
     // 불붙은 솔방울(메테오): meteor = 크기(던지는 동물 키 비율), grow = 머리 위에서 쑥 커지는 초, arc = 포물선 높이 m, after = 빗나감·피함 뒤 땅에 떨어지는 초,
@@ -1022,7 +1022,7 @@ function camWant() {
         const dist = Math.max(B.ahead, fitDist(l1 - l0 + B.pad, B.fov));
         pos = at(ld + dist * Math.cos(a), lc + dist * Math.sin(a), B.y); look = at(ld - 0.8, (l0 + l1) / 2, B.lookY); CAM.fovOv = B.fov;
     } else if (CAM.shot === 'podium') {
-        const c = V.podium.cam, z = V.podium.zoom, u = SH.pl.short ? 1 : clamp((SH.podT - z[3]) / z[4]), e = ease3(u), d0 = C.FIN - SH.start + PODIUM.at, PL = stage.PODL, back = Math.max(0, SH.N - 6) * 0.35;
+        const c = V.podium.cam, z = V.podium.zoom, u = SH.pl.short ? 1 : clamp((SH.podT - z[3]) / z[4]), e = ease3(u), d0 = C.FIN - SH.start + PODIUM.at, out = SH.target > 3 ? 1 : 0, PL = stage.PODL + V.podium.wide[1] * out * e, back = Math.max(Math.max(0, SH.N - 6) * 0.35, V.podium.wide[0] * out);
         pos = at(d0 + z[0] + (c[0] + back - z[0]) * e, PL, PODIUM.h[0] + z[1] + (c[1] - PODIUM.h[0] - z[1]) * e); look = at(d0 - back * 0.3 * e, PL - c[2] * e, PODIUM.h[0] + z[2] + (0.35 - z[2]) * e); CAM.fovOv = c[3];
         if (SH.heroW > 0) {   // 확정 뒤: 당첨 동물 앞으로 다가간다
             const H = V.podium.hero, R = SH.hero, p = R.g.position, o = C.path(C.FIN + PODIUM.at, PL, P4), h = ease3(SH.heroW);
@@ -1060,6 +1060,7 @@ function camera(dt) {
         p.copy(l).add(CAM.off);
     } else CAM.offOn = false;
     CAM.pos.copy(p); CAM.look.copy(l);
+    for (const o of stage.inner) o.visible = CAM.shot !== 'high';   // 출발 뒤 위에서 볼 때는 안쪽 깃대·거리 기둥·결승문·나무가 카메라 코앞을 지나간다 — 그 화면 동안만 뺀다
     cam.position.copy(CAM.pos); cam.lookAt(CAM.look);
     // 단상 + 전광판: 단상 그림을 전광판 반대쪽(PC 왼쪽·폰 아래)으로 민다. 당첨 조명 때는 다시 가운데
     const bw = SH && SH.phase === 'podium' ? (SH.boardW || 0) * (1 - ease3(SH.heroW || 0)) : 0;
@@ -2097,7 +2098,7 @@ function worldItems(rt, rd, dt) {
     }
 }
 
-// 단상 세리머니: 1·2·3등은 단 위에서 승리 자세, 나머지는 단 뒤에 선다. 당첨 동물은 조명 아래(단 위가 아니면 단 바로 앞 가운데).
+// 단상 세리머니: 1·2·3등은 단 위에서 승리 자세, 나머지는 단 뒤에 선다. 당첨 동물은 조명 아래(단 위가 아니면 2등 단 바깥쪽 조금 앞).
 // 전광판은 단상과 다른 자리(PC 오른쪽·폰 위)에 줄이 차례로 → 확정 도장 → 당첨 동물 가까이 조명(hero), 나머지는 어둡게
 let spot = null;
 function buildSpot() {
@@ -2123,7 +2124,7 @@ function enterPodium(skip) {
     order.forEach((idx, k) => {
         const R = SH.byIdx[idx]; let d = C.FIN + Pd.at, l = PL, y = DIRT;
         if (k < 3) { l += [0, 1, -1][k] * Pd.w; y = Pd.h[k]; }
-        else if (k === T) d += V.podium.spot;   // 당첨 자리: 단 바로 앞 가운데
+        else if (k === T) { d += V.podium.spot[0]; l += V.podium.spot[1]; }   // 당첨 자리: 2등 단 바깥쪽 조금 앞(1~3등을 가리지 않게)
         else { const j = rest.indexOf(idx), [b, w, w0] = V.podium.rest; d -= b; l += (j % 2 ? -1 : 1) * (w0 + (j >> 1) * w); }   // 단 뒤: 1등 바로 뒤는 비우고 단 사이 빈틈부터(가운데 서면 1등 다리 사이로 얼굴만 보인다)
         C.path(d, l, o); R.g.position.set(o.x, y, o.z); R.g.rotation.set(0, Math.atan2(o.tx, o.tz), 0); resetBody(R);
         R.podK = k; tagHot(R, false);

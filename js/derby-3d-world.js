@@ -37,10 +37,10 @@ export function makeSky(scene) {
     };
 }
 
-// 경기장 전체. NL = 레인 수. 반환: { group, TW, crowdSpots, tick(시계 초 — 깃발 펄럭), innerTrees(굽이 안 나무 [잎, 줄기] — 놀이 무리 자리는 비운다), dirtMat, gate, doors, placeGate, podium, PODL, board }
+// 경기장 전체. NL = 레인 수. 반환: { group, TW, crowdSpots, tick(시계 초 — 깃발 펄럭), innerTrees(굽이 안 나무 [잎, 줄기] — 놀이 무리 자리는 비운다), inner[안쪽 난간 곁의 키 큰 것 — 깃대·거리 기둥·결승문·나무, 카메라가 그 뒤에 서는 화면에서 감춘다], dirtMat, gate, doors, placeGate, podium, PODL, board }
 export function buildStage(NL) {
     const rnd = seeded(7331 + NL);
-    const group = new THREE.Group();
+    const group = new THREE.Group(), inner = [];
     const add = (...o) => { group.add(...o); return o[0]; };
     const lam = c => new THREE.MeshLambertMaterial({ color: c });
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = new THREE.Vector3(), p4 = new THREE.Vector3(), c4 = new THREE.Color();
@@ -113,16 +113,16 @@ export function buildStage(NL) {
     // 거리 기둥(20m마다, 붉은 띠)
     { const ps = [], bs = [];
         for (let d = 0; d < P; d += 20) { path(FIN - d, -1.4, o); ps.push([o.x, 1.2, o.z]); bs.push([o.x, 2.1, o.z]); }
-        inst(new THREE.CylinderGeometry(0.09, 0.09, 2.4, 8), lam(0xffffff), ps); inst(new THREE.CylinderGeometry(0.1, 0.1, 0.4, 8), lam(0xc83a2c), bs); }
+        inner.push(inst(new THREE.CylinderGeometry(0.09, 0.09, 2.4, 8), lam(0xffffff), ps), inst(new THREE.CylinderGeometry(0.1, 0.1, 0.4, 8), lam(0xc83a2c), bs)); }
     // 결승선과 문
     {
         path(FIN, 0, o); const ang = Math.atan2(o.tx, o.tz);
         const line = add(new THREE.Mesh(new THREE.PlaneGeometry(TW + 1, 0.35), new THREE.MeshBasicMaterial({ map: canTex(64, 8, g => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#111' : '#fff'; g.fillRect(i * 4, 0, 4, 4); g.fillStyle = i % 2 ? '#fff' : '#111'; g.fillRect(i * 4, 4, 4, 4); } }) })));
         line.rotation.x = -Math.PI / 2; line.rotation.z = ang; path(FIN, TW / 2 - 1, o); line.position.set(o.x, 0.06, o.z);
-        for (const l of [-1.4, TW + 0.6]) { path(FIN, l, o); const p = add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 0.35), lam(0xf0ece0))); p.position.set(o.x, 2.6, o.z); }
+        for (const l of [-1.4, TW + 0.6]) { path(FIN, l, o); const p = add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 5.2, 0.35), lam(0xf0ece0))); p.position.set(o.x, 2.6, o.z); inner.push(p); }
         path(FIN, TW / 2 - 0.4, o);
         const top = add(new THREE.Mesh(new THREE.BoxGeometry(TW + 2.4, 1, 0.3), new THREE.MeshLambertMaterial({ map: canTex(256, 32, (g, w, h) => { g.fillStyle = '#b0362a'; g.fillRect(0, 0, w, h); g.fillStyle = '#efe3c6'; for (let i = 0; i < w; i += 16) { g.beginPath(); g.arc(i + 8, h / 2, 5, 0, 7); g.fill(); } }) })));
-        top.position.set(o.x, 5.2, o.z); top.rotation.y = ang;
+        top.position.set(o.x, 5.2, o.z); top.rotation.y = ang; inner.push(top);
     }
     // 관중석: 양쪽 직선 바깥(기와지붕·붉은 기둥·오방색 천)
     const crowdSpots = [], pillars = [], banners = [];
@@ -154,8 +154,8 @@ export function buildStage(NL) {
             path(u, -1.9, o); poles.push([o.x, 2.1, o.z]);
             flag.at.push(new THREE.Vector3(o.x, 3.75, o.z)); flag.yaw.push(Math.atan2(o.tx, o.tz) + Math.PI / 2); flag.ph.push(rnd() * 6); cols.push(OBANG[k++ % 5]);
         }
-        inst(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 6), lam(0xe8e2d2), poles);
-        flag.mesh = inst(fg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flag.at.map((p, j) => [p.x, p.y, p.z, 1, cols[j], flag.yaw[j]])); }
+        inner.push(inst(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 6), lam(0xe8e2d2), poles));
+        flag.mesh = inst(fg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flag.at.map((p, j) => [p.x, p.y, p.z, 1, cols[j], flag.yaw[j]])); inner.push(flag.mesh); }
     const eul = new THREE.Euler();
     const tick = t => {
         for (let k = 0; k < flag.at.length; k++) { q4.setFromEuler(eul.set(0, flag.yaw[k], Math.sin(t * 3 + flag.ph[k]) * 0.12)); flag.mesh.setMatrixAt(k, m4.compose(flag.at[k], q4, s4.set(1, 1, 1))); }
@@ -192,7 +192,7 @@ export function buildStage(NL) {
         const n = 36, tm = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 4.2, 7), lam(0x4a7a3a), n), tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.25, 1.2, 6), lam(0x6a4a2a), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
         for (let k = 0; k < n; k++) { const sd = k % 2 ? 1 : -1, a = rnd() * Math.PI * 2, r = 4 + rnd() * (RA - 8); const x = sd * S / 2 + Math.cos(a) * r * 0.8, z = Math.sin(a) * r; const s_ = 0.7 + rnd() * 0.6; sc.set(s_, s_, s_);
             p.set(x, 1.2 * s_ + 2.1 * s_, z); m.compose(p, q, sc); tm.setMatrixAt(k, m); tm.setColorAt(k, col.setHSL(0.28 + rnd() * 0.06, 0.38, 0.3 + rnd() * 0.1)); p.set(x, 0.6 * s_, z); m.compose(p, q, sc); tr.setMatrixAt(k, m); }
-        add(tm, tr); innerTrees = [tm, tr];
+        add(tm, tr); innerTrees = [tm, tr]; inner.push(tm, tr);
         const tb = [], tr2 = []; let k = 0;
         for (const [a, b] of [[0.05, 0.16], [0.84, 0.95]]) for (let u = a; u <= b + 0.001; u += (b - a) / 2) { const x = -S / 2 + S * u, z = -(z0 + 5 + (k % 2) * 3); tb.push([x, 0.7, z]); tr2.push([x, 2.3, z, 1, [0xc0392b, 0x2f5fa8, 0xe0b02e][k % 3]]); k++; }
         inst(new THREE.CylinderGeometry(1.7, 1.7, 1.4, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2efe6, side: THREE.DoubleSide }), tb);
@@ -225,7 +225,7 @@ export function buildStage(NL) {
             const face = new THREE.MeshLambertMaterial({ map: canTex(128, Math.max(32, Math.round(128 * h / Pd.w)), (g, w, hh) => { g.fillStyle = k ? '#efe3c6' : '#e0a82e'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#2a1f14'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, hh - 8); g.fillStyle = '#2a1f14'; g.font = `${Math.min(hh * 0.7, 80)}px 'Black Han Sans',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k + 1, w / 2, hh / 2 + 4); }) }), side = lam(k ? 0xcdbf9f : 0xc89428);
             const b = new THREE.Mesh(new THREE.BoxGeometry(Pd.w, h, Pd.w), [side, side, lam(k ? 0xdccfb0 : 0xe8b84a), side, face, side]); b.position.set([0, -1, 1][k] * Pd.w, h / 2, 0); b.castShadow = b.receiveShadow = true; podium.add(b);
         }); }
-    return { group, TW, crowdSpots, tick, innerTrees, dirtMat, gate, doors, placeGate, podium, PODL, board };
+    return { group, TW, crowdSpots, tick, innerTrees, inner, dirtMat, gate, doors, placeGate, podium, PODL, board };
 
     function ribbon(l0, l1, y, mat, n) {
         const pos = [], uv = [], idx = [], q = {};

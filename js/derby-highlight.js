@@ -6,10 +6,10 @@
     const TM = typeof module !== 'undefined' && module.exports ? require('./derby-timing') : root.DerbyTiming;
 
     // 장면 수·길이(초). budget = 경주 장면 길이 합 상한, minSum = 모자라면 장면을 늘려 채우는 하한, spot = 끝 당첨 조명 장면
-    // fin = 당첨 등수가 들어오는 장면: 결승 다툼 화면이 시작되기 pre 초 전부터(lead 범위 안), 들어온 뒤 tail 초
+    // fin = 당첨 등수가 들어오는 장면: 결승 다툼 화면이 시작되기 pre 초 전부터(lead 범위 안), 들어온 뒤 tail 초(당첨 동물이 결승 화면 밖으로 나가기 전에 끝난다)
     const CFG = {
-        long: { scenes: [3, 4], budget: 17.0, minSum: 12.2, len: [2.8, 4.8], spot: 3.0, fin: { pre: 0.8, lead: [3.5, 6.0], tail: 1.7 } },
-        short: { scenes: [2, 3], budget: 9.4, minSum: 7.6, len: [2.4, 4.0], spot: 2.6, fin: { pre: 0, lead: [4.0, 4.0], tail: 1.4 } },
+        long: { scenes: [3, 4], budget: 17.0, minSum: 12.2, len: [2.8, 4.8], spot: 3.0, fin: { pre: 1.4, lead: [4.1, 6.6], tail: 1.1 } },
+        short: { scenes: [2, 3], budget: 9.4, minSum: 7.6, len: [2.4, 4.0], spot: 2.6, fin: { pre: 0, lead: [4.3, 4.3], tail: 1.1 } },
         gap: 0.6,          // 장면 사이 최소 간격(같은 순간을 두 번 보이지 않게)
         hitMax: 5.6,       // 솔방울 던지기 묶음(꺼내기 → 던지기 → 맞음)은 이만큼까지 길어도 된다
         spotLead: 0.35,    // 조명 장면은 당첨 동물이 들어 올려지기 이 초 전부터
