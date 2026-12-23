@@ -129,6 +129,7 @@ body.mgacha-open { overflow: hidden; }
     border: 1.5px solid var(--mgacha-ink); background: transparent; color: var(--mgacha-ink);
     font-weight: 700; font-size: 13px; cursor: pointer; box-shadow: none;
 }
+.mgacha-modal .mgacha-equip[hidden] { display: none; }
 .mgacha-modal .mgacha-equip:disabled { opacity: 0.6; cursor: default; }
 
 .mgacha-modal .mgacha-pull {

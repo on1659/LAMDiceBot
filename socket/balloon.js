@@ -11,6 +11,7 @@ const deguri = require('./deguri');
 const highlight = require('./balloon-highlight');                        // Jev 하이라이트 — 끝난 타임라인에서 장면 후보(순수 함수)
 const jev = require('./jev');                                            // TypeSafe Jev 호출(키 없으면 코드 점수)
 const highlightFeedback = require('../db/balloon-highlight-feedback');   // 👍/👎·GIF 저장 → 코드 점수 가중치 배율
+const { isChristmas } = require('../db/event');
 const { PICKABLE_CREATURES: CREATURES } = deguri;   // 고를 수 있는 동물 목록은 데구리와 한 벌(시트가 같다 — 숨긴 동물 제외)
 
 // ─── 공유 상수 (js/balloon.js 상단과 반드시 동일 값) ───
@@ -22,6 +23,10 @@ const HISTORY_MAX = 100;
 const BALLOON_COLORS = 8;         // 색 풍선 수(클라 BALLOON 팔레트) — colorIdx = 입장 순 % 8
 const HIGHLIGHT_CODE_SHARE = 0.2;   // Jev 하이라이트: 5판에 1판은 Jev 에 묻지 않고 코드 점수로(반응 비교용 — 데구리와 같은 값, 'Jev' 표시 없음)
 
+const EVENT_SKIN = 'xmas';        // 크리스마스 이벤트(관리자 이벤트 1225) 동안 모두가 입는 스킨 — 시트 이름 {동물}-xmas
+
+// 이벤트 동안은 장착한 스킨 대신 이벤트 스킨. 장착·소유는 그대로 두므로 이벤트가 끝나면 돌아온다
+function wearEventSkin(p) { if (isChristmas()) { p.skin = EVENT_SKIN; delete p.skinName; } return p; }
 function assignCreature(idx) { return CREATURES[idx % CREATURES.length]; }
 
 function clearTimers(mb) {
@@ -136,6 +141,7 @@ async function startBalloon(room, gameState, io, ctx) {
     try {
         result = await sim.simulate(players, seed, currentMap(mb), { target: mb.target });
         deguri.attachCosmetics(players, gameState);   // 꾸미기는 시뮬 뒤 — 순위·타임라인에 절대 안 들어간다(소유는 시작 순간 다시 확인)
+        players.forEach(wearEventSkin);
     } catch (e) {
         console.warn('[풍선] 시뮬 실패:', e.message);
         mb.phase = 'idle'; mb.isActive = false;
@@ -261,7 +267,7 @@ module.exports = (socket, io, ctx) => {
     // 상태 동기화 (server-only 정보 미포함). preview = 대기 화면 출발 자리 + 다음 판 맵(결과와 무관한 배치라 공정성 문제 없음)
     function publicState(gameState) {
         const mb = gameState.balloon;
-        return { phase: mb.phase, picks: { ...mb.picks }, minPlayers: BALLOON_MIN_PLAYERS, preview: idlePreview(gameState) };
+        return { phase: mb.phase, picks: { ...mb.picks }, minPlayers: BALLOON_MIN_PLAYERS, christmas: isChristmas(), preview: idlePreview(gameState) };
     }
     // 출발 자리에 서는 사람 = 준비했거나 동물을 고른 사람. 준비 안 한 사람은 dim
     function idlePreview(gameState) {
@@ -271,7 +277,7 @@ module.exports = (socket, io, ctx) => {
         const seats = ensureSeats(mb, names, true);
         const players = names.map((name, i) => {
             const creature = CREATURES.includes(mb.picks[name]) ? mb.picks[name] : assignCreature(i);
-            return { id: i, owner: name, creature, colorIdx: i % BALLOON_COLORS, seat: seats[name], dim: !ready.includes(name), ...deguri.cosmeticFields(gameState.deguri, name, creature) };
+            return wearEventSkin({ id: i, owner: name, creature, colorIdx: i % BALLOON_COLORS, seat: seats[name], dim: !ready.includes(name), ...deguri.cosmeticFields(gameState.deguri, name, creature) });
         });
         return { map: currentMap(mb), players };
     }

@@ -6,6 +6,7 @@ const { recordServerGame, recordGameSession, generateSessionId } = require('../d
 const sim = require('./deguri-sim');
 const { getCatalogItem, getCatalogEntry } = require('./shop');   // 꾸미기 카탈로그(deguri_skin·deguri_balloon) — 가격·creature/skin/sprite 의 권위. 지갑·소유·장착은 로그인 계정이면 DB, 손님이면 방 메모리
 const coins = require('../db/coins');
+const { isChristmas } = require('../db/event');
 const cosmetics = require('../db/cosmetics');
 const crypto = require('crypto');
 const highlight = require('./deguri-highlight');   // Jev 하이라이트 — 끝난 타임라인에서 6초 장면 후보(순수 함수)
@@ -931,6 +932,7 @@ module.exports = (socket, io, ctx) => {
         if (!user) return cb({ ok: false, reason: 'room' });
         const slot = data && data.slot;
         if (!EQUIP_SLOTS.includes(slot)) return cb({ ok: false, reason: 'slot' });
+        if (room.gameType === 'balloon' && slot === 'deguri_skin' && isChristmas()) return cb({ ok: false, reason: 'event' });   // 크리스마스 이벤트 동안 둥둥라이더는 모두 이벤트 스킨(socket/balloon.js)
         const mb = gameState.deguri;
         const id = data && data.cosmeticId;
         const userId = socket.authedUserId || null;

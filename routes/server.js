@@ -167,6 +167,14 @@ router.get('/admin/chat-layout-stats', adminAuth, async (req, res) => {
     }
 });
 
+// 이미 열려 있는 방의 화면이 상태를 다시 받게 한다(경주 중인 화면은 무시하고 끝난 뒤 받는다)
+function notifyEventRooms(io, rooms) {
+    for (const [roomId, r] of Object.entries(rooms)) {
+        if (r.gameType === 'balloon') io.to(roomId).emit('balloon:stateUpdated', { picks: r.gameState.balloon.picks });
+        else if (r.gameType === 'derby') io.to(roomId).emit('derby:stateUpdated', { refresh: true });
+    }
+}
+
 // 이벤트 문자열 (관리자) — 1225 = 크리스마스, 빈 문자열 = 이벤트 없음
 router.get('/admin/event', adminAuth, (req, res) => {
     res.json({ success: true, data: getEvent() });
@@ -181,6 +189,7 @@ router.post('/admin/event', adminAuth, async (req, res) => {
         const { getPool } = require('../db/pool');
         if (!getPool()) return res.status(503).json({ success: false, error: 'DB 미연결' });
         await saveEvent(value.trim());
+        notifyEventRooms(req.app.get('io'), req.app.get('rooms') || {});
         res.json({ success: true, data: getEvent() });
     } catch (e) {
         res.status(500).json({ success: false, error: '이벤트 저장 실패' });

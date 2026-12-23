@@ -44,8 +44,9 @@ export function makeCrowd({ renderer, scene, stage, runners, withAlone, grabPixe
     const kinds = [...new Set(runners.map(R => R.creature))];
     const bodyOf = id => runners.find(R => R.creature === id);
     // 낱장 변형: 종마다 기본 + 스킨 입은 변형 ATLAS.skins 개(종을 돌아가며, 고를 수 있는 스킨 중 해시로)
-    const vars = kinds.map(id => ({ id, skin: 'base' }));
-    for (let i = 0; i < ATLAS.skins; i++) {
+    const xmas = runners[0].skin === 'xmas';   // 크리스마스 이벤트에는 관중도 모두 산타·루돌프 차림
+    const vars = kinds.map(id => ({ id, skin: bodyOf(id).skin }));
+    if (!xmas) for (let i = 0; i < ATLAS.skins; i++) {
         const id = kinds[i % kinds.length], spec = bodyOf(id).spec, opts = [spec.skin, 'gentleman', ...(spec.styles || []).map(s => s.id)];
         for (let k = 0; k < opts.length; k++) { const skin = opts[(Math.floor(hash(i * 13.7 + kinds.length) * opts.length) + k) % opts.length]; if (!vars.some(v => v.id === id && v.skin === skin)) { vars.push({ id, skin }); break; } }
     }
@@ -66,7 +67,7 @@ export function makeCrowd({ renderer, scene, stage, runners, withAlone, grabPixe
                 renderer.setRenderTarget(rt); renderer.clear(); renderer.render(m.parent, oc);
             });
         });
-        R.actor.setSkin('base');
+        R.actor.setSkin(R.skin);
     });
     const atlas = grabPixels(rt, W, H);
     renderer.setRenderTarget(null); rt.dispose();
