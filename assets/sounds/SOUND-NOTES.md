@@ -125,10 +125,14 @@
 | `balloon_goal` | `assets/sounds/balloon/goal.mp3` | 내 동물 도착 | js/balloon.js onTimelineEvent | ✅ 실제 파일 |
 | `balloon_lose` | `assets/sounds/balloon/lose.mp3` | 결승 순간 | js/balloon.js onFinale | ✅ 실제 파일 |
 | `balloon_bgm` | `assets/sounds/balloon/bgm.mp3` | 경주 중 (루프) | js/balloon.js setBalloonBgm | ✅ 실제 파일 (22초) |
-| `derby_start` · `derby_bgm` · `derby_lose` | `assets/sounds/derby/start·bgm·cheer.mp3` | 출발 4초 전(파일의 4초째가 출발음) · 출발음부터 결승 순간까지(루프 0.35) · 당첨 등수가 들어온 순간 | js/derby.js onStart/onFinale | ✅ 실제 파일 |
-| `derby_goal·item·bonk·soft·stride·boost·skill·swish·fall·boing·quake` | `assets/sounds/derby/*.mp3`(soft = bump-soft) | 경주 중 사건 | js/derby.js EVENT_SOUNDS | ✅ 실제 파일 |
+| `derby_bgm` · `derby_stride` · `derby_crowd` | `assets/sounds/derby/bgm·stride·crowd.mp3` | 반복. 문 열림 → 음악·발소리는 당첨 등수가 들어올 때까지, 관중은 단상이 끝날 때까지(결승 다툼부터 0.35) | js/derby.js LOOP_VOLS | ✅ 실제 파일 |
+| `derby_count·start·gate·ooh·lose` | `assets/sounds/derby/count·start·gate·ooh·cheer.mp3` | 3·2·1 · 총소리(문 열림) · 문 · 결승 다툼 시작과 당첨 자리 바뀜 · 당첨 등수가 들어온 순간 | js/derby.js onStart/onEvent/onFinale | ✅ 실제 파일 |
+| `derby_item(_2)·throw·hit(_2)·swish·soft(_2)·stumble·fall(_2)·bonk·quake·boost·skill(_2)·boing·goal·goal_2·cutin` | `assets/sounds/derby/*.mp3`(soft = bump-soft, `_2` = `-2`) | 경주 중 사건 | js/derby.js SOUNDS·EVENT_SOUNDS | ✅ 실제 파일 |
+| `derby_pop·roll·board·stamp·win` | `assets/sounds/derby/*.mp3` | 단상 색종이 · 사진 판정 · 전광판 한 줄 · 확정 도장 · 당첨 조명 | js/derby.js SOUNDS·EVENT_SOUNDS | ✅ 실제 파일 |
 
-> 데리스 소리 14개는 단독판(deguri `assets/sounds/race`)에서 가져왔다(2026-12-22). 크기·겹침 간격도 단독판 값. 내 동물(고른 사람에 내가 있는 동물) 사건만 0.9, 남의 동물 0.5, 바위 0.7.
+> 데리스 소리 33개는 2026-12-23 에 새로 만들었다. 크기·최소 간격은 js/derby.js `SOUNDS` 표가 원본. 내 동물(고른 사람에 내가 있는 동물, 솔방울은 맞은 쪽) 소리는 1.5배(최대 0.9)에 간격 제한 없음.
+> 때는 js/derby-3d.js 가 알린다(`onEvent`: 화면에 보인 사건 + `emitCue` 화면 연출). `_2` 는 번갈아 내는 변주, `derby_goal_2` 만 따로(1등·당첨 말고 나머지 등수). 큰 그림이 뜨는 기술은 `derby_cutin` 만 낸다.
+> 다시 보기·하이라이트는 한 번 나는 소리만 내고 반복 소리 셋은 안 튼다(하이라이트엔 총소리도 없다). 파일을 바꾸면 sound-config.json 의 `?v=` 도 올린다.
 
 
 ### 경주 중 사건·뽑기 소리 (2026-10-20 추가)
