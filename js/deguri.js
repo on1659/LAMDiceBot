@@ -1955,7 +1955,7 @@ socket.on('deguri:startPos', function (data) {
 });
 
 socket.on('deguri:error', function (message) {
-    showCustomAlert(typeof message === 'string' ? message : '오류가 발생했습니다.', 'error');
+    showCustomAlert(typeof message === 'string' ? escapeHtml(message) : '오류가 발생했습니다.', 'error');
 });
 
 // 캔버스에 대기 화면(출발대)을 그릴 때 — 대기 단계이거나, 이 화면에 경주 타임라인이 없을 때(경주 중·끝난 뒤 들어와 본 판이 없음).

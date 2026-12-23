@@ -139,6 +139,9 @@ check('투표 룰렛', () => {
     assert.strictEqual(inv.rank, null); assert.ok(/무효/.test(inv.reason));
     const one = rules.decideTargetRank({ a: 2, b: 2, c: 9 }, 3);
     assert.strictEqual(one.rank, 2); assert.ok(/몰려/.test(one.reason));
+    const last = rules.decideTargetRank({ a: 5, b: 5, c: 4 }, 2, 5);   // 출전 5마리 중 2마리만 고름 — '꼴등' 단추(5)는 고른 동물 중 꼴등, 4등은 무효
+    assert.strictEqual(last.rank, 2); assert.ok(/꼴등/.test(last.reason));
+    assert.strictEqual(rules.decideTargetRank({ a: 4 }, 2, 5).rank, null);
     const seen = new Set();
     for (let k = 0; k < 300; k++) { const r = rules.decideTargetRank({ a: 1, b: 2, c: 2 }, 2); seen.add(r.rank); assert.ok(/룰렛/.test(r.reason)); }
     assert.deepStrictEqual([...seen].sort(), [1, 2], '가중 랜덤이 두 등수를 다 뽑지 않음');

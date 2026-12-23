@@ -501,7 +501,7 @@ function updateStartButton() {
     var canStart = isHost && derbyState.phase !== 'playing' && !isDerbyActive && rc >= minP;
     if (startBtn) {
         startBtn.disabled = !canStart;
-        startBtn.innerHTML = '<i class="mi mi-paw"></i> ' + (rc < minP ? '경주 시작 (' + minP + '명 이상 준비)' : '경주 시작');
+        startBtn.innerHTML = '<i class="ui ui-derby"></i> ' + (rc < minP ? '경주 시작 (' + minP + '명 이상 준비)' : '경주 시작');
     }
 }
 // 출전 동물 버튼(번호판·그림·이름) — 내 것만 표시. 남이 무엇을 골랐는지는 출발 전까지 모른다(고른 사람 이름만)
@@ -711,7 +711,7 @@ function plateHtml(idx) {
 function outcomeText(d) {
     var w = d.winners || [];
     if (d.outcome === 'single') return '당첨: ' + w[0];
-    if (d.outcome === 'tie') return '동점! ' + w.join(', ') + ' — 단거리 재경기';
+    if (d.outcome === 'tie') return '동점! ' + w.join(', ') + (d.rematchAt === null ? ' — 동점자가 나가서 재경기는 없어요' : ' — 단거리 재경기');
     if (d.outcome === 'none') return '당첨자가 없어요';
     return '';
 }
@@ -995,13 +995,17 @@ socket.on('readyUsersUpdated', function (rUsers) {
 // ============================================
 // 소켓 이벤트 — 데리스 전용
 // ============================================
-socket.on('derby:error', function (message) { showCustomAlert(typeof message === 'string' ? message : '오류가 발생했습니다.', 'error'); });
+socket.on('derby:error', function (message) { showCustomAlert(typeof message === 'string' ? escapeHtml(message) : '오류가 발생했습니다.', 'error'); });   // 안 고른 사람 이름이 들어온다
 
 // 3D 화면에 대기 줄을 세울 때 — 대기 단계이거나, 이 화면에 본 판이 없을 때
 function showsLineup() { return (derbyState.phase === 'idle' && !isDerbyActive) || !derbyState.reveal; }
 socket.on('derby:stateUpdated', function (data) {
     if (!data) return;
     if (data.refresh) { if (derbyState.phase !== 'playing') socket.emit('derby:requestState'); return; }   // 누가 나갔다 — 내 몫을 다시 받는다
+    if (isDerbyActive || derbyState.phase === 'playing') {   // 연결이 끊긴 사이 경주가 끝났다 — 놓친 이벤트를 받은 것과 같이 정리
+        if (data.phase === 'finished' && data.gameEnd) onGameEnd(data.gameEnd);
+        else if (data.phase === 'idle') onRoundReset();
+    }
     derbyState.picks = data.picks || {};          // 내 것만(비밀)
     derbyState.pickedUsers = data.pickedUsers || [];
     derbyState.votes = data.votes || {};
@@ -1064,7 +1068,7 @@ function setSchedule(at) {
     clearInterval(scheduleTimer); scheduleTimer = null;
     // 재경기를 기다리는 동안엔 '경주 뒤' 줄을 접는다 — 폰 틀(js/mobile-game.js)이 그 줄을 보고 결과 화면으로 여겨 동물 고르기를 숨긴다
     if (derbyState.phase === 'finished' && !isDerbyActive) showAfterRace(!at);
-    if (!at) { if (derbyState.phase !== 'playing') setGameStatus(''); return; }
+    if (!at) { derbyState.rematch = false; renderMode(); if (derbyState.phase !== 'playing') setGameStatus(''); return; }   // 예약이 풀리면 다음 판은 재경기가 아니다
     var tick = function () {
         var left = Math.ceil((derbyState.scheduledStartAt - Date.now()) / 1000);
         if (left < 0 || derbyState.phase === 'playing') { clearInterval(scheduleTimer); scheduleTimer = null; return; }
@@ -1074,7 +1078,8 @@ function setSchedule(at) {
     scheduleTimer = setInterval(tick, SCHEDULE_TICK_MS);
 }
 socket.on('scheduledStartUpdated', function (data) { setSchedule(data && data.scheduledStartAt); });
-socket.on('derby:gameEnd', function (data) {
+function onGameEnd(data) {
+    if (derbyState.reveal && derbyState.reveal.round !== data.round) derbyState.reveal = null;   // 끊긴 사이 다른 판이 끝났다 — 옛 타임라인은 이 결과와 안 맞는다
     derbyState.phase = 'finished';
     isDerbyActive = false;
     setDerbyBgm(false);   // 가려진 탭은 결승 순간(onFinale)이 안 온다
@@ -1088,7 +1093,8 @@ socket.on('derby:gameEnd', function (data) {
     showAfterRace(!derbyState.scheduledStartAt);
     renderPickStatus();
     updateStartButton();
-});
+}
+socket.on('derby:gameEnd', onGameEnd);
 socket.on('derby:gameAborted', function (data) {
     isDerbyActive = false;
     setDerbyBgm(false);
@@ -1103,7 +1109,7 @@ socket.on('derby:gameAborted', function (data) {
     updateStartButton();
     socket.emit('derby:requestState');
 });
-socket.on('derby:roundReset', function () {
+function onRoundReset() {
     stopReplay();
     stopHighlight(true);
     derbyState.phase = 'idle';
@@ -1119,4 +1125,5 @@ socket.on('derby:roundReset', function () {
     renderPickStatus();
     updateStartButton();
     socket.emit('derby:requestState');
-});
+}
+socket.on('derby:roundReset', onRoundReset);
