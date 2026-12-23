@@ -18,7 +18,7 @@ const MOBILE_GAMES = {
     nameKey: 'balloonUserName', createKey: 'pendingBalloonRoom', joinKey: 'pendingBalloonJoin'
   },
   derby: { // 공개 주소는 /deris (gameType 은 derby 그대로)
-    name: '데리스', icon: 'ui-horse', path: '/deris',
+    name: '데리스', icon: 'ui-derby', path: '/deris',
     nameKey: 'derbyUserName', createKey: 'pendingDerbyRoom', joinKey: 'pendingDerbyJoin'
   }
 };
