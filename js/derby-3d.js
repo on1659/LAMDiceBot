@@ -108,7 +108,9 @@ const V = {
     },
     // 컷 나누기(보이는 초): min = 한 컷 최소, side = 옆 화면 최대, every = 사건 없는 동안 한 컷 길이쯤, pack = 사건 없는 동안 담는 무리 길이 m, long·front = 사건을 뒤에서 쫓기로·앞에서 담을 수 있는 앞뒤 길이 m, see = 사건 뒤 적어도 이만큼은 그 동물을 본다, zoom = 화각이 바뀌는 가장 빠른 정도(반각 탄젠트/초 — 급한 줌 금지),
     // 순서대로 먼저 볼 각도: run = 평소, 나머지는 사건 종류(plan.shots kind — 없으면 etc)
+    // mine = 내 동물 작은 화면이 없는 칸(폰·작은 창)에서 내 동물을 같이 담는 거리: 담을 동물 맨 앞·맨 뒤에서 [이 m 안이면 넣고, 넣은 뒤로는 이 m 까지, 그때 화각을 더 넓힐 수 있는 배수, 출발 뒤 위에서 볼 때 화면 가운데에서 떨어질 수 있는 m]
     cam: {
+        mine: [15, 17, 1.25, 2.2],
         min: 1.9, side: 3.1, every: 3.3, pack: 7, long: 5, front: 25, see: 0.8, zoom: 0.2,
         run: ['chase', 'side', 'face', 'slant'],
         of: { throw: ['chase', 'side', 'slant', 'face'], boulder: ['slant', 'face', 'side'], boost: ['chase', 'face', 'slant'], leap: ['chase', 'slant', 'side'], lead: ['chase', 'slant', 'side'], pass: ['chase', 'slant', 'side'], etc: ['slant', 'face', 'side', 'chase'] }
@@ -989,7 +991,7 @@ function evFrame(set, rock, TW) {
     if (set.all) for (const i of set.all) { lo = Math.min(lo, RS.run[i].d); hi = Math.max(hi, RS.run[i].d); }
     const dc = (lo + hi) / 2, lc = (l0 + l1) / 2, mid = at(dc, lc, 0.35 + jy * 0.6), look = mid.clone();
     const pos = A.out ? at(dc + (TW + A.out - lc) * Math.tan((cam.aspect < 1.1 ? A.yawTall : A.yaw) * Math.PI / 180), TW + A.out, A.y) : at(...angAt(A, lo, ahead(hi, RS.run.map(r => r.d)), lc, TW, cam.aspect < 1.1 && A.azTall || A.az), A.y);
-    const [cx, cy] = clearOf(), bx = E.box[0] * (1 - cx), by = E.box[1] * (1 - cy), t0 = Math.tan(effFov(set.near && A.near || A.fov[0]) * Math.PI / 360), t1 = Math.tan(effFov(A.fov[1]) * Math.PI / 360);
+    const [cx, cy] = clearOf(), bx = E.box[0] * (1 - cx), by = E.box[1] * (1 - cy), t0 = Math.tan(effFov(set.near && A.near || A.fov[0]) * Math.PI / 360), t1 = Math.tan(effFov(A.fov[1]) * Math.PI / 360) * (set.includes(mineIn()) ? V.cam.mine[2] : 1);
     FC.aspect = cam.aspect; FC.position.copy(pos); let t = t0;
     for (let it = 0; it < 4; it++) {
         look.y = mid.y - A.drop * t * pos.distanceTo(mid);
@@ -1051,8 +1053,8 @@ function camWant() {
         const ds = RS.run.map(r => r.d), lo = Math.min(...ds), hi = Math.max(...ds), c = (lo + hi) / 2, sp = Math.max(10, hi - lo + 6);
         pos = at(c - sp * 0.1, -4 - sp * 0.3, 5 + sp * 0.3); look = at(c, TW / 2 - 1, 0.3);
     } else {
-        const [c0, ld, lc] = packD(); if (camOff == null) camOff = c0 - ld; const c = ld + camOff;
-        if (CAM.shot === 'high') { pos = at(c + V.high[0], V.high[1], V.high[2]); look = at(c + 1, TW / 2 - 1, 0); }
+        const [c0, ld, lc] = packD(); if (camOff == null) camOff = c0 - ld; let c = ld + camOff;
+        if (CAM.shot === 'high') { const m = mineIn(), k = V.cam.mine[3]; if (m >= 0) c = clamp(c, RS.run[m].d - k, RS.run[m].d + k); pos = at(c + V.high[0], V.high[1], V.high[2]); look = at(c + 1, TW / 2 - 1, 0); }
         else if (CAM.shot === 'finish') {
             // 결승선 위 높은 대각선(2D 위에서 보기처럼): 결승선을 사이에 두고 들어오는 무리와 넘은 동물의 간격이 한눈에 보인다
             const F = V.finCam;
@@ -1229,7 +1231,7 @@ function director(rd) {
     // 컷 계획(camPlan — 모두 같은 때): 사건 화면이면 그 사건 동물(·바위)을, 아니면 그 컷의 무리를 담는다
     let g = null; for (const x of SH.pl.segs) if (x.a <= rd) g = x;
     if (!g) { const s = rd < V.burst.hold ? 'burst' : 'high'; if (CAM.shot !== s) camShot(s, true); return; }   // 출발 → 잠깐 위에서 무리
-    const S = g.S, w = S ? shotWho(S, rd) : packOf(g.tgt ? frontWho() : CAM.seg === g ? CAM.whoSet : g.set), B = w.rock && SH.rocks.find(b => b.d === S.rock), rock = B && (B.on || RS.t < B.t0 && RS.t > B.t0 - 1.2) ? B : null;   // 바위는 나오기 직전부터 틀에 넣는다(더 일찍 넣으면 빈 자리만 비춘다)
+    const S = g.S, w = withMine(S ? shotWho(S, rd) : packOf(g.tgt ? frontWho() : CAM.seg === g ? CAM.whoSet : g.set), S || g.tgt), B = w.rock && SH.rocks.find(b => b.d === S.rock), rock = B && (B.on || RS.t < B.t0 && RS.t > B.t0 - 1.2) ? B : null;   // 바위는 나오기 직전부터 틀에 넣는다(더 일찍 넣으면 빈 자리만 비춘다)
     if (S && S.rock != null && g.ang !== 'side') w.all = S.who;
     if (CAM.seg !== g) { camShot(S ? 'ev' : 'run', true); CAM.seg = g; CAM.ang = g.ang; CAM.whoSet = w; CAM.rock = rock; CAM.whoPrev = null; }
     else if (w.join() !== CAM.whoSet.join() || rock !== CAM.rock) evSwitch(w, rock);
@@ -1261,6 +1263,15 @@ function chipMark(i, cls) {
 }
 // 평소 컷 도중 혼자 처진 동물(넘어짐 등)은 놓아 준다 — 무리가 작아지지 않게
 function packOf(w) { const ds = w.map(i => RS.run[i].d).sort((a, b) => a - b), m = ds[ds.length >> 1]; return w.filter(i => RS.run[i].d > m - V.cam.pack); }
+const mineIn = () => SH.my && !INS.layout && !SH.hl && !SH.finished[SH.my.i] ? SH.my.i : -1;   // 큰 화면에 꼭 담을 내 동물
+// 작은 화면(V.inset)이 없는 칸(폰·작은 창)에서는 내 동물을 큰 화면에 같이 담는다(사용자 2026-12-23 '내 말이 뭔지 알 수가 없어'). 사건·당첨 다툼(keep)에서 너무 멀면 그대로 두고, 평소 화면이면 내 동물 둘레 무리로 바꾼다
+function withMine(w, keep) {
+    const m = mineIn(); if (m < 0 || w.includes(m)) return w;
+    const d = RS.run[m].d, ds = w.map(i => RS.run[i].d), far = V.cam.mine[CAM.whoSet.includes(m) ? 1 : 0];
+    if (d > Math.min(...ds) - far && d < Math.max(...ds) + far) w.push(m);
+    else if (!keep) return RS.order.filter(i => Math.abs(RS.run[i].d - d) < V.cam.pack);
+    return w;
+}
 // 마지막 직선 화면: 당첨 다툼 무리 중 아직 안 들어온 동물(다 들어왔으면 당첨 칸 동물)
 function frontWho() { const w = tgtGroup().filter(i => !RS.run[i].fin); return w.length ? w : [RS.order[SH.target - 1]]; }
 // ─── 경주 중 사건을 화면으로(산삼 react·TALK) ─────────────────
