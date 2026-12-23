@@ -53,6 +53,10 @@
         storm: '#4b5066', stormHi: '#8a90a8', bolt: '#ffe066',
         door: '#a7b1bc', doorDark: '#5c6773', updraft: 'rgba(255,255,255,0.18)', updraftArrow: 'rgba(255,255,255,0.7)',
         sign: '#ffffff', signInk: '#14110f', hinge: '#3a2a1a', platHint: 'rgba(255,255,255,0.75)', hud: 'rgba(20,17,15,0.72)', hudInk: '#ffffff', mmEdge: '#e0a93a', mmBand: '#ffd166' };   // mmEdge·mmBand = --deguri-gold-deep·--deguri-gold(캔버스라 값으로)
+    // 크리스마스 이벤트(관리자 이벤트 1225) — 서버가 모든 동물에 'xmas' 스킨을 입히므로 그걸 보고 켠다. 배경 그림뿐이라 결과와 무관하다
+    //  props/xmas-tree.webp 110×160 — 데리스 3D 트리(js/derby-3d-xmas.js)를 그대로 도트로 옮긴 것
+    var XMAS = { skin: 'xmas', skyLow: [186, 66, 72], skyHigh: [58, 12, 34], veil: 'rgba(150,18,36,0.5)', red: '#d0141f', white: '#fffaf4', snow: '#f1f6fc', snowShade: '#cfdcec', rock: 'rgba(140,16,30,0.42)',
+        cord: '#1f6b3a', bulbs: ['#ffd45a', '#ff6b5e', '#8fe388', '#fffaf4'], treeW: 110, treeH: 160, gap: 230, flakes: 70 };
     var BALLOON = ['#ff5a5f', '#ffb400', '#3db4f2', '#7ed957', '#c77dff', '#ff8fab', '#ff7b29', '#2ec4b6'];
     var SPRITE = { frames: 4, size: 160, fps: 7 };          // 동물 시트 row 0 = 서기 4칸(데구리 manifest)
     var EAGLE = { cell: 256, h: 160, frames: 4, fps: 10, w: 92 };
@@ -638,11 +642,14 @@
         function renderEnd() { if (tl) { stop(); lastSim = -1; drawAt(tl.durationMs, 0); startEndLoop(); } }
 
         // ── 그리기(목업 그대로) ──
-        function skyColor(k) { var a = C.skyLow, b = C.skyHigh; return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * k); }).join(',') + ')'; }
+        var xmasOn = false;   // 아무도 준비하지 않아 동물이 없는 동안에는 마지막 상태를 지킨다
+        function festive() { if (people.length) xmasOn = people[0].skin === XMAS.skin; return xmasOn; }
+        function skyColor(k) { var a = festive() ? XMAS.skyLow : C.skyLow, b = festive() ? XMAS.skyHigh : C.skyHigh; return 'rgb(' + a.map(function (v, i) { return Math.round(v + (b[i] - v) * k); }).join(',') + ')'; }
         function drawBackground() {
             var k = clamp(cam / worldH(), 0, 1);
             ctx.fillStyle = skyColor(k); ctx.fillRect(-10, -10, W + 20, H + 20);
             drawFarBackground(k);
+            if (festive()) { ctx.fillStyle = XMAS.veil; ctx.fillRect(-10, -10, W + 20, H + 20); }
             if (k > 0.45) { ctx.globalAlpha = (k - 0.45) / 0.55; ctx.fillStyle = C.star; STARS.forEach(function (st) { ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2); ctx.fill(); }); ctx.globalAlpha = 1; }
             ctx.fillStyle = C.cloud; ctx.globalAlpha = 0.35 * (1 - k * 0.6);
             CLOUDS.forEach(function (c) {
@@ -656,6 +663,46 @@
                 ctx.strokeStyle = C.alt; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke(); ctx.setLineDash([]);
                 ctx.fillStyle = C.alt; ctx.fillText(y / 10 + 'm', 6, yy - 2);
             }
+            if (festive()) drawXmasSky();
+        }
+        // ── 크리스마스 배경: 눈구름 위 트리(출발부터 도착까지 좌우 번갈아) · 가로 전구 줄 · 내리는 눈. 모두 장애물 뒤에 그린다 ──
+        function xmasTree(x, feet, h) { var im = BP('xmas-tree'); if (ok(im)) ctx.drawImage(im, x - h * XMAS.treeW / XMAS.treeH / 2, feet - h, h * XMAS.treeW / XMAS.treeH, h); }
+        function drawXmasSky() {
+            var clockS = now() / 1000, far = cam * 0.55, n0 = Math.floor((far - H / s) / XMAS.gap), n1 = Math.ceil((far + H / s) / XMAS.gap), n, i;
+            for (n = Math.max(1, n0); n <= n1; n++) {   // 트리 섬 — 구름(CLOUDS)과 같은 시차로 뒤에서 천천히 지나간다
+                var h = (92 + (n * 37) % 40) * s, x = (n % 2 ? 0.14 + (n * 13 % 7) / 100 : 0.86 - (n * 17 % 7) / 100) * W, y = H / 2 - (n * XMAS.gap - far) * s + Math.sin(clockS * 0.8 + n) * 3;
+                if (y < -20 || y - h > H + 20) continue;
+                ctx.globalAlpha = 0.72; xmasTree(x, y, h);
+                ctx.globalAlpha = 0.4; if (ok(BP('cloud'))) ctx.drawImage(BP('cloud'), 0, 0, 192, 96, x - h * 0.55, y - h * 0.13, h * 1.1, h * 0.55);   // 흐리게 — 밟는 구름 쿠션과 헷갈리지 않게
+                ctx.globalAlpha = 1;
+            }
+            for (n = Math.max(1, Math.floor((cam - H / s) / 500)); n * 500 < Math.min(worldH(), cam + H / s); n++) {   // 전구 줄 — 세계에 붙어 있다
+                var gy = sy(n * 500 + 60), sag = 26 * s, span = W / 3;
+                if (gy < -sag * 2 || gy > H + 20) continue;
+                ctx.strokeStyle = XMAS.cord; ctx.lineWidth = Math.max(2, 2.5 * s); ctx.beginPath(); ctx.moveTo(0, gy);
+                for (i = 0; i < 3; i++) ctx.quadraticCurveTo((i + 0.5) * span, gy + sag * 2, (i + 1) * span, gy);
+                ctx.stroke();
+                for (i = 0; i < 18; i++) {
+                    var u = (i % 6 + 0.5) / 6, bx = (Math.floor(i / 6) + u) * span, by = gy + sag * 4 * u * (1 - u) + 3 * s;
+                    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(clockS * 3 + i * 1.9 + n); ctx.fillStyle = XMAS.bulbs[i % 4]; dot(bx, by, Math.max(2.5, 3.2 * s));
+                }
+                ctx.globalAlpha = 1;
+            }
+            ctx.fillStyle = XMAS.white;
+            for (i = 0; i < XMAS.flakes; i++) {
+                var fall = 26 + (i * 29) % 34, fy = (i * 137.5 + clockS * fall + cam * s * 0.8) % (H + 20), fx = (i * 0.618 % 1) * W + Math.sin(clockS * 0.9 + i) * 8;
+                ctx.globalAlpha = 0.5 + (i % 5) * 0.1; dot(fx, (fy + H + 20) % (H + 20) - 10, 1.2 + (i % 4) * 0.7);
+            }
+            ctx.globalAlpha = 1;
+        }
+        function xmasGround(gy) {   // 눈 덮인 땅
+            ctx.fillStyle = XMAS.snow; ctx.fillRect(0, gy, W, H - gy + 10);
+            ctx.fillStyle = XMAS.snowShade; for (var i = 0; i < 26; i++) { ctx.beginPath(); ctx.ellipse((i * 0.618 % 1) * W, gy + 14 + (i * 41) % Math.max(20, H - gy), 9 + i % 7, 2.5, 0, 0, Math.PI * 2); ctx.fill(); }
+        }
+        function candy(x, y, w, h) {   // 사탕 줄무늬 띠(왼쪽 위 기준)
+            ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.fillStyle = XMAS.white; ctx.fillRect(x, y, w, h); ctx.fillStyle = XMAS.red;
+            for (var cx = x - h; cx < x + w; cx += h * 2.4) { ctx.beginPath(); ctx.moveTo(cx, y + h); ctx.lineTo(cx + h, y); ctx.lineTo(cx + h * 2.2, y); ctx.lineTo(cx + h * 1.2, y + h); ctx.fill(); }
+            ctx.restore();
         }
         // 먼 배경(빈 하늘 채우기, §11-5) — 땅 근처는 데구리 sky-far(언덕), 그 위는 높이 띠마다 balloon/bg/sky-*.webp 를 겹쳐 흐리게 바꾼다. 천천히 미끄러진다(시차)
         function drawFarBackground(k) {
@@ -690,11 +737,13 @@
                 if (ok(P('tree'))) ctx.drawImage(P('tree'), sx(8), gy - 112 * s, 80 * s, 112 * s);
                 if (ok(P('bush'))) ctx.drawImage(P('bush'), sx(270), gy - 40 * s, 64 * s, 48 * s);
                 if (ok(P('bushS'))) ctx.drawImage(P('bushS'), sx(150), gy - 22 * s, 32 * s, 24 * s);
+                if (festive()) [[-60, 150], [44, 118], [WORLD_W / 2, 92], [WORLD_W - 40, 126], [WORLD_W + 62, 156]].forEach(function (q) { xmasTree(sx(q[0]), gy + 3 * s, q[1] * s); });
             }
             if (gy < H) {
                 if (ok(P('meadow'))) ctx.drawImage(P('meadow'), 0, 0, 1024, 1024 * (H - gy + 10) / W, 0, gy, W, H - gy + 10);
                 else { ctx.fillStyle = C.ground; ctx.fillRect(0, gy, W, H - gy + 10); }
-                ctx.fillStyle = C.groundDark; ctx.fillRect(0, gy, W, 5);
+                if (festive()) xmasGround(gy);
+                ctx.fillStyle = festive() ? XMAS.snowShade : C.groundDark; ctx.fillRect(0, gy, W, 5);
             }
             map.plats.forEach(function (q, i) {
                 var y = sy(q.y); if (y < -40 || y > H + 20) return;
@@ -713,6 +762,7 @@
                         ctx.fillStyle = C.plat; ctx.fillRect(2, 3, half - 4, 3 * s);
                         ctx.fillStyle = C.platTop; ctx.beginPath(); ctx.roundRect(-1, -2, half + 1, 4, 2); ctx.fill();
                     }
+                    if (festive()) candy(3 * s, -2, half - 3 * s, 4.5 * s);
                     ctx.restore();
                     if (!ok(plank)) { ctx.fillStyle = C.hinge; dot(hx, y + th / 2, 3); }
                 });
@@ -738,6 +788,7 @@
             drawHazards(t, clockS);
             drawSigns();
             var fy = sy(worldH());
+            if (festive() && fy > -60 && fy - 170 * s < H) [[0.13, 165], [0.87, 165], [0.31, 118], [0.69, 118]].forEach(function (q) { xmasTree(q[0] * W, fy + 12 * s, q[1] * s); });
             if (fy > -60 && fy < H + 60) {   // 도착 지점 = 구름 줄(§12-4) — 구름 쿠션 그림을 이어 깐다(없으면 흰 원)
                 if (ok(BP('cloud'))) {
                     var cw3 = 96 * s, ch3 = cw3 / 2;
@@ -903,6 +954,17 @@
                     for (var y = q.y0; y < q.y1 + 12; y += 12) { var yy = Math.min(y, q.y1); ctx.lineTo(sx(BW.sectionBounds(q, yy - q.y0)[side]), sy(yy)); }
                     ctx.lineTo(side ? W : 0, sy(q.y1)); ctx.closePath();
                     ctx.fillStyle = rockFill() || C.rock; ctx.fill(); ctx.strokeStyle = C.rockDark; ctx.lineWidth = 3; ctx.stroke();
+                    if (festive()) {
+                        ctx.fillStyle = XMAS.rock; ctx.fill();
+                        if (!q.thorn) {   // 벽 안쪽 모서리를 사탕 지팡이로 — 가시벽은 가시가 보이게 둔다
+                            ctx.lineWidth = 6 * s; ctx.strokeStyle = XMAS.white;
+                            for (var pass = 0; pass < 2; pass++) {
+                                ctx.beginPath(); for (var y3 = q.y0; y3 < q.y1 + 12; y3 += 12) { var y4 = Math.min(y3, q.y1); ctx.lineTo(sx(BW.sectionBounds(q, y4 - q.y0)[side]) + (side ? 3 : -3) * s, sy(y4)); }
+                                ctx.stroke(); ctx.strokeStyle = XMAS.red; ctx.setLineDash([9 * s, 9 * s]);
+                            }
+                            ctx.setLineDash([]);
+                        }
+                    }
                     if (q.thorn) {   // 가시벽 — 닿으면 터진다. 가시 덩굴 타일(thorn.webp 32×96, 가시가 오른쪽)을 벽 따라 세운다 — 오른쪽 벽은 뒤집어 안쪽을 향하게
                         var d = side ? -1 : 1, th2 = ok(BP('thorn'));
                         var tw = 14 * s, tH = 42 * s;

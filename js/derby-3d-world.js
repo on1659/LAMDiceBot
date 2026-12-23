@@ -41,6 +41,7 @@ export function makeSky(scene) {
 export function buildStage(NL) {
     const rnd = seeded(7331 + NL);
     const group = new THREE.Group(), inner = [];
+    const skin = {};   // 크리스마스 이벤트 때 색을 바꿀 것들(js/derby-3d-xmas.js dress)
     const add = (...o) => { group.add(...o); return o[0]; };
     const lam = c => new THREE.MeshLambertMaterial({ color: c });
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), s4 = new THREE.Vector3(), p4 = new THREE.Vector3(), c4 = new THREE.Color();
@@ -66,13 +67,13 @@ export function buildStage(NL) {
     };
     const grassT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#7a9c4a'; g.fillRect(0, 0, w, h); blot(g, w, h, 14, 30, 60, ['rgba(124,170,74,0.45)', 'rgba(92,136,58,0.35)']); for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.5 ? '#86ae50' : '#668c3e'; g.fillRect(rnd() * w, rnd() * h, 2, 4); } }, [60, 60]);
     const ground = add(new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: grassT })));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+    skin.ground = ground; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
     // 안쪽 잔디 줄무늬
     const stripeT = canTex(256, 32, (g, w, h) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#8ab454' : '#7ca44c'; g.fillRect(i * 32, 0, 32, h); } }, [3, 1]);
     const shape = new THREE.Shape(), o = {};
     for (let k = 0; k <= 160; k++) { path(k / 160 * P, -0.9, o); if (k) shape.lineTo(o.x, -o.z); else shape.moveTo(o.x, -o.z); }
     const infield = add(new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({ map: stripeT })));
-    infield.rotation.x = -Math.PI / 2; infield.position.y = 0.02; infield.receiveShadow = true;
+    skin.infield = infield; infield.rotation.x = -Math.PI / 2; infield.position.y = 0.02; infield.receiveShadow = true;
     // 흙 주로 — 따뜻한 모래색 바탕에 큰 얼룩 몇 개와 드문 자갈(진흙 판은 derby-3d.js 가 색을 곱해 어둡게 한다). 조명 합이 1 을 넘어서 이보다 밝으면 바닥이 하얗게 떠 눈부시다(사용자 2026-12-23)
     const dirtT = canTex(256, 256, (g, w, h) => { g.fillStyle = '#c89d69'; g.fillRect(0, 0, w, h); blot(g, w, h, 12, 40, 80, ['rgba(218,184,130,0.55)', 'rgba(178,132,84,0.3)']); for (let i = 0; i < 70; i++) { g.fillStyle = rnd() < 0.5 ? '#b08257' : '#d8bb8c'; g.beginPath(); g.arc(rnd() * w, rnd() * h, 1.5 + rnd() * 1.5, 0, 7); g.fill(); } });
     const dirtMat = new THREE.MeshLambertMaterial({ map: dirtT, side: THREE.DoubleSide });
@@ -101,14 +102,15 @@ export function buildStage(NL) {
         inst(new THREE.PlaneGeometry(0.5, 0.13).rotateX(-Math.PI / 2), lam(0xfbf8f0), list).receiveShadow = true;
     }
     // 난간: 흰 기둥과 가로대
+    skin.posts = []; skin.rails = [];
     const postG = new THREE.BoxGeometry(0.12, 1.05, 0.12), railMat = new THREE.MeshLambertMaterial({ color: 0xf8f6ee });
     for (const [l, n] of [[-1.05, Math.round(220 * C.PACE)], [TW + 0.1, Math.round(260 * C.PACE)]]) {
         const posts = new THREE.InstancedMesh(postG, railMat, n), m = new THREE.Matrix4();
         for (let k = 0; k < n; k++) { path(k / n * P, l, o); m.makeTranslation(o.x, 0.52, o.z); posts.setMatrixAt(k, m); }
-        add(posts);
+        skin.posts.push(add(posts));
         const pts = [];
         for (let k = 0; k < 300; k++) { path(k / 300 * P, l, o); pts.push(new THREE.Vector3(o.x, 1.02, o.z)); }
-        add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 600, 0.07, 6, true), railMat));
+        skin.rails.push(add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 600, 0.07, 6, true), railMat)));
     }
     // 거리 기둥(20m마다, 붉은 띠)
     { const ps = [], bs = [];
@@ -127,6 +129,7 @@ export function buildStage(NL) {
     // 관중석: 양쪽 직선 바깥(기와지붕·붉은 기둥·오방색 천)
     const crowdSpots = [], pillars = [], banners = [];
     const z0 = RA + 0.8 + TW + 0.1;
+    skin.roofs = [];
     for (const st of STAND) {
         const x0 = -S / 2 + S * st.from, x1 = -S / 2 + S * st.to, len = x1 - x0, cx = (x0 + x1) / 2, sd = st.side, zf = z0 + SEAT.gap;
         for (let k = 0; k < st.rows; k++) {
@@ -137,8 +140,8 @@ export function buildStage(NL) {
         const front = add(new THREE.Mesh(new THREE.BoxGeometry(len, 0.9, 0.25), lam(0x8a3a2a))); front.position.set(cx, 0.45, sd * (zf - 0.15));
         const top = 0.45 + st.rows * SEAT.rise + 2.6, zb = zf + st.rows * SEAT.depth;
         for (let x = x0; x <= x1 + 0.01; x += len / Math.round(len / 8)) for (const zz of [zf - 0.1, zb]) pillars.push([x, top / 2, sd * zz, top]);
-        const roofW = zb - zf + 2.4, roof = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.35, roofW), lam(0x3b4048))); roof.position.set(cx, top + 0.35, sd * (zf + (zb - zf) / 2)); roof.rotation.x = sd * 0.12;
-        const eave = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2.6, 0.28, 2.2), lam(0x2f3338))); eave.position.set(cx, top + 0.75, sd * (zf - 1.6)); eave.rotation.x = -sd * 0.32;
+        const roofW = zb - zf + 2.4, roof = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2, 0.35, roofW), lam(0x3b4048))); skin.roofs.push(roof); roof.position.set(cx, top + 0.35, sd * (zf + (zb - zf) / 2)); roof.rotation.x = sd * 0.12;
+        const eave = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2.6, 0.28, 2.2), lam(0x2f3338))); skin.roofs.push(eave); eave.position.set(cx, top + 0.75, sd * (zf - 1.6)); eave.rotation.x = -sd * 0.32;
         const tiles = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2.6, 0.12, 0.18), lam(0xd8d2c4))); tiles.position.set(cx, top + 1.05, sd * (zf - 2.6));
         const ridge = add(new THREE.Mesh(new THREE.BoxGeometry(len + 2.4, 0.5, 0.5), lam(0x2a2e33))); ridge.position.set(cx, top + 0.9, sd * (zf + (zb - zf) * 0.62));
         const beam = add(new THREE.Mesh(new THREE.BoxGeometry(len + 1, 0.45, 0.3), lam(0xa8382a))); beam.position.set(cx, top - 0.2, sd * (zf - 0.1));
@@ -146,7 +149,7 @@ export function buildStage(NL) {
         for (let k = 0; k < n; k++) banners.push([x0 + (k + 0.5) * len / n, top - 1.6, sd * (zf - 0.3), 1, OBANG[k % 5]]);
     }
     inst(new THREE.CylinderGeometry(0.16, 0.18, 1, 8), lam(0xa8382a), pillars);
-    inst(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), banners);
+    skin.banners = inst(new THREE.PlaneGeometry(1.1, 2.2), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), banners);
     // 안쪽 난간을 따라 꽂은 오방색 깃발 — 펄럭임은 tick 에서 인스턴스 행렬만 고친다
     const flag = { at: [], yaw: [], ph: [] };
     { const fg = new THREE.PlaneGeometry(1.1, 0.75), poles = [], cols = []; fg.translate(0.55, 0, 0); let k = 0;
@@ -155,7 +158,7 @@ export function buildStage(NL) {
             flag.at.push(new THREE.Vector3(o.x, 3.75, o.z)); flag.yaw.push(Math.atan2(o.tx, o.tz) + Math.PI / 2); flag.ph.push(rnd() * 6); cols.push(OBANG[k++ % 5]);
         }
         inner.push(inst(new THREE.CylinderGeometry(0.05, 0.05, 4.2, 6), lam(0xe8e2d2), poles));
-        flag.mesh = inst(fg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flag.at.map((p, j) => [p.x, p.y, p.z, 1, cols[j], flag.yaw[j]])); inner.push(flag.mesh); }
+        flag.mesh = inst(fg, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), flag.at.map((p, j) => [p.x, p.y, p.z, 1, cols[j], flag.yaw[j]])); inner.push(flag.mesh); skin.flags = flag.mesh; }
     const eul = new THREE.Euler();
     const tick = t => {
         for (let k = 0; k < flag.at.length; k++) { q4.setFromEuler(eul.set(0, flag.yaw[k], Math.sin(t * 3 + flag.ph[k]) * 0.12)); flag.mesh.setMatrixAt(k, m4.compose(flag.at[k], q4, s4.set(1, 1, 1))); }
@@ -168,12 +171,12 @@ export function buildStage(NL) {
             if (rnd() < 0.22) col.set([0xe84a6a, 0xf2c230, 0xb05ad0, 0xff8a3d][k % 4]); else col.setHSL(0.27 + rnd() * 0.07, 0.45, 0.28 + rnd() * 0.12);
             bm.setColorAt(k, col);
         }
-        bm.instanceColor.needsUpdate = true; add(bm); }
+        bm.instanceColor.needsUpdate = true; skin.bushes = add(bm); }
     // 안마당: 결승선 맞은편 꽃밭과 전광판
     let board;
     { path(FIN, -6, o); const cols = [0xe84a6a, 0xf2c230, 0xf2efe6, 0xb05ad0, 0xff8a3d], fl = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshLambertMaterial(), 600), m = new THREE.Matrix4(), col = new THREE.Color();
         for (let k = 0; k < 600; k++) { const x = o.x + (rnd() - 0.5) * S * 0.5, z = o.z - rnd() * 5; m.makeTranslation(x, 0.12, z); fl.setMatrixAt(k, m); fl.setColorAt(k, col.set(cols[Math.abs(Math.floor(x * 0.35)) % 5])); }
-        fl.instanceColor.needsUpdate = true; add(fl);
+        fl.instanceColor.needsUpdate = true; skin.flowers = add(fl);
         path(FIN - 18 * C.PACE / 2, -24, o);
         const bd = add(new THREE.Mesh(new THREE.BoxGeometry(14, 5.2, 0.5), lam(0x2a1f14))); bd.position.set(o.x, 4.2, o.z);
         board = add(new THREE.Mesh(new THREE.PlaneGeometry(13, 4.4), new THREE.MeshBasicMaterial({ map: canTex(512, 176, (g, w, h) => { g.fillStyle = '#1d3a2a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0a82e'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16); g.fillStyle = '#efe3c6'; g.font = "bold 80px 'Black Han Sans',sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(BOARD_TEXT, w / 2, h / 2 + 4); }) })));
@@ -196,19 +199,20 @@ export function buildStage(NL) {
         const tb = [], tr2 = []; let k = 0;
         for (const [a, b] of [[0.05, 0.16], [0.84, 0.95]]) for (let u = a; u <= b + 0.001; u += (b - a) / 2) { const x = -S / 2 + S * u, z = -(z0 + 5 + (k % 2) * 3); tb.push([x, 0.7, z]); tr2.push([x, 2.3, z, 1, [0xc0392b, 0x2f5fa8, 0xe0b02e][k % 3]]); k++; }
         inst(new THREE.CylinderGeometry(1.7, 1.7, 1.4, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2efe6, side: THREE.DoubleSide }), tb);
-        inst(new THREE.ConeGeometry(2.1, 1.8, 8), new THREE.MeshLambertMaterial(), tr2);
+        skin.tents = inst(new THREE.ConeGeometry(2.1, 1.8, 8), new THREE.MeshLambertMaterial(), tr2);
     }
     // 나무와 먼 산
     { const n = 240, tm = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 7), lam(0x3f6b34), n), tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.3, 1.6, 6), lam(0x6a4a2a), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
         for (let k = 0; k < n; k++) { const a = rnd() * Math.PI * 2, r = 44 * C.PACE + rnd() * 90, x = Math.cos(a) * r * 1.4, z = Math.sin(a) * r; const sc = 0.7 + rnd() * 0.9; s.set(sc, sc * (0.8 + rnd() * 0.5), sc); p.set(x, 3 * s.y + 1.4, z); m.compose(p, q, s); tm.setMatrixAt(k, m); tm.setColorAt(k, col.setHSL(0.27 + rnd() * 0.06, 0.35, 0.25 + rnd() * 0.12)); p.set(x, 0.8, z); s.set(sc, sc, sc); m.compose(p, q, s); tr.setMatrixAt(k, m); }
-        add(tm, tr);
+        add(tm, tr); skin.pines = [innerTrees[0], tm];
         const mts = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshLambertMaterial(), 14);
         for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 330 + rnd() * 60, h = 40 + rnd() * 60, w = 55 + rnd() * 40; mts.setMatrixAt(k, m4.compose(p4.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r), q4.identity(), s4.set(w, h, w))); mts.setColorAt(k, c4.setHSL(0.3, 0.18, 0.36 + rnd() * 0.08)); }
-        add(mts); }
+        skin.hills = add(mts); }
     // 출발문(레인 수만큼 칸)
     const gate = add(new THREE.Group()), doors = [];
     const wg = new THREE.BoxGeometry(0.12, 1.6, 1.4), wm = lam(0x2f7a4a), dg = new THREE.BoxGeometry(C.LANE_W * 0.96, 0.09, 0.06), dm = lam(0xd8e0d0), walls = new THREE.InstancedMesh(wg, wm, NL + 1);
     const top = new THREE.Mesh(new THREE.BoxGeometry(C.LANE_W * NL + 0.4, 0.4, 1.6), lam(0x245e38));
+    skin.gate = [walls, top];
     const placeGate = start => {
         gate.clear(); gate.visible = true; doors.length = 0; path(start, 0, o); const ang = Math.atan2(o.tx, o.tz);
         q4.setFromAxisAngle(UP, ang);
@@ -225,7 +229,7 @@ export function buildStage(NL) {
             const face = new THREE.MeshLambertMaterial({ map: canTex(128, Math.max(32, Math.round(128 * h / Pd.w)), (g, w, hh) => { g.fillStyle = k ? '#efe3c6' : '#e0a82e'; g.fillRect(0, 0, w, hh); g.strokeStyle = '#2a1f14'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, hh - 8); g.fillStyle = '#2a1f14'; g.font = `${Math.min(hh * 0.7, 80)}px 'Black Han Sans',sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k + 1, w / 2, hh / 2 + 4); }) }), side = lam(k ? 0xcdbf9f : 0xc89428);
             const b = new THREE.Mesh(new THREE.BoxGeometry(Pd.w, h, Pd.w), [side, side, lam(k ? 0xdccfb0 : 0xe8b84a), side, face, side]); b.position.set([0, -1, 1][k] * Pd.w, h / 2, 0); b.castShadow = b.receiveShadow = true; podium.add(b);
         }); }
-    return { group, TW, crowdSpots, tick, innerTrees, inner, dirtMat, gate, doors, placeGate, podium, PODL, board };
+    return { group, TW, crowdSpots, tick, innerTrees, inner, dirtMat, gate, doors, placeGate, podium, PODL, board, skin };
 
     function ribbon(l0, l1, y, mat, n) {
         const pos = [], uv = [], idx = [], q = {};
