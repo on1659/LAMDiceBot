@@ -33,6 +33,7 @@ async function room(tag, n, gameType) {
         else { s.emit('joinRoom', { roomId, userName: name, isHost: false, password: '', ...ids }); await once(s, 'roomJoined'); }
         bots.push(s);
     }
+    for (let k = 0; k < 100 && !gameType && !bots.every(s => s.st && s.st.lineup); k++) await wait(50);   // 첫 안내(출전 동물)를 받은 뒤에 고른다
     await wait(300);
     if (!gameType) { bots[0].emit('derby:setMode', { mode: 'short' }); await once(bots[0], 'derby:stateUpdated', 4000, d => d.mode === 'short'); }
     return { roomId, bots, names, host: bots[0] };
