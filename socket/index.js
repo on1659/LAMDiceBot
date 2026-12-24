@@ -20,6 +20,7 @@ const registerShopHandlers = require('./shop');
 const { getUserFlags, setFlag, getUserPrefs, setUserPref } = require('../db/auth');
 const { startScheduler } = require('./scheduled-start');
 const { DEV_GAMES_ENABLED } = require('../config');
+const { getLobbyEvent } = require('../db/event');
 
 function setupSocketHandlers(io, rooms) {
     // 방 목록 브로드캐스트 디바운싱 (200ms leading + trailing)
@@ -201,6 +202,12 @@ function setupSocketHandlers(io, rooms) {
         socket.on('getDevFlags', () => {
             if (!checkRateLimit()) return;
             socket.emit('devFlags', { ladderEnabled: DEV_GAMES_ENABLED, deguriEnabled: DEV_GAMES_ENABLED });
+        });
+
+        // 이벤트 중 만들 수 있는 게임·남은 날 조회 — 로비가 접속할 때 묻는다. 바뀌면 utils/event-notify.js 가 모두에게 다시 보낸다
+        socket.on('getLobbyEvent', () => {
+            if (!checkRateLimit()) return;
+            socket.emit('lobbyEvent', getLobbyEvent());
         });
 
         // 각 핸들러 등록

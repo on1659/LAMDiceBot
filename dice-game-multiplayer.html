@@ -31,6 +31,8 @@
 
     <!-- Theme Variables -->
     <link rel="stylesheet" href="/css/theme.css">
+    <link rel="stylesheet" href="/css/event-spark.css">
+    <script src="/js/shared/event-spark-shared.js"></script>
     <link rel="stylesheet" href="/css/ui-icons.css">
     <script src="/js/shared/ui-icons.js"></script>
 
@@ -587,6 +589,11 @@
             border-color: var(--gt-color);
             background: rgba(var(--gt-rgb), 0.08);
             box-shadow: 0 2px 8px rgba(var(--gt-rgb), 0.18);
+        }
+
+        /* 이벤트 중 새 방을 만들 수 없는 게임 — 누르면 안내가 뜬다 */
+        .game-type-option.is-limited {
+            opacity: 0.4;
         }
 
         #createRoomSection #gameTypeInfo {
@@ -3197,6 +3204,7 @@
 
             // 서버 환경 플래그 요청 (사다리타기 방 만들기 허용 여부) — 방 만들기 화면은 로비 활성 여부와 무관하게 필요
             socket.emit('getDevFlags');
+            socket.emit('getLobbyEvent');
 
             // 재연결이면 소켓이 새로 생겨 서버 소속이 비어 있다 — 목록 요청 전에 다시 알린다
             if (currentServerId) {
@@ -3292,9 +3300,10 @@
                         <div style="font-size: 48px; margin-bottom: 12px;"><i class="ui ui-xl ui-dice"></i></div>
                         <div style="color: var(--text-secondary); font-size: 16px; margin-bottom: 8px;">아직 방이 없어요</div>
                         <div style="color: var(--text-muted); font-size: 14px; margin-bottom: 16px;">첫 번째 방을 만들어보세요!</div>
-                        <button onclick="showCreateRoomPage()" style="background: var(--dice-gradient); width: auto; padding: 10px 24px;">방 만들기</button>
+                        <button class="btn-create-first" onclick="showCreateRoomPage()" style="background: var(--dice-gradient); width: auto; padding: 10px 24px;">방 만들기</button>
                     </div>
                 `;
+                markCreateButtons();
                 const roomCountEl = document.getElementById('roomCount');
                 if (roomCountEl) roomCountEl.textContent = '(0)';
                 scheduleRoomListRefresh(); // 빈 목록에서도 주기 새로고침 유지
@@ -3669,6 +3678,40 @@
             const ladderNewBadge = document.getElementById('ladderNewBadge');
             if (ladderNewBadge) ladderNewBadge.style.display = '';
         });
+
+        // 하는 중인 이벤트 { games: 새 방을 만들 수 있는 게임, message, period, badge } 또는 null
+        let lobbyEvent = null;
+        const isRoomLimited = (gameType) => !!lobbyEvent && !lobbyEvent.games.includes(gameType);
+        const gameTypeInfoText = document.getElementById('gameTypeInfo').textContent;
+
+        function markCreateButtons() {
+            document.querySelectorAll('.room-header .btn-create, .btn-create-first').forEach(b => setEventSpark(b, lobbyEvent ? '이벤트 기간' : ''));
+        }
+
+        socket.on('lobbyEvent', (ev) => {
+            lobbyEvent = ev;
+            document.querySelectorAll('input[name="gameType"]').forEach(radio => {
+                const label = radio.closest('label');
+                label.classList.toggle('is-limited', isRoomLimited(radio.value));
+                setEventSpark(label, ev && !isRoomLimited(radio.value) ? ev.badge : '');
+            });
+            markCreateButtons();
+            document.getElementById('gameTypeInfo').textContent = ev ? (ev.period ? ev.period + ' · ' : '') + ev.message : gameTypeInfoText;
+            // 골라 둔 게임이 막혔으면 되는 게임으로 옮긴다
+            if (isRoomLimited(document.querySelector('input[name="gameType"]:checked').value)) {
+                const radio = document.querySelector(`input[name="gameType"][value="${ev.games[0]}"]`);
+                radio.checked = true;
+                radio.dispatchEvent(new Event('change'));
+            }
+        });
+
+        document.querySelector('.game-type-grid').addEventListener('click', (e) => {
+            const label = e.target.closest('.game-type-option.is-limited');
+            if (!label) return;
+            e.preventDefault();
+            e.stopPropagation();
+            showCustomAlert(lobbyEvent.message, 'info');
+        }, true);
 
         // 선택 불가 상태에서 사다리타기를 누르면 안내 (라디오가 disabled여도 라벨 클릭은 발생)
         (function() {
@@ -4449,6 +4492,12 @@
                 gameType = checkedRadio.value;
             }
             
+            // 이벤트 중에 막힌 게임(키보드로 골랐을 때 등) — 게임 페이지로 넘어가기 전에 안내
+            if (isRoomLimited(gameType)) {
+                showCustomAlert(lobbyEvent.message, 'info');
+                return;
+            }
+
             // 디버깅: 모든 라디오 버튼 상태 확인
             console.log('게임 타입 선택 상태:', {
                 gameType: gameType,

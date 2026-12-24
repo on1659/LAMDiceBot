@@ -3,6 +3,7 @@ const { issueShortcode } = require('../utils/shortcode');
 const { weightedShuffleVehicles } = require('../utils/vehicle-helpers');
 const { formatWallClock } = require('./scheduled-start');
 const { DEV_GAMES_ENABLED, DEV_GATED_GAMES } = require('../config');
+const { getLobbyEvent } = require('../db/event');
 
 // ─── 조정 가능한 상수 ───
 const HORSE_COUNT_MIN = 4;  // 경마 최소 말 수
@@ -268,6 +269,13 @@ module.exports = (socket, io, ctx) => {
         // 아래 leaveRoom(socket)보다 반드시 앞 — 거부하면서 기존 방에서 내보내면 안 된다
         if (DEV_GATED_GAMES[validGameType] && !DEV_GAMES_ENABLED) {
             socket.emit('roomError', DEV_GATED_GAMES[validGameType]);
+            return;
+        }
+
+        // 이벤트 중에는 정해진 게임만 새 방을 만들 수 있다(이미 열린 방은 그대로)
+        const lobbyEvent = getLobbyEvent();
+        if (lobbyEvent && !lobbyEvent.games.includes(validGameType)) {
+            socket.emit('roomError', lobbyEvent.message);
             return;
         }
 

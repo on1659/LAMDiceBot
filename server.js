@@ -71,11 +71,13 @@ setupRoutes(app);
 
 // WebSocket 핸들러 설정
 const { updateRoomsList } = setupSocketHandlers(io, rooms);
+const { watchEvent } = require('./utils/event-notify');
 
 // 서버 시작    
 async function startServer() {
     await initPool();
     await initDatabase();
+    watchEvent(io, rooms);
 
     await new Promise((resolve, reject) => {
         server.once('error', (err) => {

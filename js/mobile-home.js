@@ -115,7 +115,18 @@
   socket.on('roomsListUpdated', onRooms);
 
   // ─── 그림 = 방 만들기. 이름이 있으면 바로, 없으면 이름 한 번 묻고 같은 곳으로 이어간다 ───
+  var lobbyEvent = null;   // 하는 중인 이벤트 { games: 새 방을 만들 수 있는 게임, message, badge } | null
+  function isLimited(game) { return !!lobbyEvent && lobbyEvent.games.indexOf(game) < 0; }
+  socket.on('lobbyEvent', function (ev) {
+    lobbyEvent = ev;
+    $$('.tile').forEach(function (t) {
+      t.classList.toggle('is-limited', isLimited(t.dataset.game));
+      setEventSpark(t, ev && !isLimited(t.dataset.game) ? ev.badge : '');
+    });
+    setEventSpark($('#createGame'), ev ? '이벤트 기간' : '');
+  });
   function go(game, target) {
+    if (target.kind === 'create' && isLimited(game)) { toast(lobbyEvent.message); return; }
     if (!socket.connected || joining || (server && !authenticated)) { toast('연결을 확인한 뒤 다시 눌러 주세요'); return; }
     closeSheets();
     var name = currentName();
@@ -425,6 +436,7 @@
 
   // ─── 접속 ───
   socket.on('connect', function () {
+    socket.emit('getLobbyEvent');
     $('#connectionStatus').textContent = '연결됨';
     function readyLobby() {
       restoreLastServer();

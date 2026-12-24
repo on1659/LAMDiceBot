@@ -25,6 +25,8 @@
 .mobile-home .entry-start h1 { font-size: 28px; line-height: 1.25; font-weight: 800; letter-spacing: -1px; }
 .mobile-home .entry-games { flex: 1; display: grid; grid-template: repeat(2, minmax(150px, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mobile-home .entry-games .tile { min-width: 0; min-height: 150px !important; display: flex; flex-direction: column; justify-content: center; gap: 20px; padding: 16px 8px; border: 1px solid var(--mobile-line); border-radius: 20px; background: var(--mobile-card); box-shadow: none; transition: transform .15s, background .15s; }
+/* 이벤트 중 새 방을 만들 수 없는 게임 — 누르면 안내가 뜬다 */
+.mobile-home .tile.is-limited { opacity: .4; }
 .mobile-home .entry-games .tile:active { transform: scale(.97); background: var(--mobile-soft); }
 /* 셋째 줄(둥둥라이더·데리스) — 첫 화면에 다 들어오게 낮은 칸 */
 .mobile-home .entry-games .tile-low { flex-direction: row; gap: 8px; min-height: clamp(64px, 10dvh, 84px) !important; padding: 6px 10px; }

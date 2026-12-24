@@ -105,7 +105,10 @@
   socket.on('roomsListUpdated', onRooms);
 
   // ─── 그림 = 방 만들기. 이름이 있으면 바로, 없으면 이름 한 번 묻고 같은 곳으로 이어간다 ───
+  var lobbyEvent = null;   // 하는 중인 이벤트 { games: 새 방을 만들 수 있는 게임, message } | null
+  socket.on('lobbyEvent', function (ev) { lobbyEvent = ev; });
   function go(game, target) {
+    if (target.kind === 'create' && lobbyEvent && lobbyEvent.games.indexOf(game) < 0) { toast(lobbyEvent.message); return; }
     var name = currentName();
     if (!name) {
       pending = { game: game, target: target };
@@ -392,6 +395,7 @@
 
   // ─── 접속 ───
   socket.on('connect', function () {
+    socket.emit('getLobbyEvent');
     if (firstConnect) {
       firstConnect = false;
       if (auth && auth.token) validateToken(auth.token, true);

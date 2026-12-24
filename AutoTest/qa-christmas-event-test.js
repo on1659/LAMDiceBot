@@ -1,6 +1,7 @@
 // 크리스마스 이벤트 테스트 — 관리자 이벤트 문자열 1225 를 켜고 끄며 둥둥라이더·데리스·데구리 방이 바뀌는지(docs/goal/christmas-event.md)
 //   둥둥라이더: 열린 방이 바로 바뀜 · 모두 xmas 스킨 · 스킨 장착 거절 · 야식은 됨 · 한 판 reveal 도 xmas · 끄면 원래 스킨
 //   데리스: 네 마리 고정(펭귄·돼지·판다·햄스터) · 다음 판도 고정 · 끄면 다시 무작위.  데구리: 이벤트 중에도 스킨 장착 됨
+//   새 방: 이벤트 중에는 데리스·둥둥라이더만 만들어지고 다른 게임은 안내와 함께 거절, 끄면 다시 됨. 로비 화면은 켜고 끌 때 바로 lobbyEvent 를 받음
 //   사용: DB 를 붙인 로컬 서버를 띄우고 → node AutoTest/qa-christmas-event-test.js [port]   (.env 의 ADMIN_ID·ADMIN_PASSWORD 로 로그인. 끝나면 이벤트를 원래 값으로 되돌린다)
 require('dotenv').config();
 const io = require('socket.io-client');
@@ -45,6 +46,15 @@ async function room(gameType, tag, n) {
     for (let k = 0; k < 100 && !bots.every(s => s.st); k++) await wait(50);
     return bots;
 }
+// 새 방 만들기 — 되면 'ok', 거절되면 안내 문구
+async function tryCreate(gameType) {
+    const s = io(URL, { transports: ['websocket'] }), name = '새' + gameType.slice(0, 3) + uniq;
+    await once(s, 'connect');
+    const r = await new Promise(res => { s.on('roomCreated', () => res('ok')); s.on('roomError', res); s.emit('createRoom', { userName: name, roomName: name, isPrivate: false, gameType, expiryHours: 1, deviceId: 'qa-' + name + uniq, tabId: 'qa-t' + name }); });
+    s.close();
+    return r;
+}
+const OPEN_GAMES = ['derby', 'balloon'], CLOSED_GAMES = ['dice', 'roulette', 'horse-race', 'deguri', 'ladder'];
 async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) return check(true, label); await wait(50); } check(false, label); }
 
 (async () => {
@@ -69,7 +79,14 @@ async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) r
         const n0 = der[0].st.lineup.length;
         check(n0 >= derby.RUNNER_MIN && n0 <= derby.RUNNER_MAX && !der[0].st.christmas, '켜기 전 데리스 출전 4~6마리', der[0].st.lineup.join(','));
 
+        const lobby = io(URL, { transports: ['websocket'] }); bots.push(lobby);
+        let seen; lobby.on('lobbyEvent', d => { seen = d; });
+        lobby.emit('getLobbyEvent');
+        await until('켜기 전 로비: 이벤트 없음', () => seen === null);
         await event(true);
+        await until('켜자마자 로비가 앎', () => seen && sorted(seen.games) === sorted(OPEN_GAMES) && seen.badge === '이벤트 중');
+        for (const g of OPEN_GAMES) check(await tryCreate(g) === 'ok', '이벤트 중 새 방: ' + g + ' 됨');
+        for (const g of CLOSED_GAMES) { const m = await tryCreate(g); check(/크리스마스 이벤트 중/.test(m), '이벤트 중 새 방: ' + g + ' 거절', m); }
         await until('켜자마자 열린 둥둥라이더 방 두 사람 화면 모두 xmas', () => bal.every(b => b.st.christmas && b.st.preview.players.length === 2 && b.st.preview.players.every(p => p.skin === 'xmas' && !p.skinName)));
         await until('켜자마자 열린 데리스 방이 네 마리로', () => der.every(b => b.st.christmas && sorted(b.st.lineup) === LINEUP.join(',')));
         for (const id of [s.id, null]) { const r = await ack(bal[0], 'deguri:equip', { slot: 'deguri_skin', cosmeticId: id }); check(r.ok === false && r.reason === 'event', '둥둥라이더 스킨 ' + (id ? '장착' : '벗기') + ' 거절', r.reason); }
@@ -98,6 +115,8 @@ async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) r
         check(mine(bal[0]).creature === s.creature && mine(bal[0]).skin === s.skin, '원래 스킨 ' + s.skin, JSON.stringify(mine(bal[0])));
         const re = await ack(bal[0], 'deguri:equip', { slot: 'deguri_skin', cosmeticId: null, creature: s.creature });
         check(re.ok, '끄면 스킨 다시 고를 수 있음');
+        await until('끄면 로비도 앎', () => seen === null);
+        for (const g of CLOSED_GAMES) check(await tryCreate(g) === 'ok', '끈 뒤 새 방: ' + g + ' 됨');
     } catch (e) { check(false, '예외 ' + e.message); }
     finally { await event(before); bots.forEach(b => b.close()); }
     console.log(fails ? '\n실패 ' + fails + '건' : '\n전부 통과');

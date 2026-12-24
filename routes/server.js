@@ -12,7 +12,8 @@ const { issueToken, refreshToken } = require('../db/auth-tokens');
 const { getOnlineMembers, getSocketIdByUser } = require('../socket/server');
 const { getFullRanking, startNewSeason, getCurrentSeason, getSeasonList, getRankingPlayers, getWinnerCalendar } = require('../db/ranking');
 const { getSeasonVehicleStats } = require('../db/vehicle-stats');
-const { EVENTS, setEvent, findEvent, getEvents } = require('../db/event');
+const { EVENTS, today, setEvent, findEvent, getEvents } = require('../db/event');
+const { notifyEvent } = require('../utils/event-notify');
 const { getAdminStats } = require('../db/admin-stats');
 const { loadSuggestions } = require('../db/suggestions');
 
@@ -169,31 +170,27 @@ router.get('/admin/chat-layout-stats', adminAuth, async (req, res) => {
     }
 });
 
-// 이미 열려 있는 방의 화면이 상태를 다시 받게 한다(경주 중인 화면은 무시하고 끝난 뒤 받는다)
-function notifyEventRooms(io, rooms) {
-    for (const [roomId, r] of Object.entries(rooms)) {
-        if (r.gameType === 'balloon') io.to(roomId).emit('balloon:stateUpdated', { picks: r.gameState.balloon.picks });
-        else if (r.gameType === 'derby') io.to(roomId).emit('derby:stateUpdated', { refresh: true });
-    }
-}
-
 // 켜진 이벤트 목록 (관리자)
 router.get('/admin/event', adminAuth, (req, res) => {
     res.json({ success: true, data: getEvents() });
 });
 
-// 이벤트 추가·제거 (관리자) — { value: 이벤트 문자열, on }
+// 이벤트 추가·제거 (관리자) — { value: 이벤트 문자열, on, start, end }. 날짜는 'YYYY-MM-DD'(한국), 비우면 제한 없음. 이미 켜진 이벤트를 다시 추가하면 기간만 바뀐다
+const isDay = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
 router.post('/admin/event', adminAuth, async (req, res) => {
     try {
-        const { value, on } = req.body || {};
+        const { value, on } = req.body || {}, start = req.body?.start || null, end = req.body?.end || null;
         const event = typeof value === 'string' && findEvent(value.trim());
         if (!event || typeof on !== 'boolean') {
             return res.status(400).json({ success: false, error: '없는 이벤트예요. 넣을 수 있는 문자열: ' + EVENTS.map(e => `${e.value}(${e.name})`).join(', ') });
         }
+        if ((start && !isDay(start)) || (end && !isDay(end))) return res.status(400).json({ success: false, error: '날짜를 다시 확인해 주세요.' });
+        if (start && end && end < start) return res.status(400).json({ success: false, error: '종료일이 시작일보다 빨라요.' });
+        if (end && end < today()) return res.status(400).json({ success: false, error: '종료일이 이미 지났어요.' });
         const { getPool } = require('../db/pool');
         if (!getPool()) return res.status(503).json({ success: false, error: 'DB 미연결' });
-        await setEvent(event, on);
-        notifyEventRooms(req.app.get('io'), req.app.get('rooms') || {});
+        await setEvent(event, on, start, end);
+        notifyEvent(req.app.get('io'), req.app.get('rooms') || {});
         res.json({ success: true, data: getEvents() });
     } catch (e) {
         res.status(500).json({ success: false, error: '이벤트 저장 실패' });
