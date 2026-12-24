@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="/css/theme.css">
 
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; max-width: 900px; margin: 0 auto; padding: 20px; background: var(--gray-100); }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; max-width: 1080px; margin: 0 auto; padding: 20px; background: var(--gray-100); }
         .container { background: var(--bg-white); padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(var(--shadow-rgb), 0.1); }
         h1 { color: var(--dice-accent); border-bottom: 2px solid var(--dice-accent); padding-bottom: 10px; }
         .back-link { display: inline-block; margin-bottom: 20px; color: var(--dice-accent); text-decoration: none; }
@@ -26,11 +26,11 @@
 
         .admin-panel { display: none; }
         .stats-row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
-        .stat-box { flex: 1 1 120px; background: var(--purple-50); padding: 16px; border-radius: 8px; text-align: center; }
+        .stat-box { box-sizing: border-box; flex: 1 1 120px; background: var(--purple-50); padding: 16px; border-radius: 8px; text-align: center; }
         .stat-box .num { font-size: 2em; font-weight: bold; color: var(--dice-accent); }
         .stat-box .label { font-size: 0.85em; color: var(--text-secondary); }
 
-        .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-300); }
+        .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-300); }
         .tab-btn { min-height: 44px; padding: 0 18px; border: none; border-bottom: 3px solid transparent; background: none; cursor: pointer; font-size: 1em; color: var(--text-secondary); }
         .tab-btn[aria-selected="true"] { border-bottom-color: var(--dice-accent); color: var(--text-primary); font-weight: bold; }
         .event-row { display: flex; gap: 8px; max-width: 480px; }
@@ -38,33 +38,54 @@
         .event-row input:focus { border-color: var(--dice-accent); outline: none; }
         .event-row .btn-info { padding: 0 20px; border-radius: 8px; font-size: 1em; }
 
+        .days { display: flex; gap: 8px; margin-bottom: 20px; }
+        .days-btn { min-height: 36px; padding: 0 16px; border: 1px solid var(--gray-300); border-radius: 999px; background: var(--bg-white); color: var(--text-secondary); cursor: pointer; }
+        .days-btn[aria-pressed="true"] { background: var(--fill-brand); border-color: var(--fill-brand); color: var(--text-on-accent); }
+        .note { margin: 0 0 12px; font-size: 0.85rem; font-weight: normal; color: var(--text-muted); }
+        .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 32px; }
+        .two-col > .section { min-width: 0; }
+
+        .chart { position: relative; }
+        .chart-max { font-size: 0.8em; color: var(--text-muted); }
+        .chart-plot { display: flex; height: 140px; border-bottom: 1px solid var(--gray-300); }
+        .chart-col { flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 1px; }
+        .chart-bar { width: 100%; max-width: 24px; background: var(--dice-accent); border-radius: 4px 4px 0 0; }
+        .chart-col:hover, .chart-col:focus-visible { background: var(--gray-100); outline: none; }
+        .chart-axis { display: flex; font-size: 0.75em; color: var(--text-muted); }
+        .chart-axis span { flex: 1 1 0; width: 0; display: flex; justify-content: center; white-space: nowrap; }
+        .chart-tip { position: absolute; top: 0; padding: 4px 10px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); color: var(--text-primary); font-size: 0.85em; white-space: nowrap; pointer-events: none; }
+        .ratio { display: flex; align-items: center; gap: 8px; }
+        .ratio-track { flex: 1; min-width: 60px; height: 8px; border-radius: 4px; background: var(--gray-200); overflow: hidden; }
+        .ratio-fill { height: 100%; background: var(--dice-accent); }
+        details > summary { cursor: pointer; color: var(--text-secondary); padding: 8px 0; }
+        .board-post { border-bottom: 1px solid var(--gray-200); }
+        .board-post > summary { padding: 12px 0; color: var(--text-primary); }
+        .board-meta { margin-left: 8px; font-size: 0.8em; color: var(--text-muted); }
+        .board-post p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
         .section { margin-bottom: 24px; }
         .section h2 { display: flex; align-items: center; justify-content: space-between; }
-        .refresh-btn { padding: 4px 12px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); cursor: pointer; font-size: 0.8em; color: var(--text-secondary); }
+        .refresh-btn { padding: 4px 12px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); cursor: pointer; font-size: 0.85rem; color: var(--text-secondary); }
         .refresh-btn:hover { background: var(--gray-100); }
 
         table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         /* 좁은 화면에서 표가 카드 밖으로 넘치지 않게 목록 영역 안에서 가로로 민다 */
-        #roomsList, #serverList, #userList { overflow-x: auto; }
+        .table-box { overflow-x: auto; }
         th { text-align: left; padding: 10px 12px; font-size: 0.8em; color: var(--text-muted); border-bottom: 2px solid var(--gray-200); font-weight: 600; }
         td { padding: 12px; border-bottom: 1px solid var(--gray-100); font-size: 0.9em; }
+        th { white-space: nowrap; }
+        td { word-break: keep-all; }
         tr:hover td { background: var(--bg-primary); }
 
         .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.8em; color: var(--text-on-accent); }
         .badge-active { background: var(--btn-ready); }
         .badge-inactive { background: var(--btn-danger); }
-        .badge-game { background: var(--gray-300); color: var(--text-secondary); }
+        .badge-wait { background: var(--gray-200); color: var(--text-secondary); }
+        .badge-game { background: var(--gray-300); color: var(--text-secondary); white-space: nowrap; }
         .badge-game.dice { background: var(--fill-brand); color: var(--text-on-accent); }
         .badge-game.roulette { background: var(--pages-admin-badge-roulette-bg); color: var(--text-on-accent); }
         .badge-game.horse-race { background: var(--pages-admin-badge-horse-bg); color: var(--text-on-accent); }
         .badge-game.bridge { background: #5e35b1; color: white; }
-        .badge-phase { background: var(--gray-200); color: var(--text-secondary); }
-        .badge-phase.playing,
-        .badge-phase.racing,
-        .badge-phase.spinning,
-        .badge-phase.crossing,
-        .badge-phase.betting,
-        .badge-phase.order { background: var(--btn-ready); color: var(--text-on-accent); }
         .users-cell { max-width: 240px; font-size: 0.8em; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .btn-danger { padding: 6px 12px; background: var(--btn-danger); color: var(--text-on-accent); border: none; border-radius: 6px; cursor: pointer; font-size: 0.85em; }
         .btn-danger:hover { background: var(--btn-danger-hover); }
@@ -78,15 +99,24 @@
         table input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--dice-accent); }
         .empty-state { text-align: center; padding: 40px; color: var(--text-muted); }
         .error-msg { color: var(--red-500); margin-top: 8px; font-size: 0.9em; }
-        .logout-btn { float: right; padding: 6px 14px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); color: var(--text-secondary); cursor: pointer; font-size: 0.85em; }
+        .logout-btn { float: right; padding: 6px 14px; border: 1px solid var(--gray-300); border-radius: 6px; background: var(--bg-white); color: var(--text-secondary); cursor: pointer; font-size: 0.85rem; }
         .logout-btn:hover { background: var(--gray-100); }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .container { padding: 16px; }
+            .stats-row { gap: 8px; }
+            .stat-box { padding: 12px 8px; }
+            .tab-btn { padding: 0 12px; }
+            th, td { padding: 10px 8px; }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <a href="/" class="back-link">&larr; 메인으로</a>
         <span data-theme-switcher style="float: right;"></span>
-        <h1>관리자 패널 <button class="logout-btn" id="logoutBtn" style="display:none;" onclick="doLogout()">로그아웃</button></h1>
+        <h1>관리자 패널 <button class="logout-btn" id="adminLogoutBtn" style="display:none;" onclick="doLogout()">로그아웃</button></h1>
 
         <div class="login-box" id="loginBox">
             <p style="color: var(--text-secondary); margin-bottom: 20px;">관리자 계정으로 로그인</p>
@@ -99,69 +129,161 @@
         <div class="admin-panel" id="adminPanel">
             <div class="tabs" role="tablist">
                 <button class="tab-btn" role="tab" data-tab="status" aria-controls="tabStatus" aria-selected="true" onclick="showTab('status')">현황</button>
+                <button class="tab-btn" role="tab" data-tab="stats" aria-controls="tabStats" aria-selected="false" onclick="showTab('stats')">통계</button>
+                <button class="tab-btn" role="tab" data-tab="coins" aria-controls="tabCoins" aria-selected="false" onclick="showTab('coins')">코인·스킨</button>
+                <button class="tab-btn" role="tab" data-tab="board" aria-controls="tabBoard" aria-selected="false" onclick="showTab('board')">게시판</button>
+                <button class="tab-btn" role="tab" data-tab="servers" aria-controls="tabServers" aria-selected="false" onclick="showTab('servers')">서버</button>
+                <button class="tab-btn" role="tab" data-tab="users" aria-controls="tabUsers" aria-selected="false" onclick="showTab('users')">유저</button>
                 <button class="tab-btn" role="tab" data-tab="event" aria-controls="tabEvent" aria-selected="false" onclick="showTab('event')">이벤트</button>
+            </div>
+
+            <div id="tabStatus" role="tabpanel">
+                <div class="stats-row">
+                    <div class="stat-box"><div class="num" id="screens">-</div><div class="label">지금 접속한 화면</div></div>
+                    <div class="stat-box"><div class="num" id="totalRooms">-</div><div class="label">활성 방</div></div>
+                    <div class="stat-box"><div class="num" id="playingRooms">-</div><div class="label">게임 중</div></div>
+                    <div class="stat-box"><div class="num" id="roomPeople">-</div><div class="label">방에 있는 사람</div></div>
+                </div>
+                <p class="note" id="screenDevices"></p>
+                <div class="section">
+                    <h2>활성 방
+                        <span style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+                            <label style="font-size:0.85rem; font-weight:normal; color:var(--text-secondary); display:flex; align-items:center; gap:4px;">
+                                <input type="checkbox" id="autoRefreshRooms" checked> 자동 새로고침 5초
+                            </label>
+                            <button class="refresh-btn" onclick="loadRooms()">새로고침</button>
+                        </span>
+                    </h2>
+                    <div class="table-box" id="roomsList"><div class="empty-state">로딩 중...</div></div>
+                </div>
+                <div class="section">
+                    <h2>최근 게임 <button class="refresh-btn" onclick="AdminStats.load(statsDays())">새로고침</button></h2>
+                    <div class="table-box" id="recentGames"><div class="empty-state">로딩 중...</div></div>
+                </div>
+            </div>
+
+            <div id="tabStats" role="tabpanel" hidden>
+                <div class="error-msg" id="statsError" role="alert"></div>
+                <div class="days" role="group" aria-label="기간">
+                    <button class="days-btn" data-days="7" aria-pressed="false" onclick="AdminStats.load(7)">7일</button>
+                    <button class="days-btn" data-days="30" aria-pressed="true" onclick="AdminStats.load(30)">30일</button>
+                    <button class="days-btn" data-days="90" aria-pressed="false" onclick="AdminStats.load(90)">90일</button>
+                </div>
+                <div class="section">
+                    <h2>온 사람</h2>
+                    <p class="note">방에 들어온 사람 기준이에요. 같은 인터넷(IP)은 1명으로 세고, 날짜는 오전 9시에 바뀌어요.</p>
+                    <div class="stats-row" id="visitCards"></div>
+                    <div class="chart" id="visitChart"></div>
+                </div>
+                <div class="section">
+                    <h2>게임</h2>
+                    <div class="stats-row" id="playCards"></div>
+                    <div class="chart" id="playChart"></div>
+                    <details><summary>날짜별 표로 보기</summary><div class="table-box" id="dailyTable"></div></details>
+                </div>
+                <div class="section">
+                    <h2>게임별</h2>
+                    <div class="table-box" id="gameTable"></div>
+                </div>
+                <div class="section">
+                    <h2>시간대별 판 수</h2>
+                    <div class="chart" id="hourChart"></div>
+                </div>
+                <div class="two-col">
+                <div class="section">
+                    <h2>많이 시킨 메뉴 <small class="note" style="margin:0;">전체 기간</small></h2>
+                    <div class="table-box" id="menuTable"></div>
+                </div>
+                <div class="section">
+                    <h2>광고 노출</h2>
+                    <div class="table-box" id="adTable"></div>
+                </div>
+                </div>
+                <div class="section">
+                    <h2>채팅 레이아웃 분포 <button class="refresh-btn" onclick="loadChatLayoutStats()">새로고침</button></h2>
+                    <div class="stats-row" id="chatLayoutStats">
+                    <div class="stat-box"><div class="num" id="chatLayoutRail">-</div><div class="label">사이드 채팅 (레일)</div></div>
+                    <div class="stat-box"><div class="num" id="chatLayoutHybrid">-</div><div class="label">혼합 채팅 (하이브리드)</div></div>
+                    <div class="stat-box"><div class="num" id="chatLayoutOverlay">-</div><div class="label">기존 채팅 (오버레이)</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tabCoins" role="tabpanel" hidden>
+                <div class="days" role="group" aria-label="기간">
+                    <button class="days-btn" data-days="7" aria-pressed="false" onclick="AdminStats.load(7)">7일</button>
+                    <button class="days-btn" data-days="30" aria-pressed="true" onclick="AdminStats.load(30)">30일</button>
+                    <button class="days-btn" data-days="90" aria-pressed="false" onclick="AdminStats.load(90)">90일</button>
+                </div>
+                <div class="section">
+                    <h2>코인</h2>
+                    <p class="note">로그인한 계정만 집계해요.</p>
+                    <div class="stats-row" id="coinCards"></div>
+                </div>
+                <div class="two-col">
+                <div class="section">
+                    <h2>많이 가진 스킨 <small class="note" style="margin:0;">전체 기간</small></h2>
+                    <div class="table-box" id="skinTable"></div>
+                </div>
+                <div class="section">
+                    <h2>하이라이트 반응</h2>
+                    <div class="table-box" id="voteTable"></div>
+                </div>
+                </div>
+            </div>
+
+            <div id="tabBoard" role="tabpanel" hidden>
+                <div class="section">
+                    <h2>게시판 <button class="refresh-btn" onclick="AdminStats.loadBoard()">새로고침</button></h2>
+                    <div id="boardList"></div>
+                </div>
+            </div>
+
+            <div id="tabServers" role="tabpanel" hidden>
+                <div class="stats-row">
+                    <div class="stat-box"><div class="num" id="totalServers">-</div><div class="label">전체 서버</div></div>
+                    <div class="stat-box"><div class="num" id="activeServers">-</div><div class="label">활성 서버</div></div>
+                    <div class="stat-box"><div class="num" id="recentPlayServers">-</div><div class="label">최근 7일 게임</div></div>
+                </div>
+                <div class="section">
+                    <h2>서버 관리 <button class="refresh-btn" onclick="loadServers()">새로고침</button></h2>
+                    <div class="bulk-bar" id="bulkBar">
+                        <span><span class="count" id="selectedCount">0</span>개 선택됨</span>
+                        <button class="btn-danger" onclick="bulkDeleteServers()">선택 삭제</button>
+                        <button class="btn-cancel" onclick="clearSelection()">취소</button>
+                    </div>
+                    <div class="table-box" id="serverList"><div class="empty-state">로딩 중...</div></div>
+                </div>
+            </div>
+
+            <div id="tabUsers" role="tabpanel" hidden>
+                <div class="stats-row">
+                    <div class="stat-box"><div class="num" id="totalUsers">-</div><div class="label">전체 유저</div></div>
+                </div>
+                <div class="section">
+                    <h2>유저 관리 <button class="refresh-btn" onclick="loadUsers()">새로고침</button></h2>
+                    <div class="table-box" id="userList"><div class="empty-state">로딩 중...</div></div>
+                </div>
             </div>
 
             <div id="tabEvent" role="tabpanel" hidden>
                 <div class="section">
-                    <h2><label for="eventInput">이벤트 문자열</label></h2>
+                    <h2><label for="eventInput">이벤트 추가</label></h2>
                     <div class="event-row">
-                        <input type="text" id="eventInput" maxlength="40" placeholder="예: 1225 (크리스마스)" autocomplete="off" />
-                        <button class="btn-info" onclick="saveEvent()">저장</button>
+                        <input type="text" id="eventInput" placeholder="예: 1225" autocomplete="off" />
+                        <button class="btn-info" onclick="addEvent()">추가</button>
                     </div>
-                    <p id="eventStatus" role="status"></p>
+                    <p class="error-msg" id="eventError" role="alert"></p>
                 </div>
-            </div>
-
-            <div id="tabStatus" role="tabpanel">
-            <div class="stats-row" id="statsRow">
-                <div class="stat-box"><div class="num" id="totalServers">-</div><div class="label">전체 서버</div></div>
-                <div class="stat-box"><div class="num" id="activeServers">-</div><div class="label">활성 서버</div></div>
-                <div class="stat-box"><div class="num" id="recentPlayServers">-</div><div class="label">최근 7일 게임</div></div>
-                <div class="stat-box"><div class="num" id="totalUsers">-</div><div class="label">전체 유저</div></div>
-                <div class="stat-box"><div class="num" id="totalRooms">-</div><div class="label">활성 방</div></div>
-                <div class="stat-box"><div class="num" id="playingRooms">-</div><div class="label">게임 중</div></div>
-            </div>
-
-            <div class="section">
-                <h2>활성 방
-                    <span style="margin-left:auto; display:flex; gap:8px; align-items:center;">
-                        <label style="font-size:0.8em; color:var(--text-secondary); display:flex; align-items:center; gap:4px;">
-                            <input type="checkbox" id="autoRefreshRooms" checked> 자동 새로고침 5초
-                        </label>
-                        <button class="refresh-btn" onclick="loadRooms()">새로고침</button>
-                    </span>
-                </h2>
-                <div id="roomsList"><div class="empty-state">로딩 중...</div></div>
-            </div>
-
-            <div class="section">
-                <h2>서버 관리 <button class="refresh-btn" onclick="loadServers()">새로고침</button></h2>
-                <div class="bulk-bar" id="bulkBar">
-                    <span><span class="count" id="selectedCount">0</span>개 선택됨</span>
-                    <button class="btn-danger" onclick="bulkDeleteServers()">선택 삭제</button>
-                    <button class="btn-cancel" onclick="clearSelection()">취소</button>
+                <div class="section">
+                    <h2>지금 켜진 이벤트</h2>
+                    <div class="table-box" id="eventList"></div>
                 </div>
-                <div id="serverList"><div class="empty-state">로딩 중...</div></div>
-            </div>
-
-            <div class="section">
-                <h2>유저 관리 <button class="refresh-btn" onclick="loadUsers()">새로고침</button></h2>
-                <div id="userList"><div class="empty-state">로딩 중...</div></div>
-            </div>
-
-            <div class="section">
-                <h2>채팅 레이아웃 분포 <button class="refresh-btn" onclick="loadChatLayoutStats()">새로고침</button></h2>
-                <div class="stats-row" id="chatLayoutStats">
-                    <div class="stat-box"><div class="num" id="chatLayoutRail">-</div><div class="label">사이드 채팅 (레일)</div></div>
-                    <div class="stat-box"><div class="num" id="chatLayoutHybrid">-</div><div class="label">혼합 채팅 (하이브리드)</div></div>
-                    <div class="stat-box"><div class="num" id="chatLayoutOverlay">-</div><div class="label">기존 채팅 (오버레이)</div></div>
-                </div>
-            </div>
             </div>
         </div>
     </div>
 
+    <script src="/js/admin-stats.js?v=20261224"></script>
     <script>
         let adminToken = sessionStorage.getItem('adminToken') || '';
 
@@ -169,7 +291,7 @@
 
         document.getElementById('adminId').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('adminPw').focus(); });
         document.getElementById('adminPw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
-        document.getElementById('eventInput').addEventListener('keydown', e => { if (e.key === 'Enter') saveEvent(); });
+        document.getElementById('eventInput').addEventListener('keydown', e => { if (e.key === 'Enter') addEvent(); });
 
         async function doLogin() {
             const id = document.getElementById('adminId').value.trim();
@@ -204,11 +326,13 @@
         function showDashboard() {
             document.getElementById('loginBox').style.display = 'none';
             document.getElementById('adminPanel').style.display = 'block';
-            document.getElementById('logoutBtn').style.display = 'inline-block';
+            document.getElementById('adminLogoutBtn').style.display = 'inline-block';
             loadRooms();
             loadServers();
             loadUsers();
             loadChatLayoutStats();
+            AdminStats.load(statsDays());
+            AdminStats.loadBoard();
             loadEvent();
             startRoomsAutoRefresh();
         }
@@ -218,42 +342,66 @@
             sessionStorage.removeItem('adminToken');
             document.getElementById('loginBox').style.display = 'block';
             document.getElementById('adminPanel').style.display = 'none';
-            document.getElementById('logoutBtn').style.display = 'none';
+            document.getElementById('adminLogoutBtn').style.display = 'none';
             stopRoomsAutoRefresh();
         }
 
         function showTab(name) {
-            document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
-            document.getElementById('tabStatus').hidden = name !== 'status';
-            document.getElementById('tabEvent').hidden = name !== 'event';
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                const on = b.dataset.tab === name;
+                b.setAttribute('aria-selected', on);
+                document.getElementById(b.getAttribute('aria-controls')).hidden = !on;
+            });
         }
+
+        const statsDays = () => Number(document.querySelector('.days-btn[aria-pressed="true"]').dataset.days);
 
         // ─── 이벤트 ───
 
-        function showEvent(event) {
-            document.getElementById('eventInput').value = event.value;
-            document.getElementById('eventStatus').textContent = !event.value ? '지금 켜진 이벤트가 없어요.'
-                : event.name ? `${event.name} 이벤트가 켜져 있어요.`
-                : `'${event.value}'은(는) 정해진 이벤트가 아니라 게임에 변화가 없어요.`;
+        function showEvents(events) {
+            const box = document.getElementById('eventList');
+            if (!events.length) { box.innerHTML = '<div class="empty-state">켜진 이벤트가 없어요</div>'; return; }
+            box.innerHTML = `
+                <table>
+                    <thead><tr><th>번호</th><th>문자열</th><th>이벤트</th><th>바뀌는 것</th><th></th></tr></thead>
+                    <tbody>${events.map(e => `
+                        <tr>
+                            <td>${e.no}</td>
+                            <td><b>${esc(e.value)}</b></td>
+                            <td>${esc(e.name)}</td>
+                            <td>${esc(e.effect)}</td>
+                            <td><button class="btn-danger" data-value="${esc(e.value)}" onclick="setEvent(this.dataset.value, false)">제거</button></td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>`;
         }
 
         async function loadEvent() {
             try {
                 const res = await fetch('/api/admin/event', { headers: { 'x-admin-token': adminToken } });
-                if (res.ok) showEvent((await res.json()).data);
+                if (res.ok) showEvents((await res.json()).data);
             } catch (e) {}
         }
 
-        async function saveEvent() {
+        async function setEvent(value, on) {
+            const error = document.getElementById('eventError');
+            error.textContent = '';
             try {
                 const res = await fetch('/api/admin/event', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-                    body: JSON.stringify({ value: document.getElementById('eventInput').value })
+                    body: JSON.stringify({ value, on })
                 });
                 const body = await res.json();
-                if (res.ok) showEvent(body.data); else alert(body.error || '이벤트 저장 실패');
-            } catch (e) { alert('이벤트 저장 실패'); }
+                if (res.ok) { showEvents(body.data); return true; }
+                error.textContent = body.error || '저장하지 못했어요';
+            } catch (e) { error.textContent = '저장하지 못했어요'; }
+            return false;
+        }
+
+        async function addEvent() {
+            const input = document.getElementById('eventInput');
+            if (input.value.trim() && await setEvent(input.value, true)) input.value = '';
         }
 
         // ─── 활성 방 ───
@@ -291,6 +439,9 @@
                 const rooms = data.rooms || [];
                 document.getElementById('totalRooms').textContent = data.total || 0;
                 document.getElementById('playingRooms').textContent = data.playing || 0;
+                document.getElementById('roomPeople').textContent = rooms.reduce((sum, r) => sum + r.playerCount, 0);
+                document.getElementById('screens').textContent = data.screens.total;
+                document.getElementById('screenDevices').textContent = `iPhone ${data.screens.ios} · Android ${data.screens.android} · PC ${data.screens.pc}`;
 
                 if (rooms.length === 0) {
                     document.getElementById('roomsList').innerHTML = '<div class="empty-state">활성 방 없음</div>';
@@ -308,10 +459,9 @@
                             <tr>
                                 <td style="font-family:monospace; font-size:0.8em;">${esc(r.roomId)}</td>
                                 <td>${esc(r.roomName)}${r.isPrivate ? ' 🔒' : ''}</td>
-                                <td><span class="badge badge-game ${esc(r.gameType)}">${esc(r.gameType)}</span></td>
+                                <td><span class="badge badge-game ${esc(r.gameType)}">${adminGameName(r.gameType)}</span></td>
                                 <td>
-                                    <span class="badge ${r.isPlaying ? 'badge-active' : 'badge-inactive'}">${r.isPlaying ? '진행' : '대기'}</span>
-                                    <span class="badge badge-phase ${esc(r.phase)}">${esc(r.phase)}</span>
+                                    <span class="badge ${r.isPlaying ? 'badge-active' : 'badge-wait'}">${r.isPlaying ? '진행 중' : r.phase === 'order' ? '주문 받는 중' : r.phase === 'finished' ? '결과 화면' : '대기'}</span>
                                 </td>
                                 <td>${esc(r.hostName)}</td>
                                 <td>${r.playerCount}명</td>
@@ -367,8 +517,8 @@
                                 <td><span class="badge ${s.is_active ? 'badge-active' : 'badge-inactive'}">${s.is_active ? '활성' : '비활성'}</span></td>
                                 <td>${new Date(s.created_at).toLocaleDateString('ko')}</td>
                                 <td>
-                                    <button class="btn-info" onclick="viewMembers(${s.id},'${esc(s.name)}')">멤버</button>
-                                    <button class="btn-danger" onclick="deleteServer(${s.id},'${esc(s.name)}')">삭제</button>
+                                    <button class="btn-info" data-name="${esc(s.name)}" onclick="viewMembers(${s.id}, this.dataset.name)">멤버</button>
+                                    <button class="btn-danger" data-name="${esc(s.name)}" onclick="deleteServer(${s.id}, this.dataset.name)">삭제</button>
                                 </td>
                             </tr>`).join('')}
                         </tbody>
@@ -458,7 +608,7 @@
                                 <td>${u.is_admin ? '✅' : ''}</td>
                                 <td>${new Date(u.created_at).toLocaleDateString('ko')}</td>
                                 <td>${u.last_login_at ? new Date(u.last_login_at).toLocaleDateString('ko') : '-'}</td>
-                                <td><button class="btn-danger" onclick="deleteUser(${u.id},'${esc(u.name)}')">삭제</button></td>
+                                <td><button class="btn-danger" data-name="${esc(u.name)}" onclick="deleteUser(${u.id}, this.dataset.name)">삭제</button></td>
                             </tr>`).join('')}
                         </tbody>
                     </table>`;

@@ -23,10 +23,10 @@ const check = (c, label, extra) => { console.log((c ? 'PASS' : 'FAIL') + ': ' + 
 const sorted = l => l.slice().sort().join(',');
 
 let token = '';
-async function event(value) {
-    const r = await fetch(URL + '/api/admin/event', { method: value === undefined ? 'GET' : 'POST', headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }, body: value === undefined ? undefined : JSON.stringify({ value }) });
+async function event(on) {   // 크리스마스가 켜져 있는지 돌려준다. on 을 주면 먼저 켜거나 끈다
+    const r = await fetch(URL + '/api/admin/event', { method: on === undefined ? 'GET' : 'POST', headers: { 'x-admin-token': token, 'Content-Type': 'application/json' }, body: on === undefined ? undefined : JSON.stringify({ value: '1225', on }) });
     if (r.status !== 200) throw new Error('이벤트 API ' + r.status);
-    return (await r.json()).data.value;
+    return (await r.json()).data.some(e => e.value === '1225');
 }
 async function room(gameType, tag, n) {
     const bots = []; let roomId = null;
@@ -53,7 +53,7 @@ async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) r
     const before = await event();
     let bots = [];
     try {
-        await event('');
+        await event(false);
         const [bal, der, der2, deg] = await Promise.all([room('balloon', '둥', 2), room('derby', '데', 2), room('derby', '끔', 2), room('deguri', '구', 1)]);
         bots = [...bal, ...der, ...der2, ...deg];
         const skins = catalog.deguri_skin.filter(i => i.creature && i.skin && !['armadillo', 'pillbug'].includes(i.creature) && !deguriHandler.TICKET_COST[i.rarity]).sort((a, b) => a.price - b.price), s = skins[0];
@@ -69,7 +69,7 @@ async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) r
         const n0 = der[0].st.lineup.length;
         check(n0 >= derby.RUNNER_MIN && n0 <= derby.RUNNER_MAX && !der[0].st.christmas, '켜기 전 데리스 출전 4~6마리', der[0].st.lineup.join(','));
 
-        await event('1225');
+        await event(true);
         await until('켜자마자 열린 둥둥라이더 방 두 사람 화면 모두 xmas', () => bal.every(b => b.st.christmas && b.st.preview.players.length === 2 && b.st.preview.players.every(p => p.skin === 'xmas' && !p.skinName)));
         await until('켜자마자 열린 데리스 방이 네 마리로', () => der.every(b => b.st.christmas && sorted(b.st.lineup) === LINEUP.join(',')));
         for (const id of [s.id, null]) { const r = await ack(bal[0], 'deguri:equip', { slot: 'deguri_skin', cosmeticId: id }); check(r.ok === false && r.reason === 'event', '둥둥라이더 스킨 ' + (id ? '장착' : '벗기') + ' 거절', r.reason); }
@@ -90,7 +90,7 @@ async function until(label, pred) { for (let k = 0; k < 80; k++) { if (pred()) r
         check(sorted(der[0].st.lineup) === LINEUP.join(','), '데리스 다음 판도 네 마리', der[0].st.lineup.join(','));
 
         // 경주 중에 끄면 그 판은 그대로, 다음 판부터 평소대로
-        const mid = await race(der2, 'derby', async () => { await event(''); der2[0].emit('derby:requestState'); const st = await once(der2[0], 'derby:stateUpdated', 4000, d => d.phase === 'playing'); check(sorted(st.lineup) === LINEUP.join(','), '경주 중에 꺼도 그 판 출전 동물은 그대로'); });
+        const mid = await race(der2, 'derby', async () => { await event(false); der2[0].emit('derby:requestState'); const st = await once(der2[0], 'derby:stateUpdated', 4000, d => d.phase === 'playing'); check(sorted(st.lineup) === LINEUP.join(','), '경주 중에 꺼도 그 판 출전 동물은 그대로'); });
         check(mid.result.rankings.length > 0 && !der2[0].st.christmas, '끈 뒤 데리스 평소대로', der2[0].st.lineup.join(','));
         const br = await balRace;
         check(br.players.length === 2 && br.players.every(p => p.skin === 'xmas') && br.players.find(p => p.owner === bal[0].qa).balloon === snack.sprite, '둥둥라이더 한 판: 모두 xmas, 야식 그대로');

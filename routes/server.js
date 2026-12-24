@@ -12,7 +12,9 @@ const { issueToken, refreshToken } = require('../db/auth-tokens');
 const { getOnlineMembers, getSocketIdByUser } = require('../socket/server');
 const { getFullRanking, startNewSeason, getCurrentSeason, getSeasonList, getRankingPlayers, getWinnerCalendar } = require('../db/ranking');
 const { getSeasonVehicleStats } = require('../db/vehicle-stats');
-const { EVENT_MAX_LENGTH, saveEvent, getEvent } = require('../db/event');
+const { EVENTS, setEvent, findEvent, getEvents } = require('../db/event');
+const { getAdminStats } = require('../db/admin-stats');
+const { loadSuggestions } = require('../db/suggestions');
 
 // Rate Limiting (Server API 전용)
 let rateLimit;
@@ -27,8 +29,8 @@ if (rateLimit) {
         windowMs: 15 * 60 * 1000,
         max: 100,
         // 이 라우터는 /api 전체를 거친다 — 페이지를 열 때마다 저절로 부르는 것까지 세면 한 사무실에서 금방 100을 넘긴다
-        // admin/rooms = 관리자 화면이 5초마다 부른다 — 세면 8분 만에 다 써서 저장·삭제가 막힌다
-        skip: (req) => /^\/(emoji-config|taglines|ad-impression|free\/resolve\/|admin\/rooms$)/.test(req.path),
+        // 관리자 화면의 조회(GET)도 안 센다 — 방 목록만 5초마다 불러서 세면 8분 만에 저장·삭제가 막힌다. 로그인(POST)은 센다
+        skip: (req) => /^\/(emoji-config|taglines|ad-impression|free\/resolve\/)/.test(req.path) || (req.method === 'GET' && req.path.startsWith('/admin/')),
         message: { error: 'Too many requests' }
     });
     router.use(serverApiLimiter);
@@ -175,26 +177,61 @@ function notifyEventRooms(io, rooms) {
     }
 }
 
-// 이벤트 문자열 (관리자) — 1225 = 크리스마스, 빈 문자열 = 이벤트 없음
+// 켜진 이벤트 목록 (관리자)
 router.get('/admin/event', adminAuth, (req, res) => {
-    res.json({ success: true, data: getEvent() });
+    res.json({ success: true, data: getEvents() });
 });
 
+// 이벤트 추가·제거 (관리자) — { value: 이벤트 문자열, on }
 router.post('/admin/event', adminAuth, async (req, res) => {
     try {
-        const { value } = req.body || {};
-        if (typeof value !== 'string' || value.trim().length > EVENT_MAX_LENGTH) {
-            return res.status(400).json({ success: false, error: `이벤트 문자열은 ${EVENT_MAX_LENGTH}자까지 넣을 수 있습니다.` });
+        const { value, on } = req.body || {};
+        const event = typeof value === 'string' && findEvent(value.trim());
+        if (!event || typeof on !== 'boolean') {
+            return res.status(400).json({ success: false, error: '없는 이벤트예요. 넣을 수 있는 문자열: ' + EVENTS.map(e => `${e.value}(${e.name})`).join(', ') });
         }
         const { getPool } = require('../db/pool');
         if (!getPool()) return res.status(503).json({ success: false, error: 'DB 미연결' });
-        await saveEvent(value.trim());
+        await setEvent(event, on);
         notifyEventRooms(req.app.get('io'), req.app.get('rooms') || {});
-        res.json({ success: true, data: getEvent() });
+        res.json({ success: true, data: getEvents() });
     } catch (e) {
         res.status(500).json({ success: false, error: '이벤트 저장 실패' });
     }
 });
+
+// 통계 (관리자) — 최근 7·30·90일
+const STATS_DAYS = [7, 30, 90];
+router.get('/admin/stats', adminAuth, async (req, res) => {
+    try {
+        const { getPool } = require('../db/pool');
+        if (!getPool()) return res.status(503).json({ success: false, error: 'DB 미연결' });
+        const days = Number(req.query.days);
+        res.json({ success: true, data: await getAdminStats(STATS_DAYS.includes(days) ? days : 30) });
+    } catch (e) {
+        console.error('관리자 통계 조회 오류:', e);
+        res.status(500).json({ success: false, error: '통계 조회 실패' });
+    }
+});
+
+// 게시판 글 (관리자) — 읽기만
+router.get('/admin/board', adminAuth, async (req, res) => {
+    res.json({ success: true, data: await loadSuggestions() });
+});
+
+// 진행 상태를 gameState 안 자기 칸의 phase 로 갖는 게임들
+const PHASE_KEYS = { deguri: 'deguri', balloon: 'balloon', derby: 'derby', ladder: 'ladder', 'spin-arena': 'spinArena' };
+
+// 지금 연결된 화면 수 — 기기 판정은 채팅 배지(socket/chat.js)와 같다
+function countScreens(io) {
+    const screens = { total: 0, ios: 0, android: 0, pc: 0 };
+    for (const socket of io.of('/').sockets.values()) {
+        const ua = socket.handshake.headers['user-agent'] || '';
+        screens.total++;
+        screens[/iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Android/i.test(ua) ? 'android' : 'pc']++;
+    }
+    return screens;
+}
 
 // 활성 방 목록 (관리자) — 인메모리 rooms 스냅샷
 router.get('/admin/rooms', adminAuth, (req, res) => {
@@ -221,6 +258,9 @@ router.get('/admin/rooms', adminAuth, (req, res) => {
             } else if (gameType === 'bridge' || gameType === 'bridge-cross') {
                 isPlaying = !!bc.isBridgeCrossActive;
                 phase = bc.phase || 'idle';
+            } else if (PHASE_KEYS[gameType]) {
+                phase = (gs[PHASE_KEYS[gameType]] || {}).phase || 'idle';
+                isPlaying = phase === 'playing' || phase === 'revealing';
             }
 
             const createdAt = r.createdAt || null;
@@ -257,6 +297,7 @@ router.get('/admin/rooms', adminAuth, (req, res) => {
         res.json({
             total: list.length,
             playing: list.filter(r => r.isPlaying).length,
+            screens: countScreens(req.app.get('io')),
             rooms: list
         });
     } catch (e) {
