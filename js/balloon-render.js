@@ -120,12 +120,13 @@
         beaver: 'pieces/beaver-v2.webp', fence: 'pieces/fence-mid.webp', post: 'pieces/fence-post.webp', pipe: 'pieces/warp-pipe.webp', skyFar: 'stage/sky-far.webp',
         meadow: 'stage/meadow-tile.webp', tree: 'stage/decor-tree.webp', bush: 'stage/decor-bush-big.webp', bushS: 'stage/decor-bush-small.webp', rotor: 'pieces/windmill-rotor.webp',
         pistonHead: 'pieces/piston-head.webp', pistonShaft: 'pieces/piston-shaft.webp', arm: 'pieces/flipflop-arm.webp', armPivot: 'pieces/flipflop-pivot.webp' };   // 몸을 치는 장애물 — 데구리 밀대·뒤집개 팔 그대로
+    function verOf(path, v) { return path.indexOf('-xmas') > 0 ? '?v=x2' : v; }   // 크리스마스 스킨 그림만 바뀌면 이 값만 올린다(다른 그림은 다시 안 받게)
     var images = {}, loadState = 0, loadWaiters = [], instances = [];
     var tintCanvas = null;   // hitCell 보조 캔버스(칸 하나)
     function image(path) {
         var im = images[path];
         if (!im) {
-            im = new Image(); im.src = A + path + VER; images[path] = im;
+            im = new Image(); im.src = A + path + verOf(path, VER); images[path] = im;
             im.addEventListener('load', function () { instances.forEach(function (r) { r.redrawIfIdle(); }); }, { once: true });   // 스킨·야식은 처음 쓸 때 받는다 — 멈춘 화면(대기·일시정지·끝 장면)도 도착하면 다시 그린다
         }
         return im;
@@ -153,7 +154,7 @@
     function bimage(path) {
         var im = bimages[path];
         if (!im) {
-            im = new Image(); im.src = BA + path + BVER; bimages[path] = im;
+            im = new Image(); im.src = BA + path + verOf(path, BVER); bimages[path] = im;
             im.addEventListener('load', function () { instances.forEach(function (r) { r.redrawIfIdle(); }); }, { once: true });
         }
         return im;
