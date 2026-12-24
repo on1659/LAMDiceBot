@@ -37,7 +37,8 @@ var EVENT_SOUNDS = {                  // 3D 화면 알림(js/derby-3d.js onEvent
 // 선택 버튼 2D 아이콘 — 데구리 동물 시트 서기 줄(js/deguri-render.js CELL·sheetUrl 과 같은 값)
 var SPRITE_CELL = 160;
 var SPRITE_URL = function (id) { return '/assets/deguri/creatures/' + id + '.webp?v=9'; };
-function lookOf(c) { return derbyState.christmas ? c + '-xmas' : c; }   // 크리스마스 이벤트 — 산타·루돌프 그림
+function lookOf(c) { return derbyState.christmas ? c + '-xmashat' : c; }   // 크리스마스 이벤트 — 3D 경주 차림(모자·뿔)과 같은 그림. 둥둥라이더의 -xmas 는 몸 전체가 바뀐 그림이라 다르다
+var XMAS_SANTAS = ['penguin', 'ribbonpig'];   // 이벤트에 산타가 되는 동물 — 나머지는 루돌프(js/derby-headwear.js XMAS 와 같다)
 var PICKER_ICON_FRAMES = [0, 1, 0, 1, 0, 1, 2, 3], PICKER_ICON_MS = 230;
 
 var isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname === '';
@@ -535,7 +536,7 @@ function renderPicker(locked) {
         var colors = (window.Derby3D && window.Derby3D.PLATE_COLORS) || null;
         box.innerHTML = lineup.map(function (c, i) {
             var bg = colors ? ' style="background:' + colors[i % colors.length] + '"' : '';
-            return '<button type="button" class="deguri-creature-btn" data-creature="' + c + '" onclick="pickCreature(\'' + c + '\')"><span class="derby-plate derby-pick-plate"' + bg + '>' + (i + 1) + '</span><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>' + escapeHtml(DERBY_CREATURE_NAMES[c] || c) + '</span></button>';
+            return '<button type="button" class="deguri-creature-btn" data-creature="' + c + '" onclick="pickCreature(\'' + c + '\')"><span class="derby-plate derby-pick-plate"' + bg + '>' + (i + 1) + '</span><canvas class="deguri-creature-icon" width="56" height="56"></canvas><span>' + escapeHtml(DERBY_CREATURE_NAMES[c] || c) + '</span>' + (derbyState.christmas ? '<span class="skin-badge is-xmas">' + (XMAS_SANTAS.indexOf(c) >= 0 ? '산타' : '루돌프') + '</span>' : '') + '</button>';
         }).join('');
         box.querySelectorAll('.deguri-creature-btn').forEach(function (btn) { var ic = btn.querySelector('.deguri-creature-icon'); if (ic) drawCreatureIcon(ic, btn.getAttribute('data-creature'), 0); });
     }

@@ -266,6 +266,7 @@
 /* ─── 출전 동물·투표·경주 방식(js/derby.js renderPicker·renderVotes·renderMode) ─── */
 .derby-mode-chip { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--derby-500); color: var(--derby-600); background: var(--bg-white); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .deguri-creature-btn .derby-pick-plate { position: absolute; top: 6px; left: 6px; }
+.deguri-creature-btn .skin-badge.is-xmas { left: auto; right: -8px; }   /* 왼쪽 위는 번호판 자리 */
 .deguri-creature-btn.is-off { opacity: 0.6; }
 .derby-vote { margin-top: 12px; }
 .derby-vote-title { font-size: 14px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }

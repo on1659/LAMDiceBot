@@ -19,6 +19,7 @@ var BALLOON_BGM_VOL = 0.35;           // 경주 배경음 볼륨(효과음보다
 var OTHER_SOUND_VOL = 0.3;            // 남의 동물 사건 소리(내 동물은 기본 볼륨)
 var WORLD_SOUND_VOL = 0.7;            // 모두에게 일어나는 큰 사건(독수리 경고·돌풍) 소리
 var EVENT_SOUND_GAP_MS = 150;         // 같은 소리는 이 간격 안에 한 번만 — 몰림 방지(내 동물은 예외)
+var XMAS_SANTAS = ['hedgehog', 'raccoon', 'cat', 'ribbonpig', 'penguin'];   // 크리스마스 이벤트에 산타가 되는 동물 — 나머지는 루돌프(고르기 버튼 띠)
 var BALLOON_CREATURES = ['hedgehog', 'turtle', 'panda', 'hamster', 'pufferfish', 'raccoon', 'rabbit', 'ribbonpig', 'cat', 'penguin'];
 var ACTIVE_ROOM_KEY = 'balloonActiveRoom';
 
@@ -584,7 +585,9 @@ function renderPickStatus() {
         badge.style.display = counts[id] ? '' : 'none';
         var skinBadge = btn.querySelector('.skin-badge');
         if (!skinBadge) { skinBadge = document.createElement('span'); skinBadge.className = 'skin-badge'; skinBadge.textContent = '스킨'; btn.appendChild(skinBadge); }
-        skinBadge.style.display = myLookSkin(id) && !balloonState.christmas ? '' : 'none';
+        skinBadge.style.display = myLookSkin(id) ? '' : 'none';
+        skinBadge.classList.toggle('is-xmas', !!balloonState.christmas);   // 이벤트 동안은 '스킨' 대신 빨간 '산타'·'루돌프' 띠
+        skinBadge.textContent = !balloonState.christmas ? '스킨' : XMAS_SANTAS.indexOf(id) >= 0 ? '산타' : '루돌프';
         btn.disabled = locked;
     });
     var status = document.getElementById('deguriPickStatus');

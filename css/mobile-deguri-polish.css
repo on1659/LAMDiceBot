@@ -101,6 +101,19 @@
         line-height: 14px;
         box-shadow: none;
     }
+    body.mobile-ui .deguri-creature-btn .skin-badge.is-xmas {
+        left: 50%;
+        right: auto;
+        bottom: 20px;
+        transform: translateX(-50%);
+        height: 14px;
+        padding: 0 6px;
+        background: var(--fill-danger);
+        color: var(--text-on-accent);
+        font-size: 9px;
+        line-height: 14px;
+        white-space: nowrap;
+    }
     body.mobile-ui #deguriPickStatus {
         color: var(--mobile-muted);
         font-family: inherit;
