@@ -1,4 +1,22 @@
 ========================================
+📋 Summit Log - 2026-12-24 (이벤트 기간·방 만들기 제한·버튼 반짝이)
+========================================
+
+## 변경 파일
+- db/event.js: 이벤트별 시작일·종료일(app_settings.event_dates, 한국 날짜, 양 끝 날 포함), 상태 시작 전·하는 중·끝남, 이벤트 중 새 방을 만들 수 있는 게임(rooms.games)
+- utils/event-notify.js(새) · server.js: 30초마다 상태가 바뀌었는지 보고 로비와 열린 방에 알림
+- socket/rooms.js · socket/index.js: 이벤트 중 데리스·둥둥라이더 말고는 새 방 거절, getLobbyEvent/lobbyEvent
+- admin.html · routes/server.js: 날짜 칸, 기간·상태 표시, 날짜 검사
+- dice-game-multiplayer.html · mobile.html · js/mobile-home.js · home.html · js/home.js · css/event-spark.css(새) · js/shared/event-spark-shared.js(새) · css/mobile-home.css: 반짝이·띠, 막힌 게임 흐리게·안내
+- AutoTest/event-period-test.js(새) · qa-christmas-event-test.js
+
+## 상세
+- 사용자 요청(트리 세션 08f2649e): 이벤트 중에는 두 게임만, 버튼에 이벤트 표시와 남은 날, 시작일·종료일 지정. 바로가기 링크는 막지 않음
+- 검증: 날짜 19건·이벤트 31건·관리자 27건 통과. 색 검사 217건 그대로
+
+========================================
+
+========================================
 📋 Summit Log - 2026-12-24 (관리자 이벤트 목록·통계 탭 + 크리스마스 전설급 스킨 6종)
 ========================================
 
