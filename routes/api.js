@@ -7,7 +7,7 @@ const { getVisitorStats, getGameStatsByType, getRecentPlaysList } = require('../
 const { resolveShortcode } = require('../utils/shortcode');
 const { renderFreeHtml } = require('../utils/og-meta');
 const { getServerById } = require('../db/servers');
-const { DEV_GAMES_ENABLED } = require('../config');
+const { DEV_GAMES_ENABLED, IS_LOCAL_DEV } = require('../config');
 
 // 데구리 에셋(assets/deguri/**) 브라우저 캐시 — URL 에 ?v= 이 붙어 있어(js/deguri-render.js ASSET_VER) 오래 캐시해도 된다.
 // 기본값(max-age=0)이면 방에 들어올 때마다 시트 95개를 재검증(304)한다 (2026-09-22)
@@ -54,7 +54,8 @@ function setupRoutes(app) {
     app.use('/api', serverRouter);
 
     // 정적 파일 제공 (캐시 방지 설정)
-    const staticFiles = require('express').static(path.join(__dirname, '..'), {
+    const STATIC_ROOT = path.join(__dirname, '..');
+    const staticFiles = require('express').static(STATIC_ROOT, {
         setHeaders: (res, filePath) => {
             if (filePath.endsWith('.html')) {
                 res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -70,9 +71,20 @@ function setupRoutes(app) {
     // 미사용 게임(CLAUDE.md '미사용 게임')의 페이지·js·css·에셋은 정적 서빙에서 뺀다 → 라우트도 없으니 다른 없는 URL 과 똑같이 404.
     // 저장소 루트를 통째로 서빙하는 구조라 라우트만 지우면 *-multiplayer.html 이 정적 파일로 그대로 열린다. 삭제 전까지의 가림.
     const HIDDEN_GAME_FILES = /^\/(bridge-cross|pirate)-multiplayer\.html$|^\/(js|css)\/(bridge-cross|pirate)[^/]*$|^\/assets\/(bridge-cross|pirate)\//;
-    // 홈 리뉴얼 목업(mockups/)은 테스트 서버(DEV_GAMES)·로컬에서만 — 실서버에서는 라우트도 정적 파일도 404
-    const HIDDEN_MOCKUP_FILES = /^\/mockups\//;
-    app.use((req, res, next) => (HIDDEN_GAME_FILES.test(req.path) || (!DEV_GAMES_ENABLED && HIDDEN_MOCKUP_FILES.test(req.path)) ? next() : staticFiles(req, res, next)));
+    // 공개 목록에 있는 것만 정적으로 내보낸다 — 정적 루트가 저장소 루트라 server.js·db/·.claude/ 까지 내려받을 수 있었다(2026-12-27).
+    // 클라이언트가 직접 불러오는 파일을 새 위치에 두면 여기에 추가한다. 목록에 없으면 404.
+    const PUBLIC_DIRS = ['css/', 'js/', 'assets/', 'pages/'];
+    if (DEV_GAMES_ENABLED) PUBLIC_DIRS.push('mockups/');   // 홈 리뉴얼 목업 — 테스트 서버(DEV_GAMES)·로컬에서만
+    if (IS_LOCAL_DEV) PUBLIC_DIRS.push('autotest/');       // devtools 페이지(start-test.bat) — 로컬에서만
+    const PUBLIC_FILES = /^[^/]+\.html$|^(ads\.txt|robots\.txt|sitemap\.xml|update-log\.md)$|^config\/(client-config\.js|emoji-config\.json|[^/]+\/cosmetics\.json)$/;
+    app.use((req, res, next) => {
+        let rel;   // 정적 루트 기준 실제 경로. 디코드·정규화한 뒤 판정해야 /assets/%2e%2e/server.js 같은 우회가 안 된다
+        try { rel = path.relative(STATIC_ROOT, path.join(STATIC_ROOT, decodeURIComponent(req.path))).split(path.sep).join('/').toLowerCase(); }
+        catch (e) { return next(); }
+        const isPublic = rel === '' || PUBLIC_DIRS.some(d => rel.startsWith(d)) || PUBLIC_FILES.test(rel);   // '' = '/' → index.html
+        if (!isPublic || HIDDEN_GAME_FILES.test('/' + rel)) return next();
+        staticFiles(req, res, next);
+    });
 
     app.get('/', (req, res) => {
         res.redirect('/game');
