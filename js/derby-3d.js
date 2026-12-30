@@ -22,7 +22,7 @@ import { PACK, SWAY, makeBody, makePack, makeJiggle } from './derby-jiggle.js';
 import { buildStage, makeSky, canTex, itemMesh, disposeTree, seeded, PODIUM } from './derby-3d-world.js';
 import { makeCrowd, cullBodies } from './derby-3d-crowd.js';
 import { buildXmas } from './derby-3d-xmas.js';
-import { planSubjects, makeRaceRail, railAt } from './derby-camera.js';
+import { planSubjects, makeRaceRail, railAt } from './derby-camera.js?v=2';
 
 const C = window.DerbyCourse, TM = window.DerbyTiming;
 const tr = (key, params) => window.DeguriI18n.t(key, params);
@@ -957,7 +957,7 @@ function tgtSpan() {
 }
 function groupSpan(n) { const ds = RS.run.filter(r => !r.fin).map(r => r.d).sort((a, b) => b - a); return ds.length < 2 ? 0 : Math.min(V.final.span * PACE, ds[0] - ds[Math.min(n, ds.length) - 1]); }
 
-// 한 판 동안 주로 안쪽에서 이동한다. 장면이 바뀌어도 경주 방향과 시선 높이는 그대로다.
+// 여러 시점 모두 주로 안쪽에서 촬영해 화면 속 주행 방향을 유지한다.
 const CAM = { shot: 'lineup', who: -1, pos: new THREE.Vector3(), look: new THREE.Vector3(), cut: true, fovOv: 0, whoSet: [], ang: 'slant', track: null };
 function camShot(s, snap = false, who = -1) {
     CAM.from = (s === 'follow' || s === 'stopWide') && (CAM.shot === 'finish' || CAM.shot === 'follow')
@@ -1108,6 +1108,8 @@ function director(rd) {
     }
     const s = railAt(C, SH.rail, rd);
     s.finish = ease3(clamp((rd - SH.pl.finishAt) / V.cam.finishBlend));
+    if (CAM.track && (CAM.track.view !== s.view || CAM.track.take !== s.take)) CAM.cut = true;
+    CAM.ang = s.view;
     CAM.track = s;
     CAM.shot = rd >= SH.pl.finishAt ? 'finish' : rd < V.burst.hold ? 'burst' : s.shot;
     CAM.whoSet = s.who;
