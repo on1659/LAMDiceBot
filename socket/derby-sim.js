@@ -11,6 +11,7 @@
 
 const C = require('../js/derby-course');
 const TM = require('../js/derby-timing');
+const festival = require('./derby-events');
 
 // ─── 시간축 ───
 const DT = 1 / 60;                // 산삼 화면 쪽 raceTick 과 같은 잔걸음
@@ -68,7 +69,7 @@ const TUNE = {
         from: 0.15, to: 0.97, cool: 2.5, rate: 0.9,
         reach: 0.6, wind: 0.55,
         throw: { near: 1.2, far: 8, side: 0.9, fly: 0.45, dodge: [0.08, 0.004], back: 3.6, roll: 1, getup: 0.7 },
-        boost: { mul: 1.4, t: 1.8 },
+        boost: { mul: 1.17, t: 3 * TM.DIR.pace },
         leap: { h: 1.25, t: 0.8, mul: 1.35 }
     },
     rock: { r: 0.9, body: 0.3, vy: 1.6, gap: 5, see: 0.14, hop: 3.2 },   // r = 바위 반지름 m — 동물 키(0.8~1.2m)의 1.5~2배 지름(사용자 2026-12-14), 화면도 이 값(boulder 사건 r)
@@ -80,6 +81,7 @@ const TUNE = {
     // light·hard = 밀린 쪽: v 옆으로 튕기는 빠르기 범위 m/s(발이 미끄러지다 steer.acc 로 선다 → 0.4~0.9 m), cut 맞는 순간 잃는 빠르기 비율, mul 그 뒤 t 초 속도 배율(hard 는 비틀 t 초, p 확률, max 한 판 최대), loss 상한 어림 초
     // push = 민 쪽: 속도 배율·초, back 되튀는 빠르기, hold = 밀린 뒤 자리를 안 바꾸는 초, rest = 부딪혀 이만큼(초) 늦어졌으면 다시 힘껏 따라붙는다 [살짝, 세게], chain = 밀린 몸이 또 민 깊이 한도, less = 이어 밀리는 쪽 빠르기 배율
     bump: {
+        contact: 0.03,            // m, 기록 걸음에 다시 확인하는 몸 사이 여유
         from: 0.15, min: 0.55, rear: 1.4, flank: 0.5, slowest: 0.6, pair: 4, guard: 3, cap: 1.5, most: 10,
         press: { p: 0.9, d: 0.4, gap: 0.9, v: 1.6, acc: 7, t: 1 }, calm: 1.5,
         k: 0.5, side: 0.5, fire: 1.2, rearUp: 0.8, even: 6, room: 0.4,
@@ -87,7 +89,8 @@ const TUNE = {
         hold: 0.8, rest: [0.35, 0.7], chain: 2, less: 0.9
     },
     tauntGap: 2.7, tauntP: 0.35,
-    short: { stopWait: 1.2, stopCap: 5 },   // 단거리: 결승 뒤 멈춤을 짧게(빨리 끝낸다)
+    // 단거리: 결승 뒤 멈춤을 짧게, 가벼운 아케이드 기믹만(몸싸움 최대 1회·고추 부스터 1마리·돌멩이 휘청 0~1회 → 판당 1~3회, 바위·솔방울·장시간 기절·기술 제외)
+    short: { stopWait: 1.2, stopCap: 5, bumpMost: 1, stumbleP: 0.65, stumbleAt: [0.24, 0.62], boostFrom: 0.25, boostStop: 0.78 },
     cool: 0.6,
     runout: 0.55,
     lateP: 0.06,
@@ -166,7 +169,7 @@ function makeRace(N, seed, mode, adj, gates) {
                 tired: false, wob: 1, wobT: 0, taunted: false, items: pickItems(rng), itCool: 0, act: null, fire: 0, base: 0, stRate: 0, wasBlocked: false,
                 out: false, ov: 0, stopT: null,
                 y: 0, k: 1, bend: 0, lv: 0, aim: gates[i] * TUNE.laneW, line: 0, hurry: 0, soon: 0, nat: 0, vf: 0, held: false, jam: false, low: false,   // y 높이, k 굽이에서 실제 거리 배율, lv 옆 빠르기, aim 갈 옆자리, hurry 급히 비킬 옆 빠르기, soon 곧 낼 빠르기, vf 앞 몸에 막히기 전 빠르기, jam 막혀 섰거나 부딪혀 늦어졌다가 다시 빨라지는 중, low 낮은 깡충
-                slow: 1, slowT: 0, shoveT: 0, holdT: 0, guardT: 0, took: 0, depth: 0, lost: 0, sv: null, lossS: 0, hitE: null
+                featured: false, ride: null, recover: false, slow: 1, slowT: 0, shoveT: 0, holdT: 0, guardT: 0, took: 0, depth: 0, lost: 0, sv: null, lossS: 0, hitE: null
             };
         })
     };
@@ -178,8 +181,18 @@ function makeRace(N, seed, mode, adj, gates) {
     const n = course.chaos + (rng() < 0.5 ? 1 : 0) - (rng() < 0.25 ? 1 : 0);
     for (let k = 0; k < n; k++) R.sched.push({ f: TUNE.chaos_f[0] + rng() * (CHAOS_END - TUNE.chaos_f[0]), k: CHAOS_KINDS[Math.floor(rng() * CHAOS_KINDS.length)] });
     R.sched.sort((a, b) => a.f - b.f);
-    // 단거리: 그냥 달리기 — 아이템·돌발 사건·기술·약 올리기 없음(빠르기·체력·작전 차이만). 뽑기는 위에서 똑같이 해 둬서 나머지 난수 순서는 같다
-    if (R.plain) { R.sched.length = 0; for (const r of R.run) r.items = []; }
+    // 단거리: 가벼운 아케이드 기믹만(몸싸움 bump + 고추 부스터 boost + 돌멩이 휘청 stumble 1회). 바위·솔방울·장시간 기절·기술·약 올리기 없음. 위 뽑기는 그대로 둬서 장거리 난수 순서는 안 바뀐다
+    if (R.plain) {
+        R.sched.length = 0;
+        for (const r of R.run) r.items = [];
+        const Sh = TUNE.short;
+        if (N >= 2) {
+            if (rng() < Sh.stumbleP) R.sched.push({ f: Sh.stumbleAt[0] + rng() * (Sh.stumbleAt[1] - Sh.stumbleAt[0]), k: 'stumble' });
+            const idx = Math.floor(rng() * N);
+            R.run[idx].items.push('boost');
+        }
+    }
+    R.festival = festival.plan(R, mulberry32(seed ^ festival.SALT));
     return R;
 }
 
@@ -192,7 +205,7 @@ function setSt(R, r, st, t) {
     const Cf = TUNE.react[st];
     r.stRate = Cf && Cf.ramp ? Math.max(0, r.v - r.base * kmOf(st)) / Cf.ramp : 0;
 }
-const canHit = r => r.fin == null && r.st === 'run';
+const canHit = r => r.fin == null && r.st === 'run' && !r.featured;
 
 // 아이템 쓰기: 조건이 맞으면 등 뒤에서 꺼낸다(r.act), 꺼낸 뒤 던지기·먹기. 훌쩍 뛰기는 꺼내지 않고 바로 뛴다
 function useItem(R, r, dt, ph) {
@@ -200,18 +213,19 @@ function useItem(R, r, dt, ph) {
     if (r.act) {
         const A = r.act; A.t += dt;
         if (A.k === 'throw' && !A.done && A.t >= T.reach + T.wind) { A.done = true; R.proj.push({ from: r.i, j: A.j, t: 0 }); emit(R, { k: 'throw', i: r.i, j: A.j }); }
-        if (A.k === 'boost' && !A.done && A.t >= T.reach + 0.15) { A.done = true; r.boost.push({ mul: T.boost.mul, t: T.boost.t }); r.fire = T.boost.t; emit(R, { k: 'boost', i: r.i }); }
+        if (A.k === 'boost' && !A.done && A.t >= T.reach + 0.15) { A.done = true; r.boost.push({ mul: T.boost.mul, t: T.boost.t }); r.fire = T.boost.t; emit(R, { k: 'boost', i: r.i, dur: T.boost.t }); }
         if (A.t >= T.reach + T.wind + 0.35) r.act = null;
         return;
     }
-    if (!r.items.length || r.st !== 'run' || r.fin != null || r.d < L * T.from || r.d > L * Math.min(T.to, ITEM_STOP)) return;
+    const itemFrom = R.plain ? TUNE.short.boostFrom : T.from, itemStop = R.plain ? TUNE.short.boostStop : Math.min(T.to, ITEM_STOP);
+    if (R.festival.active || !r.items.length || r.st !== 'run' || r.fin != null || r.d < L * itemFrom || r.d > L * itemStop) return;
     r.itCool -= dt; if (r.itCool > 0) return;
     const k = r.items[0]; let j = -1, ok = false;
     if (k === 'throw') {
         let best = null;
         for (const o of R.run) { const g = o.d - r.d; if (o !== r && canHit(o) && g > T.throw.near * PACE && g < T.throw.far * PACE && Math.abs(o.lane - r.lane) < g * T.throw.side && (!best || g < best.g)) best = { o, g }; }
         if (best) { ok = true; j = best.o.i; }
-    } else if (k === 'boost') ok = ph === 2 || R.rank(r) >= 3;
+    } else if (k === 'boost') ok = R.plain ? (ph >= 1 || R.rank(r) >= 1) : (ph === 2 || R.rank(r) >= 3);
     else if (k === 'leap') ok = !!r.wasBlocked;
     if (!ok || R.rng() >= T.rate * dt) return;
     r.items.shift(); r.itCool = T.cool;
@@ -243,7 +257,7 @@ function pickVictim(R, pool) {
     return pool[0];
 }
 function chaos(R, e) {
-    const live = R.run.filter(r => r.st === 'run' && r.fin == null && r.d < R.L * TUNE.chaos_to);
+    const live = R.run.filter(r => canHit(r) && r.d < R.L * TUNE.chaos_to);
     if (!live.length) return;
     if (e.k === 'trip' || e.k === 'stumble' || e.k === 'dizzy') { const r = pickVictim(R, live); setSt(R, r, e.k, TUNE.loss[e.k]); emit(R, { k: e.k, i: r.i }); return; }
     if (e.k === 'boulder') {   // 선두가 닿을 때 무리 폭 안 아무 줄에나 오도록 굴린다(늘 가운데면 가운데 출발 칸만 자주 맞는다)
@@ -355,6 +369,7 @@ function steer(R, r) {
 }
 // 옆으로 움직이기: 갈 자리까지 빠르기·가속 한도 안에서 부드럽게. 밀리는 중(holdT)·몸을 못 가누는 상태면 미끄러지다 선다
 function slide(R, r, dt) {
+    if (r.ride === 0) { r.lv = 0; return; }
     const S = TUNE.steer, top = TUNE.laneW * R.NL, P = R.press && R.press.i === r.i ? R.press : null;
     let to = 0, A = S.acc;
     if (r.holdT <= 0 && (r.st === 'run' || r.st === 'leap' || (r.st === 'out' && r.v > 1))) {
@@ -381,7 +396,8 @@ function pressStep(R, dt) {
         if (P.t <= 0 || !canHit(a) || !canHit(b) || a.holdT > 0 || Math.abs(gapOf(a, b)) > B.flank + 0.2) R.press = null;
         return;
     }
-    if (R.t - R.bumpT < B.calm || R.bumps >= B.most || R.brng() >= G.p * dt * Math.min(3, (R.t - R.bumpT) / 3)) return;
+    const bumpMost = R.plain ? TUNE.short.bumpMost : B.most;
+    if (R.t - R.bumpT < B.calm || R.bumps >= bumpMost || R.brng() >= G.p * dt * Math.min(3, (R.t - R.bumpT) / 3)) return;
     const N = R.run.length, end = R.L * (1 - R.zone) - 4 * PACE, C2 = [];
     for (const a of R.run) for (const b of R.run) {
         if (a === b || !canHit(a) || !canHit(b) || a.act || a.holdT > 0 || b.guardT > 0 || b.holdT > 0 || Math.min(a.d, b.d) < R.L * B.from || Math.max(a.d, b.d) > end) continue;
@@ -392,7 +408,7 @@ function pressStep(R, dt) {
     }
     if (C2.length) { const c = C2[Math.floor(R.brng() * C2.length)]; R.press = { i: c[0], j: c[1], t: G.t }; }
 }
-// 몸 충돌: 맞닿은 둘을 찾아 세게 다가왔으면 부딪힘(bumpAt), 그다음 겹친 만큼 옆으로 푼다(반씩 — 난간에 막힌 쪽은 상대가 더, 누운 몸은 안 밀린다). 앞뒤 거리 d 는 건드리지 않는다
+// 몸 충돌: 맞닿은 둘을 찾아 세게 다가왔으면 부딪힘(bumpAt), 그다음 겹친 만큼 옆으로 푼다(반씩 — 난간에 막힌 쪽은 상대가 더, 난간에 낀 때만 누운 몸도 비킨다). 앞뒤 거리 d 는 건드리지 않는다
 function touchStep(R, dt) {
     const B = TUNE.body, top = TUNE.laneW * R.NL, on = [], lim = B.push * dt;
     for (let m = 0; m < R.order.length; m++) for (let n = m + 1; n < R.order.length; n++) {
@@ -400,7 +416,7 @@ function touchStep(R, dt) {
         const x = gapOf(a, b), w = sideOf(x) * levelOf(a, b); if (w <= 0) continue;
         on.push({ a, b, x, w, sg: b.lane > a.lane ? 1 : b.lane < a.lane ? -1 : R.brng() < 0.5 ? 1 : -1 });
     }
-    if (!R.plain) for (const p of on) hitAt(R, p);
+    for (const p of on) hitAt(R, p);
     for (const p of on) {   // 맞닿아 다가오던 옆 빠르기는 둘이 나눈다(튕기지도 떨지도 않게)
         const { a, b, sg } = p; if (p.w < sg * (b.lane - a.lane) - 0.005 || sg * (a.lv - b.lv) <= 0) continue;
         a.lv = b.lv = LYING[a.st] || LYING[b.st] ? 0 : (a.lv + b.lv) / 2;
@@ -410,7 +426,9 @@ function touchStep(R, dt) {
         for (const p of on) {
             const { a, b, sg } = p, ov = Math.min(lim * 2, p.w - sg * (b.lane - a.lane)); if (ov <= 1e-4) continue;
             const la = LYING[a.st], lb = LYING[b.st], ra = sg > 0 ? a.lane : top - a.lane, rb = sg > 0 ? top - b.lane : b.lane;   // 난간까지 남은 자리
-            let ga = la && !lb ? 0 : lb && !la ? ov : ov / 2; ga = Math.min(ga, ra); let gb = Math.min(ov - ga, rb); if (!la) ga = Math.min(ov - gb, ra); if (lb && !la) gb = Math.min(gb, ov - ga);
+            const share = la && !lb ? 0 : lb && !la ? ov : ov / 2;
+            const gb = Math.min(ov - Math.min(share, ra), rb);
+            const ga = Math.min(ov - gb, ra);   // b 가 난간에 막혔다면 쓰러진 a 도 남은 만큼 비켜 겹치지 않는다
             a.lane -= sg * ga; b.lane += sg * gb; left = 1;
         }
         if (!left) break;
@@ -428,14 +446,17 @@ function hitAt(R, p) {
 // 부딪힘 ②: 빠르기·파고듦·부스터·뒤에서 들이받음 + 시드 난수로 한쪽이 옆으로 튕기고 늦어진다
 function bumpAt(R, h) {
     const B = TUNE.bump, { a, b, sg, rear, into } = h, N = R.run.length, k = Math.min(a.i, b.i) * N + Math.max(a.i, b.i), rng = R.brng;
-    if (!canHit(a) || !canHit(b) || Math.min(a.d, b.d) < R.L * B.from || Math.max(a.d, b.d) > R.L * (1 - R.zone) || R.t - R.pairT[k] < B.pair || R.bumps >= B.most) return;
+    const bumpMost = R.plain ? TUNE.short.bumpMost : B.most;
+    if (!canHit(a) || !canHit(b) || Math.min(a.d, b.d) < R.L * B.from || Math.max(a.d, b.d) > R.L * (1 - R.zone) || R.t - R.pairT[k] < B.pair || R.bumps >= bumpMost) return;
+    // 마지막 기록 사이에 맞닿았다가 벌어졌으면 화면에서 떨어진 채 뒤늦게 튕기지 않는다.
+    if (Math.abs(a.lane - b.lane) > sideOf(gapOf(a, b)) + B.contact) return;
     const e = (B.k * (a.v - b.v) + into + B.even * (a.took - b.took) + (a.fire > 0 ? B.fire : 0) - (b.fire > 0 ? B.fire : 0)) / 2;
     let aWins = rng() < 0.5 + 0.5 * e / Math.sqrt(1 + e * e); const u = rng(), j = rng();
     const pushed = a.shoveT > 0 && sg * a.lv > 0 ? a : b.shoveT > 0 && sg * b.lv < 0 ? b : null, deep = pushed ? pushed.depth : 0, room = r => r.guardT <= 0 && roomOf(R, r, r === b ? sg : -sg, B.chain - 1 - deep) >= B.room;
     if (pushed) aWins = pushed === a; else if (!room(aWins ? b : a)) aWins = !aWins;   // 밀려온 몸은 그대로 옆 동물을 민다
     const win = aWins ? a : b, r = aWins ? b : a, depth = deep + 1, s = clamp((h.hit + Math.abs(a.v - b.v) * 0.5) / 3, 0, 1);
     if (depth > B.chain || !room(r) || r.lost + B.light.loss > B.cap) return;
-    const hard = depth === 1 && R.hard < B.hard.max && r.lost + B.hard.loss <= B.cap && u < B.hard.p[0] + B.hard.p[1] * s, H = hard ? B.hard : B.light, dir = aWins ? sg : -sg;
+    const hard = !R.plain && depth === 1 && R.hard < B.hard.max && r.lost + B.hard.loss <= B.cap && u < B.hard.p[0] + B.hard.p[1] * s, H = hard ? B.hard : B.light, dir = aWins ? sg : -sg;
     const ev = { k: 'bump', i: r.i, j: win.i, p: hard ? 2 : 1, s: dir, rear: rear ? 1 : 0, loss: 0 };
     R.pairT[k] = R.bumpT = R.t; R.bumps++; if (R.press && (R.press.i === r.i || R.press.i === win.i)) R.press = null;
     r.took++; r.guardT = B.guard; r.holdT = B.hold; r.depth = depth; r.hitE = ev; r.sv = r.v; r.lossS = 0;
@@ -467,7 +488,12 @@ function stepRace(R, dt) {
     });
     const lead = R.run[R.order[0]];
     if (lead.i !== R.lead) { if (R.lead >= 0 && lead.d > 8 * PACE && lead.fin == null) emit(R, { k: 'lead', i: lead.i }); R.lead = lead.i; }
-    while (R.sched.length && lead.d / L >= R.sched[0].f) chaos(R, R.sched.shift());
+    festival.advance(R, emit, setSt);
+    while (R.sched.length && lead.d / L >= R.sched[0].f) {
+        if (R.festival.active) break;
+        const e = R.sched.shift();
+        if (lead.d < L * CHAOS_END) chaos(R, e);
+    }
     // 결승 간격 맞추기(한 번 계산 안에서 — 사용자 2026-12-22 "화면 = 결과"): 제 빠르기(nat — 보정 전, 막혀 있으면 지금 빠르기)로 결승선에 닿을 예상 시각 순으로
     // 늘어놓고 바로 앞 동물보다 want 초 이상 늦게 닿도록 목표 시각(R.gapT)을 정한다 — 빠른 뒤 동물은 앞지르게 두고 느린 쪽이 비켜 준다.
     // 마지막 구간에 든 동물만 그 시각에 맞춰 달린다. 그래도 모자라면 simulate 가 결승 앞 휘청·넘어짐을 넣는다
@@ -491,7 +517,7 @@ function stepRace(R, dt) {
         r.soon = r.out ? r.ov : r.st === 'run' || r.st === 'jump' || r.st === 'leap' ? (R.proj.length && R.proj.some(q => q.j === r.i) ? 0 : r.v) : r.st === 'tumble' && r.stRate > 0 ? -TUNE.item.throw.back : r.base * kmOf(r.st);   // 곧 멈출 몸(넘어진·솔방울이 날아드는)은 뒤 동물이 미리 보고 돌아간다
     }
     if (R.n++ % TUNE.steer.every === 0) for (const r of R.run) if (r.st === 'run' || r.st === 'leap' || r.st === 'out') steer(R, r);
-    if (!R.plain) pressStep(R, dt);
+    pressStep(R, dt);
     const d0 = R.run.map(r => r.d);
     for (const i of R.order) {   // 앞선 동물부터 — 앞이 막혔는지는 앞 동물이 이번에 낼 빠르기로 본다
         const r = R.run[i], p = r.p, base = (TUNE.v0 + p.st[0] * TUNE.vk) * R.course.v * PACE;
@@ -516,7 +542,7 @@ function stepRace(R, dt) {
         if (r.d > L * (1 - TUNE.spurt)) { for (const o of R.run) if (o !== r && Math.abs(o.d - r.d) < TUNE.duelGap * PACE && o.fin == null && r.fin == null) { tgt *= 1 + p.st[2] * TUNE.duelMul; break; } }
         // 기술
         const s = p.skill;
-        if (s && !R.plain && !r.used[s.id] && r.fin == null && r.st === 'run' && SKILLS[s.id].when(r, R)) {
+        if (s && !R.plain && !R.festival.active && !r.used[s.id] && r.fin == null && r.st === 'run' && SKILLS[s.id].when(r, R)) {
             r.used[s.id] = 1;
             if (rng() < TUNE.skillWit[0] + p.st[3] * TUNE.skillWit[1]) {
                 const Sk = SKILLS[s.id];
@@ -528,7 +554,7 @@ function stepRace(R, dt) {
         r.boost = r.boost.filter(b => b.t > 0);
         useItem(R, r, dt, ph); if (r.act) tgt *= 0.97;
         // 건방진 놈은 크게 앞서면 멈춰 놀린다
-        if (p.cocky && !R.plain && !r.taunted && r.st === 'run' && r.fin == null && ph === 2 && R.rank(r) === 0) {
+        if (p.cocky && !R.plain && !r.featured && !r.taunted && r.st === 'run' && r.fin == null && ph === 2 && R.rank(r) === 0) {
             const sec = R.run[R.order[1]];
             if (sec && r.d - sec.d > TUNE.tauntGap * PACE && rng() < TUNE.tauntP * dt) { r.taunted = true; setSt(R, r, 'taunt', TUNE.loss.taunt); emit(R, { k: 'taunt', i: r.i }); }
         }
@@ -544,15 +570,18 @@ function stepRace(R, dt) {
             if (r.stT <= 0) r.st = 'run';
         }
         if (r.fin != null) tgt = Math.min(tgt, TUNE.cool);
+        if (r.ride != null) tgt = base * r.ride;
         // 막힘: 앞 몸 뒤에 붙으면 그 빠르기에 맞춘다(옆으로 비켜 앞지르기는 steer). wasBlocked = 바로 앞 같은 줄에 누가 있다(뛰어넘기·결승 예상)
         r.held = false;
         if (r.st === 'run') { const c = capOf(R, r); r.held = c < tgt; tgt = Math.min(tgt, Math.max(0, c)); free = Math.min(free, Math.max(0, c)); }
         r.wasBlocked = r.st === 'run' && R.run.some(o => o !== r && !o.out && o.d > r.d && o.d - r.d < TUNE.block * PACE && Math.abs(o.lane - r.lane) < 0.75);
         const dec = r.st !== 'run' && r.stRate > 0 ? r.stRate : (r.fin != null && r.st === 'run' ? TUNE.runout : TUNE.dec) * PACE;
         if (r.st !== 'run' || r.v > base * 0.9) r.jam = false; else if (r.sv != null && r.lossS > TUNE.bump.rest[r.hitE.p - 1]) r.jam = true;
-        r.v += Math.max(-dec * dt, Math.min((r.jam ? TUNE.body.again : 1) * TUNE.acc * PACE * dt, tgt - r.v));
+        const response = r.ride === 0 ? festival.BRAKE :
+            r.recover && (r.ride != null || r.st === 'run') ? festival.RECOVERY : 1;
+        r.v += Math.max(-dec * response * dt, Math.min((r.jam ? TUNE.body.again : response) * TUNE.acc * PACE * dt, tgt - r.v));
         r.vf = r.v;
-        if (r.v > 0 || r.st === 'run') { const c = capOf(R, r, true); if (r.v > c + 0.5) r.jam = true; if (r.v > c) r.v = Math.max(c, r.v - 2 * TUNE.body.stop[1] * dt, c < 0 && r.st === 'run' ? -TUNE.body.yield : 0); }   // 부딪히기 직전: 통과하지 못하게 세게 늦춘다
+        if (r.v > 0 || r.st === 'run') { const c = capOf(R, r, true); if (r.v > c + 0.5) r.jam = true; if (r.v > c) r.v = Math.max(c, r.v - 2 * TUNE.body.stop[1] * dt, c < 0 && r.st === 'run' && r.ride !== 0 ? -TUNE.body.yield : 0); }   // 조준 중에는 제자리에서 멈추고 뒷걸음질하지 않는다
         if (r.v < 0) { const c = backCap(R, r); if (r.v < c) { r.v = c; r.stRate = 0; } }   // 뒤 몸에 막히면 구르기도 거기서 끝난다
         if (r.st === 'tumble' && r.stRate > 0 && r.v <= -TUNE.item.throw.back + 0.01) r.stRate = 0;
         if (r.sv != null) {   // 잃은 시간: 안 밀렸을 때의 빠르기(sv)와 지금 빠르기의 차이를 모은다(사건 loss ms — 상한·화면 확인용)

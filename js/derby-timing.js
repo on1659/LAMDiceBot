@@ -17,9 +17,11 @@
         // warm 은 이 방 게임에만 있다(사용자 2026-12-14 "시작 전에 준비 모션") — 단독판 시간표를 다시 가져올 때 남긴다. names 가 짧은 건 이름이 몸 풀 때 이미 나와서다
         intro: { card: 1.2, warm: 4.0, names: 0.5, rear: 1.0, hold: 0.35, count: 0.85, pause: 0.3, nameGap: 0.15 },
         cutin: 1.45, cutSlow: 0.12,
-        // 결승 다툼 화면(레터박스·다툼 자막·이름표 빨강)은 '당첨 등수 자리' 동물이 결승 finZone×pace 앞에 오면 — 느리게 하지는 않는다.
+        // 결승 다툼 화면(레터박스·다툼 자막·이름표 빨강)은 '당첨 등수 자리' 동물이 결승 finZone×pace 앞에 오면.
+        // 장거리 당첨 등수 결승선 통과 직전 짧은 마이크로 슬로우(finSlow): 전체 +0.54초 안쪽으로 '사진 판정!'·'N등 ★당첨' 순간을 또렷이 보여 준다.
         // 사진 판정 = 당첨 등수와 이웃 등수가 photoClose 초 안에 들어올 때(단상 판정 도장)
         finZone: 12, photoClose: 0.4,
+        finSlow: { pre: 0.30, post: 0.08, scale: 0.48 },
         pace: 2,
         // 단상: 들어와서 넓게 → 전광판(단상과 다른 자리)에 줄이 차례로 → 확정 도장 → 당첨 동물 조명(hero) → 잠깐
         podium: { dip: 0.6, board: 3.0, judge: 1.8, pre: 0.2, row: 0.25, kak: 0.35, hero: 2.4, hold: 1.2 },
@@ -75,6 +77,7 @@
             if (!a) continue;
             a.t = t; a.q = q; a.k = e.k;
             a.hold = e.k === 'skill' && e.big ? T.cutin + 0.8 : DIR.holdOf[e.k] || DIR.hold;
+            if (e.k === 'boost' && e.dur) a.hold = e.dur / DIR.pace;
             out.push(a);
         }
         return out;
@@ -165,9 +168,16 @@
             if (e && SUBJ[e.k]) { const s = e[SUBJ[e.k]]; if (rankOf(s, a.t - 0.1) !== rankOf(s, a.t + DIR.rankWin)) a.imp += 1; }
             if (a.chain) top[a.chain] = Math.max(top[a.chain] || 0, a.imp);
         }
+        // 장난감은 미리 보이는 예고부터 착지까지 한 화면이다. 기술 컷인이나 추월 중계로 가리지 않는다.
+        const festival = tl.events.filter(e => e.k === 'festival');
         const hard = [], soft = [];
         for (const a of all) {
             if (a.chain) a.imp = top[a.chain];
+            const pre = a.big ? T.cutin * T.cutSlow + H * DIR.pace : 0;
+            if (festival.some(e => (a.t + pre) * 1000 >= e.t && a.t * 1000 <= e.t + e.dur)) {
+                a.cover = 'mute';
+                continue;
+            }
             if (a.t < DIR.startCover * DIR.pace) { a.cover = 'start'; continue; }
             // 결승 다툼 화면(모두 같은 카메라 — 당첨 다툼 무리·결승선): 화면이 그 동물(바위)이 화면 안일 때만 자막을 낸다(js/derby-3d.js onScreen)
             if (a.t >= tFin) { a.cover = 'final'; continue; }
@@ -258,6 +268,7 @@
         while (rt < end && guard++ < 200000) {
             let scale = DIR.pace;
             if (cutT > 0) { cutT -= H; scale = T.cutSlow; }
+            else if (!short && N > 1 && rt >= tgtT - T.finSlow.pre && rt < tgtT + T.finSlow.post) scale = T.finSlow.scale;
             disp += H;
             let to = rt + H * scale;
             if (to > end) to = end;

@@ -52,6 +52,13 @@ for (const mode of ['long', 'short']) {
                 assert.strictEqual(r.finishOrder[target - 1], h.targetIdx, '당첨 동물');
                 h.scenes.forEach((x, k) => {
                     assert.ok(x.a >= -EPS && x.b <= pl.raceS + EPS && x.b > x.a, `장면 ${k} 범위 ${x.a}~${x.b} / 경주 ${pl.raceS.toFixed(2)}`);
+                    if (x.kind === 'festival') {
+                        assert.ok(r.events.some((e, q) => {
+                            if (e.k !== 'festival' || !x.who.includes(e.i)) return false;
+                            const hit = pl.evDisp[q] + e.hit / (1000 * TM.DIR.pace);
+                            return x.a <= hit && x.b >= hit + e.span / (1000 * TM.DIR.pace);
+                        }), '탑승이나 반응이 중간에 잘림');
+                    }
                     if (x.kind !== 'finish') assert.ok(x.len >= cf.len[0] - 0.01 && x.len <= HL.CFG.hitMax + 0.01, `장면 ${k}(${x.kind}) 길이 ${x.len}`);
                     if (k) assert.ok(x.a >= h.scenes[k - 1].b + HL.CFG.gap - 0.002, `장면 ${k - 1}·${k} 겹침 ${h.scenes[k - 1].b} / ${x.a}`);
                 });

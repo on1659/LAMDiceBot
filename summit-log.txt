@@ -1,4 +1,18 @@
 ========================================
+📋 Summit Log - 2026-12-30 (데리스 주행·경기 중계·결승)
+========================================
+
+## 변경 파일과 동작
+- socket/derby-sim.js, socket/derby-events.js의 plan·advance에서 서버 시드로 14종 중 장거리 5~7개, 단거리 2~3개를 뽑는다. 위치와 상태를 보고 충돌·추월·탑승·명중을 판정한다. 두 명이 동시에 부스터를 쓰면 마지막 대결 대신 가능한 단독 사건을 고른다.
+- js/derby-course.js, js/derby-timing.js, js/derby-highlight.js에서 주로와 장면 길이를 조정했다. 1.5배 재생에서 탈것 3.7초, 자석·거대화·고추 3초를 유지하고 하이라이트에 탑승 구간을 담는다.
+- js/derby-camera.js, js/derby-festival.js, js/derby-props/에서 화면 비율에 맞춰 카메라 이동을 제한하고 해당 경주와 재생 구간에 필요한 소품만 불러온다. 장면 종료 시 자원을 해제한다.
+- js/derby-3d.js, js/derby-3d-world.js, js/derby-3d-crowd.js, js/derby-finish-fx.js에서 새 주로에 맞춰 주변 배치를 조정했다. 순위표와 난간 뒤 축포는 도착 시각에 맞춘다. 크리스마스 차림과 경기장 장식을 유지한다.
+- socket/derby.js, socket/deguri.js에서 장착·소유를 확인하고 시뮬레이션을 마친 뒤 외형을 붙인다. 공개 전에는 다른 참가자의 선택을 보내지 않는다.
+- derby-multiplayer.html, css/derby.css, js/derby.js, js/derby-text.js에서 결과 화면·모바일 순위표·소리 버튼·중계를 조정했다.
+- AutoTest/derby-*, AutoTest/qa-derby-flow-test.js에 시간·연출·결정론·순위·화면 투영·소품 수명 검증을 추가하고 기존 운영 버전과 동일한 게임 그림 색만 예외 목록에 반영했다. docs/GameGuide/lessons/ 및 docs/goal/에 작업 범위와 검증 내역을 기록했다.
+- 운영 기준 f92704e9의 정적 파일 공개 범위, DB 스키마, 환경변수는 그대로다.
+
+========================================
 📋 Summit Log - 2026-12-24 (이벤트 기간·방 만들기 제한·버튼 반짝이)
 ========================================
 

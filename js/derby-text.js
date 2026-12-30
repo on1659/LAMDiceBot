@@ -16,6 +16,28 @@
             chip: { slot: '{target} 당첨' },
             place: { rank: '{n}등', win: '{n}등 ★당첨' },
             bar: { finish: '결승' },
+            festival: {
+                approach: {
+                    ducks: '잠깐, 오리 가족이 건너요!', seesaw: '{name} 앞에 널빤지가…',
+                    shot: '{other}, 갑자기 멈춥니다!', reflect: '{name}, 갑자기 멈춥니다!',
+                    meteor: '주로에 저 그림자는 뭐죠?', cart: '{name}, 수레를 발견했습니다!',
+                    ufo: '{name} 위에 비행접시가!', magnet: '{name}, 자석을 꺼냅니다!',
+                    banana: '{name} 앞에 바나나 껍질!', fake: '벌써 결승선인가요?',
+                    giant: '주로 한가운데 커다란 버섯!', portal: '{name} 앞에 문이 열립니다!',
+                    drone: '드론이 내려옵니다!', skate: '누가 보드를 두고 갔죠?'
+                },
+                contact: {
+                    ducks: '{name}, 오리 가족에게 양보!', seesaw: '주사위가 쿵! {name} 날아갑니다!',
+                    shot: '{other}의 공에 {name} 명중!', reflect: '{other} 반사! {name}, 자기가 맞았어요!',
+                    miss: '{name} 머리 위로 쏙! 빗나갔어요!', intercept: '웬걸, 지나가던 {name} 명중!',
+                    meteor: '운석이 쿵! {name} 휘청!', cart: '{name}, 로켓 수레 발진!',
+                    wheel: '잠깐, 바퀴만 앞서가요!', ufo: '{name}, 공중에 붙잡혔어요!',
+                    magnet: '{name}, {other} 뒤로 쭉 당겨집니다!', banana: '{name} 미끌! 뒤에 {other}도!',
+                    fake: '{name}, 세리머니가 너무 일렀어요!', giant: '{name} 쑥쑥! {other} 휘청!',
+                    portal: '{name}, 지름길을 찾았어요!', missedPortal: '{name}, 문 안에서 길을 잃었어요!',
+                    drone: '{name}, 드론 타고 추월 시도!', skate: '{name}, 보드 타고 질주!'
+                }
+            },
             stamp: {
                 go: '출발!', throw: '휙!', hit: '데굴데굴!', dodge: '피했다!', late: '늦은 출발', photo: '사진 판정!', finalStretch: '마지막 직선',
                 trip: '꽈당!', stumble: '휘청!', dizzy: '빙글빙글', knock: '쾅!', jump: '훌쩍!', boulder: '바위다!', taunt: '약 올리기', boost: '불꽃 질주!', leap: '훌쩍!'

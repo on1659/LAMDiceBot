@@ -66,6 +66,7 @@
 .drs-chips .tx b, .drs-chips .tx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drs-chips .tx b { font: 400 calc(var(--row) * .39)/1.05 'Black Han Sans', sans-serif; color: var(--dr-paper); }   /* 굵기는 font 안에: 따로 적으면 작은 창으로 옮길 때(cssText) 글자 크기까지 사라진다 */
 .drs-chips .tx small { font: 800 calc(var(--row) * .35)/1.05 'Nanum Gothic', sans-serif; color: rgba(239, 227, 198, .8); }
+.drs-chips .tx .mp { display: none; }
 .drs-chips .hp { grid-column: 3; grid-row: 1; align-self: end; margin: 0 0 calc(var(--row) * .05) calc(var(--row) * .1); height: 2px; border-radius: 9px; background: var(--dr-ink); overflow: hidden; }   /* 체력: 이름 아래 아주 얇게 */
 .drs-chips .hp i { display: block; height: 100%; background: linear-gradient(90deg, #d8b13a, var(--dr-hov)); transition: width .2s; }
 .drs-chips .chip.me { background: rgba(70, 52, 8, .92); box-shadow: inset 0 0 0 .18cqw var(--dr-gold); z-index: 1; }
@@ -154,7 +155,7 @@
 .drs-cut.on .nm { animation: drsNm .5s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes drsNm { from { transform: translateX(-40%); opacity: 0; } }
 .drs-flash { inset: 0; background: var(--dr-white); opacity: 0; }
-.drs-bar, .drs-chips { z-index: 0; }   /* 안쪽 z-index(내 점·내 줄)를 가둔다 — 어두워질 때(.drs-dip) 혼자 떠 보이지 않게 */
+.drs-bar, .drs-chips, .drs-heads, .drs-places { z-index: 0; }   /* 안쪽 z-index(내 점·내 줄·겹침 배지)를 가둔다 — 컷인(.drs-cut)·어두워질 때(.drs-dip) 혼자 떠 보이지 않게 */
 .drs-dip { inset: 0; background: var(--dr-shade); opacity: 0; }
 .drs-count { left: 50%; top: 21%; transform: translate(-50%, -50%); font: 12cqw/1 'Black Han Sans', sans-serif; color: var(--dr-white); -webkit-text-stroke: .5cqw var(--dr-ink); paint-order: stroke; text-shadow: 0 .8cqw 0 rgba(0, 0, 0, .5); opacity: 0; }
 .drs-count.on { animation: drsCnt .85s ease-out forwards; }
@@ -192,24 +193,51 @@
 .drs-board .led { position: relative; width: 40cqw; padding: 1.2cqw 1.4cqw 1cqw; border-radius: 12px; background: rgba(12, 18, 14, .82); border: .3cqw solid var(--dr-ink); color: #ffd75a; font-family: 'Black Han Sans', sans-serif; transition: opacity .5s, transform .5s; }
 .drs-board.hero .led { opacity: 0; transform: translateX(10cqw); }
 .drs-board h2 { margin: 0 0 .8cqw; font-size: 2cqw; font-weight: 400; color: #fff3c0; letter-spacing: .05em; text-align: center; }
-.drs-board .row { display: grid; grid-template-columns: 4.6cqw 3.2cqw 1fr 7cqw; align-items: center; gap: .8cqw; font-size: min(2.1cqw, calc(26cqw / var(--rows, 6)), calc(34vh / (var(--rows, 6) + 2))); white-space: nowrap; padding: .2cqw .9cqw; margin: .25cqw 0; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: 0; transform: translateX(2cqw); }
-.drs-board .row.on { opacity: 1; transform: none; transition: all .22s; }
+.drs-board .row { display: grid; grid-template-columns: 4.6cqw 3.2cqw 1fr 7cqw; align-items: center; gap: .8cqw; font-size: min(2.1cqw, calc(26cqw / var(--rows, 6)), calc(34vh / (var(--rows, 6) + 2))); white-space: nowrap; padding: .2cqw .9cqw; margin: .25cqw 0; border-radius: 8px; background: rgba(255, 255, 255, .06); opacity: 0; transform: translateX(4px); font-variant-numeric: tabular-nums; }
+.drs-board .row.on { opacity: 1; transform: none; transition: opacity .16s, transform .16s ease-out; }
+.drs-board .row > span:first-child { text-align: center; border-radius: var(--mobile-radius-xs); background: var(--medal, var(--dr-paper)); color: var(--dr-ink); text-shadow: none; }
 .drs-board .row.me { background: rgba(70, 52, 8, .9); color: var(--dr-white); text-shadow: 0 0 .8cqw var(--dr-gold); }
 .drs-board .row.sel { background: rgba(150, 30, 20, .92); color: var(--dr-white); box-shadow: 0 0 0 .2cqw var(--dr-hov); }
 .drs-board .row .ic { width: min(3cqw, calc(30cqw / var(--rows, 6)), 1.45em); aspect-ratio: 1; border-radius: 50%; background: var(--dr-ink) center/cover; border: 2px solid #0b120c; }
 .drs-board .row .nmv { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drs-board .row .gp { text-align: right; font-size: .8em; color: #9fe0a0; }
 .drs-board .row.sel .gp { color: var(--dr-hov); }
-.drs-board .judge { font-size: 3.6cqw; text-align: center; padding: 2cqw 0; color: var(--dr-white); animation: drsBlink .45s steps(2) infinite; }
-@keyframes drsBlink { 50% { opacity: .25; } }
-.drs-board .kak { position: absolute; right: -1.2cqw; top: -1.2cqw; font: 3cqw/1 'Black Han Sans', sans-serif; color: var(--dr-white); background: var(--dr-seal); border: .3cqw solid var(--dr-white); border-radius: 6px; padding: .4cqw 1cqw; transform: rotate(8deg) scale(0); transition: transform .35s cubic-bezier(.2, 1.8, .4, 1); }
-.drs-board .kak.on { transform: rotate(8deg) scale(1); }
-.drs-pay { left: 0; right: 0; display: flex; justify-content: center; opacity: 0; transform: translateY(calc(-100% - 1.5cqw)); transition: opacity .35s, transform .35s cubic-bezier(.2, 1.6, .4, 1); }
+.drs-board .judge { font-size: 3.6cqw; text-align: center; padding: 2cqw 0; color: var(--dr-white); }
+.drs-board .kak { position: absolute; right: -1.2cqw; top: -1.2cqw; font: 3cqw/1 'Black Han Sans', sans-serif; color: var(--dr-white); background: var(--dr-seal); border: .3cqw solid var(--dr-white); border-radius: 6px; padding: .4cqw 1cqw; opacity: 0; transform: rotate(6deg) translateY(4px); transition: opacity .16s, transform .16s ease-out; }
+.drs-board .kak.on { opacity: 1; transform: rotate(6deg); }
+.drs-pay { left: 0; right: 0; display: flex; justify-content: center; opacity: 0; transform: translateY(calc(-100% + 4px)); transition: opacity .2s, transform .2s ease-out; }
 .drs-pay.on { opacity: 1; transform: translateY(-100%); }
 .drs-pay .res { font: 3.4cqw/1 'Black Han Sans', sans-serif; padding: .7cqw 1.6cqw; border-radius: 10px; border: 3px solid var(--dr-ink); background: var(--dr-seal); color: var(--dr-white); box-shadow: 0 .4cqw 0 var(--dr-ink); }
 .drs-pay .res b { color: var(--dr-hov); font-weight: 400; }
 .drs-pay .res .me { color: var(--dr-gold); }
-#deguriReplayBadge { z-index: 3; top: 9%; right: 2%; bottom: auto; left: auto; transform: none; }   /* 다시 보기·하이라이트 배지: 아래 자막·왼쪽 순위 목록을 가리지 않게 오른쪽 위(진행 막대 아래) */
+#deguriReplayBadge { z-index: 3; top: 13%; right: 2%; bottom: auto; left: auto; transform: none; }   /* 다시 보기·하이라이트 배지: 오른쪽 위 소리 버튼 아래, 자막·순위 목록과 안 겹치게 */
+/* 3D 화면 우상단 소리 켜기 플로팅 버튼 (초기 OFF 유지, 진행 막대 아래 — PiP 작은 창으로 함께 이동) */
+.derby-sound-btn {
+    position: absolute;
+    top: 6cqw;
+    right: 2.4cqw;
+    z-index: 6;
+    width: auto;
+    margin: 0;
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(var(--highlight-rgb), 0.45);
+    background: rgba(var(--shadow-rgb), 0.72);
+    color: var(--text-on-accent);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(var(--shadow-rgb), 0.35);
+    white-space: nowrap;
+    pointer-events: auto;
+}
+.derby-sound-btn.is-on {
+    padding: 4px 8px;
+    opacity: 0.72;
+}
+.derby-sound-btn:hover { opacity: 1; }
 
 /* ─── 결과 카드 번호판 ─── */
 .derby-plate {
@@ -256,12 +284,49 @@
 .derby-dialog__btn.is-kick { background: var(--btn-danger); }
 .derby-dialog__btn.is-cancel { background: var(--gray-100); color: var(--text-secondary); border: 1px solid var(--gray-300); }
 
-/* 결승선을 넘는 순간 머리 위 'N등'(js/derby-3d.js placeTags) — 당첨 등수는 빨강 */
+/* 결승 번호표. 등수는 시상대의 순서, 별이 달린 인주색 꼬리는 이 방의 당첨 자리다. */
 .drs-places { position: absolute; inset: 0; pointer-events: none; }
-.drs-places .pl { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%) scale(.4); opacity: 0; font: 2.6cqw/1 'Black Han Sans', sans-serif; color: var(--dr-ink); background: var(--dr-gold); border: .3cqw solid var(--dr-ink); border-radius: 8px; padding: .4cqw .9cqw; white-space: nowrap; transition: transform .25s cubic-bezier(.2, 1.8, .4, 1), opacity .2s; }
-.drs-places .pl.on { opacity: 1; transform: translate(-50%, -100%) scale(1); }
-.drs-places .pl.sel { background: var(--dr-seal); color: var(--dr-white); }
-@media (max-width: 760px) { .drs-places .pl { font-size: 4.4cqw; } }
+.drs-places .pl {
+    --medal: var(--dr-paper);
+    --edge: var(--dr-ink);
+    position: absolute; left: 0; top: 0; display: inline-flex; align-items: center;
+    transform: translate(-50%, -100%); visibility: hidden;
+    padding: 0 8px 0 0; height: 1.45em; white-space: nowrap;
+    font: 800 clamp(var(--mobile-text-md), 2.45cqw, 32px)/1 'Pretendard', sans-serif;
+    font-variant-numeric: tabular-nums; color: var(--dr-ink); background: var(--medal);
+    border: 2px solid var(--edge); border-radius: var(--mobile-radius-xs);
+    box-shadow: inset 0 2px 0 color-mix(in srgb, var(--dr-white) 60%, transparent);
+}
+.drs-places .pl.on { visibility: visible; }
+.drs-board .row:nth-child(1), .drs-places .pl[data-place="1"] { --medal: var(--dr-hov); }
+.drs-board .row:nth-child(2), .drs-places .pl[data-place="2"] { --medal: color-mix(in srgb, var(--dr-white) 83%, var(--dr-shade)); }
+.drs-board .row:nth-child(3), .drs-places .pl[data-place="3"] { --medal: color-mix(in srgb, var(--dr-hov) 62%, var(--dr-seal)); }
+.drs-places .pl::before {
+    content: ''; width: 8px; height: 16px; margin: 0 4px;
+    background: conic-gradient(var(--dr-ink) 25%, transparent 0 50%, var(--dr-ink) 0 75%, transparent 0) 0 0 / 8px 8px;
+}
+.drs-places .pl::after {
+    content: ''; position: absolute; left: 50%; top: 100%; margin-left: -4px;
+    border: 4px solid transparent; border-top: 6px solid var(--edge);
+}
+.drs-places .pl b { font-weight: 900; }
+.drs-places .pl small { font-size: max(var(--mobile-text-xs), .6em); line-height: 1; margin-top: .25em; }
+.drs-places .pl.sel { padding-right: 0; --edge: var(--dr-seal); outline: 2px solid var(--dr-hov); }
+.drs-places .pl.sel strong {
+    display: grid; place-items: center; align-self: stretch; margin-left: 4px; padding: 0 4px;
+    font-size: max(var(--mobile-text-xs), .6em); font-weight: 800; color: var(--dr-white); background: var(--dr-seal);
+}
+@media (prefers-reduced-motion: reduce) {
+    .drs-board .row.on, .drs-board .kak, .drs-pay { transition: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .drs-places .pl.arrive { animation: drsArrive .18s ease-out; }
+    @keyframes drsArrive { from { opacity: 0; transform: translate(-50%, calc(-100% + 4px)); } }
+}
+@media (max-width: 760px) {
+    .drs-places .pl { font-size: var(--mobile-text-md); }
+    .drs-places .pl small, .drs-places .pl.sel strong { font-size: var(--mobile-text-xs); }
+}
 
 /* ─── 출전 동물·투표·경주 방식(js/derby.js renderPicker·renderVotes·renderMode) ─── */
 .derby-mode-chip { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--derby-500); color: var(--derby-600); background: var(--bg-white); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -285,10 +350,27 @@
 .derby-mode-btn.selected { border-color: var(--derby-500); background: rgba(var(--derby-500-rgb), 0.12); color: var(--derby-600); }
 .derby-mode-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .derby-result-outcome { margin-top: 4px; font-size: 17px; font-weight: 800; color: var(--text-primary); text-align: center; line-height: 1.4; word-break: keep-all; }
-.derby-result-reason { margin-top: 6px; font-size: 12px; color: var(--text-muted); }
+.derby-result-reason { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
 .derby-result-pickers { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; font-size: 12px; color: var(--text-secondary); }   /* 고른 사람은 줄여 쓰지 않고 줄을 바꿔 모두 보인다 */
 .deguri-result-ranks li > b { flex: 0 0 auto; }   /* 이름이 길어져도 동물 이름은 안 줄인다 */
 .deguri-result-ranks li .derby-result-me { font-size: inherit; color: var(--derby-600); }
+/* 데리스 전용 결과 카드 대비·너비 및 대기 레이아웃 컴팩트화 (deguri.css 무수정 — 데구리·둥둥라이더 부작용 0) */
+body[data-game="derby"] .result-card.deguri-result-card { width: min(92vw, 380px); max-width: 380px; }
+body[data-game="derby"] .deguri-result-selected .derby-result-outcome { color: var(--text-on-light); }
+body[data-game="derby"] .deguri-result-selected .derby-result-reason { color: var(--deguri-result-head-sub); }
+body[data-game="derby"].mobile-ui .deguri-result-selected .derby-result-outcome { color: var(--mobile-ink); }
+body[data-game="derby"].mobile-ui .deguri-result-selected .derby-result-reason { color: var(--mobile-muted); }
+body[data-game="derby"] #deguriPickSection { margin: 0 0 10px; padding: 10px 12px; }
+body[data-game="derby"] .deguri-pick-head { margin-bottom: 6px; }
+body[data-game="derby"] .deguri-picker { gap: 8px; }
+body[data-game="derby"] .deguri-creature-btn { padding: 6px 6px 5px; gap: 2px; font-size: 13px; }
+body[data-game="derby"] .deguri-creature-icon { width: 44px; height: 44px; }
+body[data-game="derby"] .derby-vote { margin-top: 8px; }
+body[data-game="derby"] .derby-vote-title { margin-bottom: 4px; }
+body[data-game="derby"] .derby-vote-btn { min-height: 36px; padding: 6px 6px; }
+body[data-game="derby"] .derby-names { margin-top: 6px; padding: 6px 10px; }
+body[data-game="derby"] .derby-names-title { margin-bottom: 4px; }
+body[data-game="derby"] .deguri-stage-tools { margin-bottom: 6px; }
 /* 모두 같은 동물 → 무작위로 다시 나눔 안내(경주 화면 위, 잠깐) */
 .derby-redist { position: absolute; left: 50%; top: 18%; z-index: 4; transform: translate(-50%, -10px); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 18px; border-radius: 12px; background: rgba(var(--shadow-rgb), 0.78); color: var(--text-on-accent); text-align: center; opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90%; }
 .derby-redist.on { opacity: 1; transform: translate(-50%, 0); }
@@ -304,12 +386,17 @@
     .drs-bar .trk { height: 1.8cqw; }
     .drs-bar .trk .dot { width: 3cqw; height: 3cqw; margin: -1.5cqw 0 0 -1.5cqw; font-size: 1.7cqw; }
     .drs-bar .trk .dot.me { width: 3.8cqw; height: 3.8cqw; margin: -1.9cqw 0 0 -1.9cqw; }
-    /* 순위 목록: 내 배지 아래 왼쪽, 좁게 — 등수·얼굴(번호)·힘 막대만(동물 이름·고른 사람은 PC 만 — 좁은 화면에서 경주를 덜 가리게) */
-    .drs-chips { left: 1.6cqw; top: 15.5cqw; width: calc(var(--row) * 2.1); --row: min(6cqw, calc(60cqw / var(--rows, 6))); }
-    .drs-chips .chip { grid-template-columns: calc(var(--row) * .9) calc(var(--row) * .8); }
-    .drs-chips .tx { display: none; }
-    .drs-chips .hp { grid-column: 1 / 3; margin: 0 calc(var(--row) * .1); }
+    /* 순위 목록: 내 배지 아래 왼쪽 — 등수·얼굴(번호)·고른 사람 대표 이름(3~4자)·힘 막대. 폭은 js/derby-3d.js V.ev.clear.tall 과 동기화 */
+    .drs-chips { left: 1.4cqw; top: 15.5cqw; width: 23cqw; --row: min(6.4cqw, calc(60cqw / var(--rows, 6))); }
+    .drs-chips .chip { grid-template-columns: calc(var(--row) * .72) calc(var(--row) * .8) minmax(0, 1fr); column-gap: calc(var(--row) * .1); padding-right: calc(var(--row) * .14); }
+    .drs-chips .tx { display: flex; justify-content: center; padding: 0 0 calc(var(--row) * .12) calc(var(--row) * .06); }
+    .drs-chips .tx b, .drs-chips .tx small { display: none; }
+    .drs-chips .tx .mp { display: block; font-size: max(12px, 3.1cqw); font-weight: 800; line-height: 1.05; color: var(--dr-paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .drs-chips .chip.me .tx .mp { color: var(--dr-gold); }
+    .drs-chips .hp { grid-column: 3; margin: 0 0 calc(var(--row) * .05) calc(var(--row) * .06); }
     .drs-chips .plate { width: calc(var(--row) * .54); height: calc(var(--row) * .54); font-size: calc(var(--row) * .4); }
+    .derby-sound-btn { top: 9cqw; right: 2cqw; min-height: 32px; font-size: 12px; }
+    body[data-game="derby"] .derby-vote-btn { min-height: 44px; }
     .drs-cast { bottom: 2cqw; left: 2cqw; right: 2cqw; max-height: 10cqw; overflow: hidden; }
     .drs-cast .ln { font-size: 3.8cqw; line-height: 1.25; white-space: normal; }
     .drs-my { top: 9cqw; font-size: 3cqw; gap: 1cqw; padding: .6cqw 1.4cqw; }

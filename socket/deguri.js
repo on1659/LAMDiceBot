@@ -1114,10 +1114,25 @@ module.exports.PICKABLE_CREATURES = PICKABLE_CREATURES;
 // 예약 스위퍼(socket/scheduled-start.js)가 소켓 없이 호출하는 진입점.
 module.exports.canStart = canStartDeguri;
 module.exports.start = startDeguri;
+// 데리스(socket/derby.js)용 — 로그인 계정 소유·장착 1회 적재(DB 없으면 무동작) 및 소유 검증된 장착 스킨 조회
+function loadUserAccount(room, gameState, user) {
+    if (!room || !gameState || !gameState.deguri || !user || !user.authedUserId) return Promise.resolve(null);
+    if (loadedAccount(gameState.deguri, user.name, user.authedUserId)) return Promise.resolve(null);
+    return loadAccount(gameState, user.name, user.authedUserId, roomScope(room));
+}
+function equippedSkin(gameState, name, creature) {
+    const mb = gameState && gameState.deguri;
+    if (!mb || !mb.equip || !name || !creature) return null;
+    const s = skinMap(mb, name)[creature];
+    return (s && ownsInRoom(mb, name, getCatalogItem(s.id))) ? s : null;
+}
+
 // 둥둥라이더(socket/balloon.js)가 같은 지갑·장착을 쓴다 — 공에 외형 얹기·대기 화면 외형·한 판 코인
 module.exports.attachCosmetics = attachCosmetics;
 module.exports.cosmeticFields = cosmeticFields;
 module.exports.equippedIds = equippedIds;
+module.exports.loadUserAccount = loadUserAccount;
+module.exports.equippedSkin = equippedSkin;
 // 테스트(AutoTest/qa-deguri-skin-shop-test.js)용
 module.exports.awardRaceCoins = awardRaceCoins;
 module.exports.COIN_RACE_JOIN = COIN_RACE_JOIN;

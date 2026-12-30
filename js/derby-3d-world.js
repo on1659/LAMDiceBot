@@ -201,9 +201,10 @@ export function buildStage(NL) {
         inst(new THREE.CylinderGeometry(1.7, 1.7, 1.4, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0xf2efe6, side: THREE.DoubleSide }), tb);
         skin.tents = inst(new THREE.ConeGeometry(2.1, 1.8, 8), new THREE.MeshLambertMaterial(), tr2);
     }
-    // 나무와 먼 산
+    // 타원형 숲의 안쪽 경계가 가장 바깥 레인·관중석과 겹치지 않게 한다.
+    const forestX = S / 2 + RA + TW + 18, forestZ = RA + TW + 34;
     { const n = 240, tm = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 7), lam(0x3f6b34), n), tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.3, 1.6, 6), lam(0x6a4a2a), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
-        for (let k = 0; k < n; k++) { const a = rnd() * Math.PI * 2, r = 44 * C.PACE + rnd() * 90, x = Math.cos(a) * r * 1.4, z = Math.sin(a) * r; const sc = 0.7 + rnd() * 0.9; s.set(sc, sc * (0.8 + rnd() * 0.5), sc); p.set(x, 3 * s.y + 1.4, z); m.compose(p, q, s); tm.setMatrixAt(k, m); tm.setColorAt(k, col.setHSL(0.27 + rnd() * 0.06, 0.35, 0.25 + rnd() * 0.12)); p.set(x, 0.8, z); s.set(sc, sc, sc); m.compose(p, q, s); tr.setMatrixAt(k, m); }
+        for (let k = 0; k < n; k++) { const a = rnd() * Math.PI * 2, r = rnd() * 90, x = Math.cos(a) * (forestX + r), z = Math.sin(a) * (forestZ + r); const sc = 0.7 + rnd() * 0.9; s.set(sc, sc * (0.8 + rnd() * 0.5), sc); p.set(x, 3 * s.y + 1.4, z); m.compose(p, q, s); tm.setMatrixAt(k, m); tm.setColorAt(k, col.setHSL(0.27 + rnd() * 0.06, 0.35, 0.25 + rnd() * 0.12)); p.set(x, 0.8, z); s.set(sc, sc, sc); m.compose(p, q, s); tr.setMatrixAt(k, m); }
         add(tm, tr); skin.pines = [innerTrees[0], tm];
         const mts = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), new THREE.MeshLambertMaterial(), 14);
         for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r = 330 + rnd() * 60, h = 40 + rnd() * 60, w = 55 + rnd() * 40; mts.setMatrixAt(k, m4.compose(p4.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r), q4.identity(), s4.set(w, h, w))); mts.setColorAt(k, c4.setHSL(0.3, 0.18, 0.36 + rnd() * 0.08)); }

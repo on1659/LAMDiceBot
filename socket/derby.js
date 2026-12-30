@@ -17,6 +17,49 @@ const timing = require('../js/derby-timing');
 const deguri = require('./deguri');
 const scheduled = require('./scheduled-start');
 const { PICKABLE_CREATURES: CREATURES } = deguri;   // 달릴 수 있는 동물 = 데구리와 한 벌(3D 모델 id 와 같다)
+const DERBY_CATALOG = require('../assets/derby/catalog.json');
+// 종별 3D 지원 스킨 목록(assets/derby/catalog.json 기준): [종 전용 컬러, 'gentleman', ...styles('bloom','sprout','royal')]
+const DERBY_3D_SKINS = {};
+(DERBY_CATALOG.animals || []).forEach(a => {
+    const extras = (a.styles || []).map(s => s.id);
+    DERBY_3D_SKINS[a.id] = { own: a.skin || null, all: [a.skin, 'gentleman', ...extras].filter(Boolean) };
+});
+const SKIN_THEME_RULES = [
+    [/gentleman|tophat|pilot|anchor|chef|mail|knight|vampire|wizard|reporter/, 'gentleman'],
+    [/cherry|wreath|aloha|strawberry|peach|dragonfruit|meringue|coral|yarn/, 'bloom'],
+    [/matcha|bamboo|kiwi|mint|melon|garden|samgyeop|orc|yuja|bamsong|gyul|apple/, 'sprout'],
+    [/crown|icequeen|royal|gpu|esports|progamer|rgb|honey|maneki|frostknight|zhu|angry|jetpack|lava|ember/, 'royal']
+];
+// 2D 데구리 장착 스킨 → 3D 지원 스킨 ID 매핑 (시뮬레이션 결과와 무관, reveal 시점 외형 전용)
+function resolve3dSkin(creature, entry) {
+    if (!entry || typeof entry.skin !== 'string') return null;
+    const spec = DERBY_3D_SKINS[creature];
+    if (!spec || !spec.all.length) return null;
+    if (spec.all.includes(entry.skin)) return entry.skin;
+    const key = String(entry.skin).toLowerCase();
+    if (creature === 'turtle' && key === 'ocean' && spec.all.includes('mint')) return 'mint';
+    if (creature === 'panda' && (key === 'red' || key === 'mochi' || key === 'malang') && spec.own) return spec.own;
+    if (creature === 'penguin' && (key === 'fluffy' || key === 'downy' || key === 'swimmer') && spec.own) return spec.own;
+    for (const [re, target] of SKIN_THEME_RULES) {
+        if (re.test(key) && spec.all.includes(target)) return target;
+    }
+    const raw = String(entry.id || entry.skin);
+    let h = 0;
+    for (let i = 0; i < raw.length; i++) h = (Math.imul(h, 31) + raw.charCodeAt(i)) >>> 0;
+    return spec.all[h % spec.all.length];
+}
+// 동물을 고른 사람들 중 데구리 스킨을 장착한 사람이 있으면 결정론적으로 3D 스킨 선택(비밀 픽 유지: reveal 에서만 호출)
+function pickRunnerSkin(gameState, creature, pickers, seed) {
+    if (!Array.isArray(pickers) || !pickers.length || typeof deguri.equippedSkin !== 'function') return null;
+    const candidates = [];
+    for (const name of pickers) {
+        const entry = deguri.equippedSkin(gameState, name, creature);
+        const mapped = resolve3dSkin(creature, entry);
+        if (mapped) candidates.push(mapped);
+    }
+    if (!candidates.length) return null;
+    return candidates.length === 1 ? candidates[0] : candidates[Math.abs(seed) % candidates.length];
+}
 
 // ─── 공유 상수 (js/derby.js 상단과 반드시 동일 값) ───
 const COUNTDOWN_MS = 1000;        // reveal 뒤 재생 시작까지 여유(전송 지연 흡수) — 클라가 이만큼 늦게 재생을 시작하므로 종료 타이머에 가산. 3·2·1 은 인트로 안에 있다
@@ -195,6 +238,11 @@ function startDerby(room, gameState, io, ctx) {
         io.to(room.roomId).emit('derby:error', '게임 준비 중 오류가 발생했습니다. 다시 시도해주세요.');
         return;
     }
+    // 보유 데구리 장착 스킨 → 3D 주자 외형 연동 (시뮬 종료 후 reveal 시점에만 부착: 출발 전 비밀 픽 유출 0%, 물리 결과 영향 0%)
+    players.forEach((p, idx) => {
+        const skin = pickRunnerSkin(gameState, p.creature, p.pickers, seed + idx * 17);
+        if (skin) p.skin = skin;
+    });
     const rankings = sim.rankRunners(players, race.finishOrder).map(r => ({ ...r, gate: players[r.idx].gate, name: animalName(r.creature), pickers: players[r.idx].pickers }));
     const j = judge(rankings, picks, vote.rank);   // 다시 나눈 뒤의 고르기로 판정·기록한다
     // 인트로 + 경주(큰 기술 컷인의 느린 화면 포함) + 단상 — 화면도 같은 계산으로 같은 길이. 결승 다툼·사진 판정은 당첨 등수 기준이라 그 값을 같이 넣는다
@@ -430,6 +478,10 @@ module.exports = (socket, io, ctx) => {
         if (c.mb.phase === 'finished') st.gameEnd = c.mb.lastEnd;   // 끊긴 사이 gameEnd 를 놓쳐 아직 '경주 중'인 화면용
         if (c.gameState.scheduledStartAt) st.scheduledStartAt = c.gameState.scheduledStartAt;
         socket.emit('derby:stateUpdated', st);
+        // 로그인 계정이 아직 방에 적재되지 않았으면 DB 장착 스킨을 조용히 불러 둔다(DB 미설정 로컬에선 무동작 폴백, 남에게 노출 안 함)
+        if (c.user && socket.authedUserId && typeof deguri.loadUserAccount === 'function') {
+            deguri.loadUserAccount(c.room, c.gameState, c.user).catch(e => console.warn('[데리스] 계정 스킨 적재 실패:', e.message));
+        }
     });
 
     // 게임 시작 (호스트). 모두 같은 동물이어도 막지 않는다 — 출발 때 무작위로 다시 나눈다
@@ -457,4 +509,4 @@ module.exports.RESULT_HOLD_MS = RESULT_HOLD_MS;
 module.exports.REMATCH_AUTO_START_MS = REMATCH_AUTO_START_MS;
 module.exports.RUNNER_MIN = RUNNER_MIN;
 module.exports.RUNNER_MAX = RUNNER_MAX;
-module.exports.rules = { settlePicks, decideTargetRank, judge, allSame };
+module.exports.rules = { settlePicks, decideTargetRank, judge, allSame, resolve3dSkin, pickRunnerSkin };

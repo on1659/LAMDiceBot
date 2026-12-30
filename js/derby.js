@@ -11,10 +11,10 @@ var DERBY_MODE_NAMES = { long: '장거리', short: '단거리' };
 var REDIST_BANNER_MS = 3500;          // "모두 같아서 다시 나눴어요" 안내가 경주 화면 위에 떠 있는 시간
 var SCHEDULE_TICK_MS = 500;
 var ACTIVE_ROOM_KEY = 'derbyActiveRoom';
-var RESULT_NAME_MAX = 6;
+var RESULT_NAME_MAX = 12;
 var REVEAL_SCROLL_RETRY_MS = 500;
 var REPLAY_END_GRACE_MS = 600;
-var HIGHLIGHT_AUTO_MS = 3000;         // 결과 카드가 뜨고 이만큼 뒤 하이라이트 자동 한 번(데구리 Jev 하이라이트와 같은 때)
+var HIGHLIGHT_AUTO_MS = 6500;         // 결과 카드가 뜨고 이만큼 뒤 하이라이트 자동 한 번(당첨자 확인·캡처 여유, [확인] 누르면 즉시 닫힘)
 var HIGHLIGHT_END_GRACE_MS = 1500;    // 하이라이트 길이 + 이만큼 지나면 끝난 것으로(가려진 탭은 그림이 멈춘다)
 // 소리 — 켜고 끄기·음량은 컨트롤 바(derbySoundEnabled/derbySoundVolume), 처음엔 꺼져 있다. 장면별 설명은 assets/sounds/SOUND-NOTES.md
 var START_SOUND_LEAD_S = 0;           // start.mp3 는 맨 앞이 총소리다 — 문이 열리는 순간에 튼다
@@ -229,9 +229,10 @@ window.addEventListener('DOMContentLoaded', function () {
             window.history.replaceState({}, document.title, window.location.pathname);
         }
     }
-    [['deguriReplayButton', replayRace], ['derbyHighlightButton', toggleHighlight], ['deguriResetButton', resetDerbyRound], ['deguriResultClose', closeResultOverlay]].forEach(function (b) {
+    [['deguriReplayButton', replayRace], ['derbyHighlightButton', toggleHighlight], ['deguriResetButton', resetDerbyRound], ['deguriResultClose', closeResultOverlay], ['derbySoundBtn', toggleDerbySound]].forEach(function (b) {
         var el = document.getElementById(b[0]); if (el) el.addEventListener('click', function () { b[1](); });
     });
+    initDerbySoundSync();
     initPickerIcons();
     if ('documentPictureInPicture' in window) {   // PiP 를 지원하는 데스크톱 브라우저만 [작은 창] 버튼(데구리와 같음)
         var pipBtn = document.getElementById('deguriPipBtn');
@@ -255,6 +256,36 @@ window.addEventListener('DOMContentLoaded', function () {
 
 // ── 소리 ──
 var lastSoundAt = {}, soundTurn = {};
+function isDerbySoundOn() { return typeof ControlBar !== 'undefined' && !!ControlBar.getSoundEnabled(); }
+function syncDerbySoundBtn() {
+    var btn = derbyEl('derbySoundBtn');
+    if (!btn) return;
+    var on = isDerbySoundOn();
+    btn.classList.toggle('is-on', on);
+    btn.textContent = on ? '🔊' : '🔇 소리 켜기';
+    btn.setAttribute('aria-label', on ? '소리 끄기' : '소리 켜기');
+    btn.title = on ? '소리 끄기' : '소리 켜기';
+}
+function toggleDerbySound() {
+    if (typeof ControlBar === 'undefined') return;
+    if (typeof SoundManager !== 'undefined' && SoundManager.ensureContext) SoundManager.ensureContext();
+    var wasOn = isDerbySoundOn();
+    ControlBar.toggleMute();
+    if (!wasOn && !isDerbySoundOn()) ControlBar.setMasterVolume(50);   // 저장 음량이 0 이었어도 버튼 클릭 시 확실히 켠다
+    if (!wasOn && isDerbySoundOn() && isDerbyActive) {
+        // 자동재생 정책으로 멈춰 있었거나 아직 안 켜진 경주 루프를 사용자 클릭 제스처로 즉시 재개
+        stopDerbyLoops();
+        startDerbyLoops();
+    }
+    syncDerbySoundBtn();
+}
+function initDerbySoundSync() {
+    syncDerbySoundBtn();
+    var vBtn = document.getElementById('volumeBtn'), vSlider = document.getElementById('volumeSlider');
+    var deferSync = function () { setTimeout(syncDerbySoundBtn, 0); };
+    if (vBtn) vBtn.addEventListener('click', deferSync);
+    if (vSlider) { vSlider.addEventListener('input', deferSync); vSlider.addEventListener('change', deferSync); }
+}
 function playDerbySound(key, mine) {
     if (typeof SoundManager === 'undefined') return;
     var s = SOUNDS[key], now = performance.now();
@@ -684,6 +715,18 @@ function setHighlightUi(on) {
     setViewBadge(on ? '<i class="mi mi-medal"></i> 하이라이트 — 나만 보여요' : null);
 }
 function toggleHighlight() { if (highlighting) stopHighlight(); else playHighlight(true); }
+function isTypingInput() {
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = ae.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || !!ae.isContentEditable;
+}
+function scrollDerbyViewIntoView() {
+    if (derbyPipOpen() || isTypingInput()) return;
+    var view = document.getElementById('derbyView');
+    if (!view || !view.scrollIntoView || view.offsetParent === null) return;
+    try { view.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { /* 무시 */ }
+}
 function playHighlight(manual) {
     var rv = derbyState.reveal;
     if (!rv || !window.DerbyHighlight || isDerbyActive) return;
@@ -697,6 +740,7 @@ function playHighlight(manual) {
     clearTimeout(highlightEndTimer);
     highlightEndTimer = setTimeout(function () { stopHighlight(); }, hl.totalMs + HIGHLIGHT_END_GRACE_MS);
     if (manual) revealStage();
+    else scrollDerbyViewIntoView();
 }
 function finishHighlight() {
     clearTimeout(highlightEndTimer); highlightEndTimer = null;

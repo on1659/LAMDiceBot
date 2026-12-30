@@ -11,6 +11,7 @@
         long: { scenes: [3, 4], budget: 17.0, minSum: 12.2, len: [2.8, 4.8], spot: 3.0, fin: { pre: 1.4, lead: [4.1, 6.6], tail: 1.1 } },
         short: { scenes: [2, 3], budget: 9.4, minSum: 7.6, len: [2.4, 4.0], spot: 2.6, fin: { pre: 0, lead: [4.3, 4.3], tail: 1.1 } },
         gap: 0.6,          // 장면 사이 최소 간격(같은 순간을 두 번 보이지 않게)
+        itemPad: .38,     // 접촉·하차 동작 전후에 남길 여유(초)
         hitMax: 5.6,       // 솔방울 던지기 묶음(꺼내기 → 던지기 → 맞음)은 이만큼까지 길어도 된다
         spotLead: 0.35,    // 조명 장면은 당첨 동물이 들어 올려지기 이 초 전부터
         dip: 0.3,          // 장면 끝·처음의 어둡게(화면 쪽에서 쓴다 — 장면 길이 안에 들어 있다)
@@ -19,7 +20,7 @@
     };
     // 사건 점수(장면 후보). a/b = 앵커 앞뒤 초
     const SC = {
-        hit: 9, dodge: 7, miss: 4, boost: 5, leap: 3.5, trip: 4.5, tripEnd: 4, stumble: 2, dizzy: 3, taunt: 4,
+        festival: 8, hit: 9, dodge: 7, miss: 4, boost: 5, leap: 3.5, trip: 4.5, tripEnd: 4, stumble: 2, dizzy: 3, taunt: 4,
         rock: 5, knock: 2.5, jump: 1, rockMax: 11, bigSkill: 6, skill: 1.5, lead: 2, leadLate: 3, late: 1, start: 1.6, pack: 0.3
     };
     const r3 = x => Math.round(x * 1000) / 1000;
@@ -55,14 +56,22 @@
         const usedLate = [];
         for (let q = 0; q < ev.length; q++) {
             const e = ev[q], d = D[q];
-            if (e.k === 'item' && e.kind === 'throw') {   // 꺼내기 → 던지기 → 맞음/피함/빗나감
+            if (e.k === 'festival') {
+                const who = e.j == null ? [e.i] : [e.i, e.j];
+                // 긴 탈것은 보너스가 끝나기 전에 잘리지 않게 접근·하차부터 줄인다.
+                const scale = 1000 * TM.DIR.pace, max = short ? cf.len[1] : CFG.hitMax;
+                const hit = d + e.hit / scale, end = hit + e.span / scale;
+                const pad = Math.min(CFG.itemPad, Math.max(0, (max - (end - hit)) / 2));
+                add('festival', d - pad, end + pad, SC.festival, who, max);
+            } else if (e.k === 'item' && e.kind === 'throw') {   // 꺼내기 → 던지기 → 맞음/피함/빗나감
                 const o = find(q + 1, x => (x.k === 'hitItem' && x.i === e.i && x.j === e.j) || (x.k === 'dodge' && x.i === e.j && x.j === e.i) || (x.k === 'miss' && x.i === e.i && x.j === e.j), e.t + 4000);
                 const res = o >= 0 ? ev[o].k : 'miss', end = o >= 0 ? D[o] : d + 2;
                 const s = res === 'hitItem' ? SC.hit : res === 'dodge' ? SC.dodge : SC.miss;
                 add('throw', d - 0.9, end + (res === 'hitItem' ? 2.0 : res === 'dodge' ? 1.6 : 1.2), s, [e.i, e.j], CFG.hitMax);
             } else if (e.k === 'item' && e.kind === 'boost') {
                 const o = find(q + 1, x => x.k === 'boost' && x.i === e.i, e.t + 3000);
-                add('boost', d - 0.8, (o >= 0 ? D[o] : d + 1) + 2.2, SC.boost, [e.i]);
+                const length = o >= 0 && ev[o].dur ? ev[o].dur / TM.DIR.pace + CFG.itemPad : 2.2;
+                add('boost', d - 0.8, (o >= 0 ? D[o] : d + 1) + length, SC.boost, [e.i]);
             } else if (e.k === 'leap') add('leap', d - 1.2, d + 1.6, SC.leap, [e.i]);
             else if (e.k === 'boulder') {   // 바위 + 그 뒤 5초(경주 시각) 안의 넘어짐·뛰어넘기
                 let last = d + 3.5, s = SC.rock;
@@ -120,6 +129,7 @@
             }
             const room = cf.budget - sum();
             if (room < cf.len[0]) continue;
+            if (c.kind === 'festival' && c.b - c.a > room + 1e-6) continue;
             if (c.b - c.a > room) c.a = c.b - room;   // 예산이 모자라면 앞을 잘라 넣는다
             chosen.push({ kind: c.kind, a: c.a, b: c.b, score: c.score, top: c.score, who: c.who.slice(), max: c.max });
         }

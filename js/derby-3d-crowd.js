@@ -67,7 +67,7 @@ export function makeCrowd({ renderer, scene, stage, runners, withAlone, grabPixe
                 renderer.setRenderTarget(rt); renderer.clear(); renderer.render(m.parent, oc);
             });
         });
-        R.actor.setSkin(R.skin);
+        R.actor.setSkin(R.skin || 'base');
     });
     const atlas = grabPixels(rt, W, H);
     renderer.setRenderTarget(null); rt.dispose();

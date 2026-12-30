@@ -41,13 +41,19 @@ for (const mode of ['long', 'short']) {
             const pl = TM.plan({ ...r, result: { targetRank: tr } }), ev = r.events;
             plans++; shotsN.push(pl.shots.length); cutsN.push(pl.cuts.length); raceS.push(pl.raceS);
             check(`${mode} n=${n} seed=${s} t=${tr}`, () => {
-                // 재생 빠르기
+                // 재생 빠르기 (장거리: 컷인 T.cutSlow · 당첨 결승 직전 마이크로 슬로우 T.finSlow.scale · 나머지 DIR.pace / 단거리: 전부 DIR.pace)
                 if (mode === 'short') assert.strictEqual(pl.cuts.length, 0, '단거리 컷인');
+                let finSlowN = 0;
                 for (let k = 0; k + 2 < pl.race.length; k++) {   // 마지막 걸음은 경주 끝에 맞춰 짧을 수 있다
-                    const v = (pl.race[k + 1] - pl.race[k]) / pl.H, d = (k + 1) * pl.H;
+                    const v = (pl.race[k + 1] - pl.race[k]) / pl.H, d = (k + 1) * pl.H, rt0 = pl.race[k];
                     const cut = pl.cuts.some(c => d > c.at + EPS && d <= c.at + T.cutin + pl.H + EPS);
-                    assert.ok(Math.abs(v - (cut ? T.cutSlow : D.pace)) < 1e-6 || (cut && Math.abs(v - D.pace) < 1e-6 && pl.cuts.every(c => d > c.at + T.cutin - pl.H - EPS || d <= c.at)), `빠르기 ${v.toFixed(3)} @${d.toFixed(2)}`);
+                    const finSlow = mode === 'long' && n > 1 && rt0 >= pl.tgtT - T.finSlow.pre && rt0 < pl.tgtT + T.finSlow.post;
+                    const want = cut ? T.cutSlow : (finSlow ? T.finSlow.scale : D.pace);
+                    if (!cut && finSlow) finSlowN++;
+                    assert.ok(Math.abs(v - want) < 1e-6 || (cut && Math.abs(v - (finSlow ? T.finSlow.scale : D.pace)) < 1e-6 && pl.cuts.every(c => d > c.at + T.cutin - pl.H - EPS || d <= c.at)), `빠르기 ${v.toFixed(3)} != ${want.toFixed(3)} @${d.toFixed(2)}`);
                 }
+                if (mode === 'long' && n > 1) assert.ok(finSlowN > 0, '장거리 당첨 결승 마이크로 슬로우 누락');
+                if (mode === 'short') assert.strictEqual(finSlowN, 0, '단거리 결승 슬로우 금지');
                 // 화면끼리 안 겹친다, 순서대로, 숨 고르기
                 for (let k = 0; k < pl.shots.length; k++) {
                     const S = pl.shots[k], N = pl.shots[k + 1];

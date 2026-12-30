@@ -42,7 +42,7 @@
     <link rel="stylesheet" href="/css/horse-race.css">
     <!-- 데구리 페이지 DOM id 를 그대로 써서 deguri.css 를 같이 쓰고, 다른 점만 derby.css 에 -->
     <link rel="stylesheet" href="/css/deguri.css?v=50">
-    <link rel="stylesheet" href="/css/derby.css?v=13">
+    <link rel="stylesheet" href="/css/derby.css?v=14">
     <!-- 경주 화면 글자(산삼 경주 대회와 같은 도장 글꼴·본문 글꼴) -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Nanum+Gothic:wght@800&display=swap">
     <style>
@@ -234,7 +234,7 @@
                 </div>
                 <div id="deguriPicker" class="deguri-picker"></div>
                 <div class="derby-vote">
-                    <div class="derby-vote-title"><i class="mi mi-target"></i> 몇 등이 당첨? <small>안 고르면 꼴등</small></div>
+                    <div class="derby-vote-title"><i class="mi mi-target"></i> 몇 등이 당첨? <small>안 고르면 꼴등 · 당첨이 쏘기!</small></div>
                     <div id="derbyVoteRow" class="derby-vote-row"></div>
                 </div>
                 <div id="deguriPickStatus" class="deguri-pick-status"></div>
@@ -256,7 +256,9 @@
                     <button type="button" class="deguri-stage-btn" id="deguriPipBtn" onclick="toggleDerbyPip()" hidden><i class="ui ui-tv"></i> 작은 창</button>
                 </div>
                 <div id="deguriCanvasBox">
-                    <div id="derbyView" class="derby-view"></div>
+                    <div id="derbyView" class="derby-view">
+                        <button type="button" id="derbySoundBtn" class="derby-sound-btn" aria-label="소리 켜기">🔇 소리 켜기</button>
+                    </div>
                     <div id="derbyRedistBanner" class="derby-redist" aria-live="polite"></div>
                     <div id="deguriReplayBadge" style="display: none;"><i class="mi mi-replay"></i> 다시 보는 중 — 나만 보여요</div><!-- 하이라이트 중엔 js/derby.js 가 글을 바꾼다 -->
                     <button type="button" id="deguriFullscreenBtn" onclick="toggleDerbyFullscreen()" title="전체화면 끝내기" aria-label="전체화면 끝내기"><i class="mi mi-expand"></i></button>
@@ -337,12 +339,12 @@
     <script src="/assets/sounds/sound-manager.js"></script>
     <script src="/js/shared/tutorial-shared.js?v=5"></script>
     <script src="/js/shared/auth-token-shared.js"></script>
-    <script src="/js/derby-course.js?v=4"></script>
-    <script src="/js/derby-timing.js?v=7"></script>
-    <script src="/js/derby-highlight.js?v=3"></script>
-    <script src="/js/derby.js?v=12"></script>
-    <script src="/js/derby-text.js?v=2"></script>
-    <script type="module" src="/js/derby-3d.js?v=15"></script>
+    <script src="/js/derby-course.js?v=5"></script>
+    <script src="/js/derby-timing.js?v=10"></script>
+    <script src="/js/derby-highlight.js?v=5"></script>
+    <script src="/js/derby.js?v=13"></script>
+    <script src="/js/derby-text.js?v=4"></script>
+    <script type="module" src="/js/derby-3d.js?v=17"></script>
 
     <script>
         // ============================================
