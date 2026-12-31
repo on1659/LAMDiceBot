@@ -223,7 +223,7 @@
         if (owlGames(p) >= MIN_OWL_GAMES && owlGames(p) / p.games >= OWL_SHARE) return '올빼미';
         const top = gamesOf(p)[0];
         if (p.games >= MIN_RATE_GAMES && top.game !== 'etc' && top.n / p.games >= MASTER_SHARE) return `${GAMES[top.game]} 장인`;
-        return '꾸준한 참가자';
+        return p.games < MIN_RATE_GAMES ? '깜짝 손님' : '꾸준한 참가자';
     }
     const serverRate = () => sum(data.players.map(p => p.picked)) / sum(data.players.map(p => p.games));
 
@@ -343,7 +343,7 @@
             el('div', 'facts', ...facts.map(([k, v]) => el('div', '', el('small', '', k), el('b', '', v)))));
     }
 
-    // 서버 이야기 → 상 → 참여한 사람 한 명씩
+    // 서버 이야기 → 상
     function buildServerSlides() {
         const t = data.totals;
         const slides = [];
@@ -383,10 +383,6 @@
                 el('div', 'huge word', first.name),
                 el('p', '', first.text)
             ], { center: true, who: first.face });
-        }
-
-        for (const p of data.players) {
-            add(() => [titleCard(p)], { who: p.name, pets: [petOf(p.name)] });
         }
 
         add(() => [
