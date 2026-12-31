@@ -321,21 +321,81 @@
             return items;
         });
 
+        add(() => [
+            titleCard(p),
+            el('div', 'endbtns',
+                button('btn primary', '서버 결산 보기', openServer),
+                button('btn', '다시 보기', () => go(0)),
+                button('btn', '다른 사람 보기', drawHome))
+        ], { noField: true });
+        return slides;
+    }
+
+    function titleCard(p) {
+        const games = gamesOf(p);
+        const buddy = p.buddies.find(b => b.n >= MIN_BUDDY);
+        const facts = [['판 수', `${num(p.games)}판`], ['논 날', `${num(p.activeDays)}일`], ['당첨', `${num(p.picked)}번`], ['당첨률', `${percent(p.picked, p.games)}%`], ['많이 한 게임', GAMES[games[0].game]]];
+        if (buddy) facts.push(['짝꿍', buddy.name]);
+        return el('div', 'title-card',
+            el('div', 'halo small', pet(petOf(p.name), 'idle')),
+            el('div', 'nick', nickname(p)),
+            el('div', 'nm', p.name),
+            el('div', 'facts', ...facts.map(([k, v]) => el('div', '', el('small', '', k), el('b', '', v)))));
+    }
+
+    // 서버 이야기 → 상 → 참여한 사람 한 명씩
+    function buildServerSlides() {
+        const t = data.totals;
+        const slides = [];
+        const add = (build, opts) => slides.push(Object.assign({ build }, opts));
+        const games = mergeGames(data.byGame.map(g => [g.game, g.sessions]));
+
+        add(() => [
+            el('p', '', `${day(t.firstAt)} ~ ${day(t.lastAt)}`),
+            el('div', 'halo', pet(petOf(data.serverName), 'idle')),
+            el('h2', 'huge word', data.serverName),
+            el('p', '', `${data.year}년 서버 결산`)
+        ], { center: true });
+
+        add(() => [el('h2', '', '올해 우리가 한 게임'), huge(t.sessions, '판'), el('p', '', `${num(t.players)}명이 ${num(t.activeDays)}일 동안 놀았어요`)]);
+
         add(() => {
-            const facts = [['판 수', `${num(p.games)}판`], ['논 날', `${num(p.activeDays)}일`], ['당첨', `${num(p.picked)}번`], ['당첨률', `${percent(p.picked, p.games)}%`], ['많이 한 게임', GAMES[games[0].game]]];
-            if (buddies.length) facts.push(['짝꿍', buddies[0].name]);
-            return [
-                el('div', 'title-card',
-                    el('div', 'halo small', pet(petOf(p.name), 'idle')),
-                    el('div', 'nick', nickname(p)),
-                    el('div', 'nm', p.name),
-                    el('div', 'facts', ...facts.map(([k, v]) => el('div', '', el('small', '', k), el('b', '', v))))),
-                el('div', 'endbtns',
-                    button('btn primary', '서버 전체 기록', openServer),
-                    button('btn', '다시 보기', () => go(0)),
-                    button('btn', '다른 사람 보기', drawHome))
-            ];
-        }, { noField: true });
+            const name = el('div', 'huge word', GAMES[games[0].game]);
+            name.style.color = `var(--game-${games[0].game})`;
+            return [el('h2', '', '제일 많이 한 게임'), name, el('div', 'rows', ...gameRows(games.slice(0, MAX_GAME_ROWS)))];
+        });
+
+        add(() => [el('h2', '', '제일 바빴던 달'), huge(peak(data.byMonth) + 1, '월'), el('div', 'months', ...monthColumns())]);
+
+        if (data.biggest) add(() => [el('h2', '', '제일 많이 모인 판'), huge(data.biggest.participants, '명'), el('p', '', day(data.biggest.at))]);
+
+        if (data.topMenus.length) add(() => [
+            el('h2', '', '제일 많이 주문한 메뉴'),
+            el('div', 'huge word', data.topMenus[0].menu),
+            el('p', '', `${num(data.topMenus[0].n)}번 주문`)
+        ]);
+
+        for (const a of awardList()) {
+            const first = a.list[0];
+            add(() => [
+                el('h2', '', a.title),
+                el('div', 'halo', pet(petOf(first.face), 'idle')),
+                el('div', 'huge word', first.name),
+                el('p', '', first.text)
+            ], { center: true, who: first.face });
+        }
+
+        for (const p of data.players) {
+            add(() => [titleCard(p)], { who: p.name, pets: [petOf(p.name)] });
+        }
+
+        add(() => [
+            el('h2', '', `${data.year}년, 함께 놀아서 즐거웠어요`),
+            el('div', 'endbtns',
+                button('btn primary', '표로 자세히 보기', openLedger),
+                button('btn', '다시 보기', () => go(0)),
+                button('btn', '처음으로', drawHome))
+        ], { center: true });
         return slides;
     }
 
@@ -344,10 +404,15 @@
     let owner = null;
 
     function openStory(p) {
-        owner = p;
-        slides = buildSlides(p);
-        $('storyName').textContent = p.name;
-        $('stage').style.setProperty('--pc', accent(p.name));
+        play(p.name, buildSlides(p));
+    }
+    function openServer() {
+        play(data.serverName, buildServerSlides());
+    }
+    function play(name, list) {
+        owner = name;
+        slides = list;
+        $('storyName').textContent = name;
         $('stage').style.setProperty('--slide-time', `${SLIDE_MS}ms`);
         setPaused(false);
         show('story');
@@ -359,6 +424,7 @@
         const last = i === slides.length - 1;
         const s = slides[i];
         stopPets();
+        $('stage').style.setProperty('--pc', accent(s.who || owner));
         $('bars').replaceChildren(...slides.map((_, k) => {
             const fill = el('b');
             // 마지막 장은 넘어갈 곳이 없으니 채운 채로 둔다
@@ -373,7 +439,7 @@
         $('slide').scrollTop = 0;
         $('card').dataset.v = i % 4;
         $('cardField').hidden = !!s.noField;
-        if (!s.noField) roam($('cardField'), s.pets || petsFrom(owner.name).slice(0, 1 + i % 3));
+        if (!s.noField) roam($('cardField'), s.pets || petsFrom(owner).slice(0, 1 + i % 3));
         $('page').textContent = `${i + 1} / ${slides.length}`;
         $('prev').disabled = i === 0;
         $('next').disabled = last;
@@ -385,8 +451,8 @@
     }
     const togglePause = () => setPaused(!$('stage').classList.contains('paused'));
 
-    // ---------- 서버 전체 ----------
-    function openServer() {
+    // ---------- 서버 전체 표 ----------
+    function openLedger() {
         show('server');
         if (!serverDrawn) drawServer();
         serverDrawn = true;
@@ -404,18 +470,21 @@
 
         $('gameRows').append(...gameRows(mergeGames(data.byGame.map(g => [g.game, g.sessions]))));
 
-        const m = peak(data.byMonth);
-        $('monthBars').append(...data.byMonth.map((n, i) => {
-            const bar = el('i');
-            bar.style.setProperty('--h', n / data.byMonth[m]);
-            return el('div', i === m ? 'top' : '', el('div', 'bar', el('span', 'num', n ? num(n) : ''), bar), el('span', '', i + 1));
-        }));
+        $('monthBars').append(...monthColumns());
 
         drawCalendar();
         drawTable(TABLE_ROWS);
         $('tableMore').hidden = data.players.length <= TABLE_ROWS;
         $('tableMore').onclick = () => { drawTable(data.players.length); $('tableMore').hidden = true; };
         drawAwards();
+    }
+    function monthColumns() {
+        const m = peak(data.byMonth);
+        return data.byMonth.map((n, i) => {
+            const bar = el('i');
+            bar.style.setProperty('--h', n / data.byMonth[m]);
+            return el('div', i === m ? 'top' : '', el('div', 'bar', el('span', 'num', n ? num(n) : ''), bar), el('span', '', i + 1));
+        });
     }
     function drawCalendar() {
         const max = Math.max(...Object.values(data.days));
@@ -457,13 +526,13 @@
         }
         return [...pairs.values()].filter(x => x.n >= MIN_BUDDY).sort((a, b) => b.n - a.n);
     }
-    function drawAwards() {
+    function awardList() {
         const rated = data.players.filter(p => p.games >= MIN_RATE_GAMES);
         const rate = p => p.picked / p.games;
         const board = (title, list, score, text) => ({
             title, list: list.slice().sort((a, b) => score(b) - score(a)).slice(0, TOP_N).map(p => ({ name: p.name, face: p.name, text: text(p) }))
         });
-        const awards = [
+        return [
             board('최다 참여', data.players, p => p.games, p => `${num(p.games)}판`),
             board('최다 당첨', data.players.filter(p => p.picked), p => p.picked, p => `${num(p.picked)}번`),
             board('당첨률 최고', rated.length > 1 ? rated : [], rate, p => `${percent(p.picked, p.games)}%`),
@@ -473,6 +542,9 @@
             board('최장 연속 당첨', data.players.filter(p => p.pickedStreak >= MIN_STREAK), p => p.pickedStreak, p => `${num(p.pickedStreak)}판 연속`),
             { title: '단짝', list: topPairs().slice(0, TOP_N).map(x => ({ name: x.names.join(' · '), face: x.names[0], text: `${num(x.n)}판 함께` })) }
         ].filter(a => a.list.length);
+    }
+    function drawAwards() {
+        const awards = awardList();
         $('awards').append(...awards.map(a => {
             const first = a.list[0];
             const b = button('aw', '', () => openTop5(a));
