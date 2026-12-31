@@ -15,6 +15,7 @@ const { getSeasonVehicleStats } = require('../db/vehicle-stats');
 const { EVENTS, today, setEvent, findEvent, getEvents } = require('../db/event');
 const { notifyEvent } = require('../utils/event-notify');
 const { getAdminStats } = require('../db/admin-stats');
+const { getRecap } = require('../db/recap');
 const { loadSuggestions } = require('../db/suggestions');
 
 // Rate Limiting (Server API 전용)
@@ -667,6 +668,22 @@ router.get('/ranking/:serverId(\\d+)/season/:season(\\d+)/calendar', async (req,
         res.json({ success: true, season, ...data });
     } catch (e) {
         res.status(500).json({ error: '달력 조회 실패' });
+    }
+});
+
+// 서버별 연말 결산 조회
+router.get('/recap/:serverId(\\d+)', async (req, res) => {
+    try {
+        const serverId = parseInt(req.params.serverId);
+        if (isNaN(serverId) || serverId <= 0) {
+            return res.status(400).json({ error: '유효하지 않은 서버 ID' });
+        }
+        const server = await getServerById(serverId);
+        if (!server) return res.status(404).json({ error: '서버를 찾을 수 없습니다.' });
+        const recap = await getRecap(serverId);
+        res.json({ serverName: server.name, ...recap });
+    } catch (e) {
+        res.status(500).json({ error: '결산 조회 실패' });
     }
 });
 

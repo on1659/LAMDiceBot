@@ -80,6 +80,7 @@
     $('#serverTitle').textContent = server ? server.serverName : FREE_LABEL;
     $('#whereName').textContent = server ? server.serverName : FREE_LABEL;
     $('#roomCount').textContent = String(rooms.length);
+    $('#recapBtn').hidden = !server || !recapOn;
   }
 
   // ─── 서버 선택 저장 — 게임 페이지들이 읽는 두 키를 반드시 함께 쓴다 ───
@@ -125,6 +126,8 @@
     });
     setEventSpark($('#createGame'), ev ? '이벤트 기간' : '');
   });
+  var recapOn = false;   // 2026 결산 이벤트가 하는 중인지
+  socket.on('recapEvent', function (on) { recapOn = on; syncTop(); });
   function go(game, target) {
     if (target.kind === 'create' && isLimited(game)) { toast(lobbyEvent.message); return; }
     if (!socket.connected || joining || (server && !authenticated)) { toast('연결을 확인한 뒤 다시 눌러 주세요'); return; }
@@ -495,6 +498,7 @@
     }
     if (key === 'history') loadPanel('지난 게임', '/api/ranking/' + server.serverId + '/calendar', function (body, data) { var list = data.sessions || []; if (!list.length) body.appendChild(textNode('p','아직 게임 기록이 없어요.')); list.forEach(function (session) { var winners = (session.winners || []).map(function (w) { return typeof w === 'string' ? w : w.userName || w.name || ''; }).filter(Boolean).join(', '); body.appendChild(dataRow(session.roomName || ({horse:'경마',dice:'주사위',roulette:'룰렛',deguri:'데구리'}[session.gameType]) || '게임', (session.playedAt ? new Date(session.playedAt).toLocaleString('ko-KR', {timeZone:'Asia/Seoul'}) : '') + (winners ? ' · ' + winners : ''))); }); body.appendChild(panelButton('랭킹 · 달력',function(){feature('ranking');})); });
   }
+  $('#recapBtn').addEventListener('click', function () { window.location.href = '/recap/' + server.serverId; });
   $$('[data-panel]').forEach(function (b) { b.onclick = function () { feature(b.dataset.panel); }; });
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Tab') return;

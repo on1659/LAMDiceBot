@@ -632,6 +632,7 @@
             color: var(--dice-ink-strong);
         }
 
+        #serverInfoBar #serverRecapBtn,
         #serverInfoBar #serverMembersBtn {
             width: auto;
             padding: 8px 14px;
@@ -2003,6 +2004,7 @@
                 <button class="btn-ghost" onclick="sessionStorage.removeItem('diceSession'); sessionStorage.removeItem('diceActiveRoom'); window.location.href = '/';">← 서버 목록</button>
                 <span id="serverInfoName"></span>
                 <span id="serverInfoUserName" style="display: none;"><i class="ui ui-person"></i> </span>
+                <button id="serverRecapBtn" style="display: none;" onclick="window.location.href = '/recap/' + currentServerId"><i class="ui ui-trophy"></i> 2026 결산</button>
                 <button id="serverMembersBtn" onclick="ServerSelectModule.showMembersModal()"><i class="ui ui-people"></i> 멤버</button>
             </div>
             <div id="freeCreateRoomBox" class="create-room-button-section" style="display: none;">
@@ -3687,6 +3689,11 @@
         function markCreateButtons() {
             document.querySelectorAll('.room-header .btn-create, .btn-create-first').forEach(b => setEventSpark(b, lobbyEvent ? '이벤트 기간' : ''));
         }
+
+        // 2026 결산 이벤트가 하는 중일 때만 서버 로비에 결산 버튼을 보인다
+        socket.on('recapEvent', (on) => {
+            document.getElementById('serverRecapBtn').style.display = on && currentServerId ? '' : 'none';
+        });
 
         socket.on('lobbyEvent', (ev) => {
             lobbyEvent = ev;

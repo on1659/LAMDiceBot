@@ -12,11 +12,13 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 // 새 이벤트는 여기 한 줄 더한다. no = 1~31(32부터는 정수 하나에 안 들어간다), 이미 쓴 번호는 다시 쓰지 않는다
 // rooms(선택) = 하는 동안 새 방을 만들 수 있는 게임(gameType)과, 다른 게임을 골랐을 때 안내 문구. 로비 버튼에 남은 날도 뜬다
 const CHRISTMAS = 1;
+const RECAP = 2;
 const EVENTS = [
     {
         no: CHRISTMAS, value: '1225', name: '크리스마스', effect: '둥둥라이더·데리스 동물이 산타·루돌프로, 배경이 크리스마스로 바뀌고, 새 방은 이 두 게임만 만들 수 있음',
         rooms: { games: ['derby', 'balloon'], message: '지금은 크리스마스 이벤트 중이라 데리스와 둥둥라이더만 가능합니다.' }
-    }
+    },
+    { no: RECAP, value: '2026', name: '2026 결산', effect: '서버 로비에 2026 결산 버튼이 보임' }
 ];
 
 let bits = 0;
@@ -74,6 +76,7 @@ function periodText(start, end) {
 const findEvent = value => EVENTS.find(e => e.value === value);
 const getEvents = () => EVENTS.filter(e => isOn(e.no)).map(e => ({ ...e, period: periodText((dates[e.no] || {}).start, (dates[e.no] || {}).end), state: stateOf(e.no) }));
 const isChristmas = () => stateOf(CHRISTMAS) === 'on';
+const isRecap = () => stateOf(RECAP) === 'on';
 
 // 로비에 보여 줄 이벤트 — 새 방을 만들 수 있는 게임, 막힌 게임 안내, 기간, 버튼 띠 글자. 없으면 null
 function getLobbyEvent() {
@@ -83,4 +86,4 @@ function getLobbyEvent() {
     return { ...e.rooms, period: periodText(start, end), badge: !end ? '이벤트 중' : left === 0 ? '오늘까지' : left + '일 남음' };
 }
 
-module.exports = { EVENTS, today, loadEvent, setEvent, findEvent, getEvents, isChristmas, getLobbyEvent };
+module.exports = { EVENTS, today, loadEvent, setEvent, findEvent, getEvents, isChristmas, isRecap, getLobbyEvent };

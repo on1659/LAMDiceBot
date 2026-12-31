@@ -43,7 +43,7 @@ const look = () => [E.isChristmas(), (E.getLobbyEvent() || {}).badge || null, (E
     let tick; const realInterval = global.setInterval; global.setInterval = f => { tick = f; };
     const sent = [], io = { emit: (ev, d) => sent.push([ev, d && d.badge]), to: id => ({ emit: ev => sent.push([id, ev]) }) };
     const rooms = { A: { gameType: 'balloon', gameState: { balloon: { picks: {} } } }, B: { gameType: 'derby' }, C: { gameType: 'dice' } };
-    const told = () => { tick(); return sent.splice(0); }, ROOMS = [['A', 'balloon:stateUpdated'], ['B', 'derby:stateUpdated']];
+    const told = () => { tick(); return sent.splice(0); }, ROOMS = [['recapEvent', false], ['A', 'balloon:stateUpdated'], ['B', 'derby:stateUpdated']];
     at('2026-12-24T23:59:50'); await E.setEvent(xmas, true, '2026-12-25', '2026-12-26');
     require('../utils/event-notify').watchEvent(io, rooms);
     global.setInterval = realInterval;

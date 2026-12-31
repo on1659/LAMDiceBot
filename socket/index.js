@@ -20,7 +20,7 @@ const registerShopHandlers = require('./shop');
 const { getUserFlags, setFlag, getUserPrefs, setUserPref } = require('../db/auth');
 const { startScheduler } = require('./scheduled-start');
 const { DEV_GAMES_ENABLED } = require('../config');
-const { getLobbyEvent } = require('../db/event');
+const { getLobbyEvent, isRecap } = require('../db/event');
 
 function setupSocketHandlers(io, rooms) {
     // 방 목록 브로드캐스트 디바운싱 (200ms leading + trailing)
@@ -208,6 +208,7 @@ function setupSocketHandlers(io, rooms) {
         socket.on('getLobbyEvent', () => {
             if (!checkRateLimit()) return;
             socket.emit('lobbyEvent', getLobbyEvent());
+            socket.emit('recapEvent', isRecap());
         });
 
         // 각 핸들러 등록

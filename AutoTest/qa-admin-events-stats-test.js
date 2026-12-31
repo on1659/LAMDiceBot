@@ -16,8 +16,8 @@ const on = () => event.getEvents().map(e => e.no).join(',');
     const q = async (sql, p) => (await getPool().query(sql, p)).rows;
     const keep = await q('SELECT key, value FROM app_settings');
     const reset = async rows => { await q('DELETE FROM app_settings'); for (const r of rows) await q('INSERT INTO app_settings (key, value) VALUES ($1, $2)', [r.key, r.value]); };
-    const xmas = event.findEvent('1225'), two = { no: 2, value: 'qa-2' }, last = { no: 31, value: 'qa-31' };
-    event.EVENTS.push(two, last);
+    const xmas = event.findEvent('1225'), two = event.findEvent('2026'), last = { no: 31, value: 'qa-31' };
+    event.EVENTS.push(last);
     try {
         await reset([]); await event.loadEvent();
         check(on() === '' && !event.isChristmas(), '저장된 값이 없으면 모두 꺼짐');

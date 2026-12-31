@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>2026 결산 · LAMDice</title>
+<meta name="description" content="우리 서버가 2026년에 얼마나 놀았는지, 누가 제일 많이 뽑혔는지 돌아보는 결산">
+<meta name="theme-color" content="#111a2e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<link rel="stylesheet" href="/css/recap.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i class="moon"></i></div>
+
+<main id="message">
+  <p id="messageText" role="status">결산을 불러오는 중이에요</p>
+  <button id="retry" class="btn primary" type="button" hidden>다시 시도</button>
+  <button class="btn" type="button" data-back>← 돌아가기</button>
+</main>
+
+<main id="home" hidden>
+  <button class="link" type="button" data-back>← 돌아가기</button>
+  <div class="home-in">
+    <section class="home-lead">
+      <p id="homeEyebrow" class="eyebrow"></p>
+      <h1>올해 누가 제일<br>많이 <em>뽑혔을까?</em></h1>
+      <div class="home-btns">
+        <button id="openMine" class="btn primary" type="button">내 결산 보기</button>
+        <button id="openServer" class="btn" type="button">서버 전체 기록 보기</button>
+        <button id="copyLink" class="btn" type="button">링크 복사</button>
+      </div>
+    </section>
+    <section class="home-pick" id="pickBox">
+      <h2 id="pickTitle"></h2>
+      <div id="pickList" class="pick"></div>
+    </section>
+  </div>
+  <div id="homeField" class="field" aria-hidden="true"></div>
+</main>
+
+<main id="story" hidden>
+  <div class="stage" id="stage">
+    <div id="bars" class="bars" aria-hidden="true"></div>
+    <div class="topline">
+      <button id="storyHome" class="link" type="button">← 처음으로</button>
+      <b id="storyName"></b>
+      <button id="pause" class="link" type="button">일시정지</button>
+    </div>
+    <div id="card" class="card">
+      <div id="slide" class="slide" aria-live="polite"></div>
+      <div id="cardField" class="field" aria-hidden="true"></div>
+    </div>
+    <div class="nav">
+      <button id="prev" class="btn" type="button" aria-label="이전">‹</button>
+      <span id="page" class="num"></span>
+      <button id="next" class="btn" type="button" aria-label="다음">›</button>
+    </div>
+  </div>
+</main>
+
+<main id="server" hidden>
+  <button id="serverHome" class="link" type="button">← 처음으로</button>
+  <header class="hero">
+    <p id="heroSpan" class="eyebrow"></p>
+    <h1 id="heroTitle"></h1>
+    <div id="heroField" class="field" aria-hidden="true"></div>
+    <div id="totals" class="totals"></div>
+  </header>
+  <div class="pair">
+    <section><h2>많이 한 게임</h2><div id="gameRows" class="panel rows"></div></section>
+    <section><h2>달마다 몇 판</h2><div id="monthBars" class="panel months"></div></section>
+  </div>
+  <section><h2>1년 달력</h2><div class="panel scroll" tabindex="0" role="region" aria-label="1년 달력"><div id="calendar" class="cal"></div></div></section>
+  <section>
+    <h2>한눈에 비교</h2>
+    <div class="panel scroll" tabindex="0" role="region" aria-label="사람별 비교 표">
+      <table>
+        <thead><tr><th scope="col">이름</th><th scope="col">판 수</th><th scope="col">당첨</th><th scope="col">당첨률</th><th scope="col">논 날</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+    <button id="tableMore" class="btn" type="button">더 보기</button>
+  </section>
+  <section id="awardBox"><h2>시상식</h2><div id="awards" class="awards"></div></section>
+</main>
+
+<dialog id="top5" aria-labelledby="top5Title">
+  <h2 id="top5Title"></h2>
+  <ol id="top5List"></ol>
+  <button id="top5Close" class="btn" type="button">닫기</button>
+</dialog>
+
+<script src="/js/recap.js"></script>
+</body>
+</html>
